@@ -2,38 +2,71 @@ import Foundation
 import CoreServices
 import Darwin
 import SQLite3
+import CryptoKit
 
 // ==============================================================================
-// macos-hangul-nfc-cleaner: Universal Native Swift Engine
-// - POSIX C-level rename() to bypass Cocoa URL NFD decomposition
-// - Mode 1 (daemon): Real-time FSEvents watcher with crash recovery & file stability
-// - Mode 2 (fix): Batch recursive Hangul Jamo normalizer for selected paths
-// - Mode 3 (scan): Deep recursive scanner with persistent SQLite audit ledger
-// - Mode 4 (zip): Windows-compatible clean ZIP compressor using native ditto
-// - Mode 5 (history/failures): Local DB query & failure tracking CLI
+// GriveHangulGuard v2.0.0 — macOS Native AI-Era Unicode Hygiene & Ingress Engine
+// - Zero-dependency pure Swift 6.4 binary (POSIX opendir/readdir/lstat/rename)
+// - Immune to APFS exists() optical illusion (verifies raw catalog UTF-8 bytes)
+// - CloudStorage SF_DATALESS (0x40000000) pre-filter + Symlink & Collision guards
+// - True Structural ZIP Rewriter (EOCD -> CD -> LFH): NFD->NFC inside ZIP + 0x0800 + junk strip
+// - Strict NFC-only invariant (NEVER NFKC — preserves 'ㅋㅋㅋ' U+314B & 'E=mc²' U+00B2)
+// - AI Engineering Subcommands: ai-audit, normalize-text, manifest, self-test
+// - Multi-call CLI: daemon, scan, fix, zip, patch-zip, ai-audit, normalize-text, manifest, self-test, history, failures, config
 // ==============================================================================
+
+let ENGINE_VERSION = "2.0.0"
+let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 let fm = FileManager.default
 let homeURL = fm.homeDirectoryForCurrentUser
 
-let logDir = homeURL.appendingPathComponent(".local/state/finder-tools")
+let stateDirURL: URL = {
+    if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_STATE_DIR"], !custom.isEmpty {
+        return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
+    }
+    return homeURL.appendingPathComponent(".local/state/finder-tools")
+}()
+
+let configDirURL: URL = {
+    if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_CONFIG_DIR"], !custom.isEmpty {
+        return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
+    }
+    return homeURL.appendingPathComponent(".config/finder-tools")
+}()
+
+let logDir = stateDirURL
 let logFileURL = logDir.appendingPathComponent("nfc_watcher.log")
 let dbFileURL = logDir.appendingPathComponent("hangul_guard.db")
-
-let configDir = homeURL.appendingPathComponent(".config/finder-tools")
+let configDir = configDirURL
 let configFileURL = configDir.appendingPathComponent("watcher_config.json")
 
+let suppressNotifications: Bool = {
+    let v = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_NO_NOTIFY"]?.lowercased() ?? ""
+    return v == "1" || v == "true" || v == "yes"
+}()
+
 let excludePrefixes = [".__nfc_tmp_", "._", ".DS_Store"]
-let excludeExtensions = Set(["crdownload", "download", "part", "tmp", "swp"])
-let excludeDirNames = Set([".git", "node_modules", ".venv", "__pycache__"])
+let excludeExtensions = Set(["crdownload", "download", "part", "tmp", "swp", "aria2"])
+let excludeDirNames = Set([".git", "node_modules", ".venv", "venv", "__pycache__", ".Trash", ".Spotlight-V100", ".fseventsd"])
+let packageExtensions = Set(["app", "framework", "bundle", "xcodeproj", "xcworkspace", "photoslibrary", "workflow", "pkg", "kext", "plugin", "rtfd", "pages", "numbers", "key"])
+let textAuditExtensions = Set([
+    "md", "markdown", "txt", "json", "jsonl", "yaml", "yml", "csv", "tsv",
+    "py", "ts", "tsx", "js", "jsx", "swift", "rs", "go", "java", "kt",
+    "html", "htm", "css", "xml", "sql", "toml", "ini", "cfg", "sh", "zsh", "prompt", "rst"
+])
+let maxTextAuditBytes: Int64 = 10 * 1024 * 1024 // 10 MB per text file
 
 // MARK: - Logging & Notifications
 
+func isoNow() -> String {
+    return ISO8601DateFormatter().string(from: Date())
+}
+
 func log(_ message: String) {
-    let timestamp = ISO8601DateFormatter().string(from: Date())
-    let line = "\(timestamp) [GRIVE-HANGUL-GUARD] \(message)\n"
+    let line = "\(isoNow()) [GRIVE-HANGUL-GUARD] \(message)\n"
     fputs(line, stderr)
-    
+
     if let data = line.data(using: .utf8) {
         if fm.fileExists(atPath: logFileURL.path) {
             if let handle = try? FileHandle(forWritingTo: logFileURL) {
@@ -49,33 +82,283 @@ func log(_ message: String) {
 }
 
 func showNotification(title: String, subtitle: String, message: String = "") {
-    let escapedTitle = title.replacingOccurrences(of: "\"", with: "\\\"")
-    let escapedSubtitle = subtitle.replacingOccurrences(of: "\"", with: "\\\"")
-    let escapedMessage = message.replacingOccurrences(of: "\"", with: "\\\"")
-    
-    let script = "display notification \"\(escapedMessage)\" with title \"\(escapedTitle)\" subtitle \"\(escapedSubtitle)\""
+    if suppressNotifications { return }
+    let esc: (String) -> String = { s in
+        s.replacingOccurrences(of: "\\", with: "\\\\")
+         .replacingOccurrences(of: "\"", with: "\\\"")
+    }
+    let script = "display notification \"\(esc(message))\" with title \"\(esc(title))\" subtitle \"\(esc(subtitle))\""
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     task.arguments = ["-e", script]
     try? task.run()
 }
 
-// MARK: - Native SQLite3 Audit Database
+func sha256Hex(_ string: String) -> String {
+    let digest = SHA256.hash(data: Data(string.utf8))
+    return digest.map { String(format: "%02x", $0) }.joined()
+}
+
+func bytesToHex(_ bytes: [UInt8]) -> String {
+    return bytes.map { String(format: "%02x", $0) }.joined()
+}
+
+// MARK: - Strict NFC Unicode Helpers (UAX #15 — NEVER NFKC)
+
+func toStrictNFC(_ string: String) -> String {
+    return (string as NSString).precomposedStringWithCanonicalMapping
+}
+
+func isDecomposed(_ string: String) -> Bool {
+    let nfc = toStrictNFC(string)
+    return !string.utf8.elementsEqual(nfc.utf8)
+}
+
+func containsHangulConjoiningJamo(_ string: String) -> Int {
+    // Counts Hangul Conjoining Jamo code points (U+1100..U+11FF, U+A960..U+A97F, U+D7B0..U+D7FF)
+    var count = 0
+    for scalar in string.unicodeScalars {
+        let v = scalar.value
+        if (0x1100...0x11FF).contains(v) || (0xA960...0xA97F).contains(v) || (0xD7B0...0xD7FF).contains(v) {
+            count += 1
+        }
+    }
+    return count
+}
+
+func countHangulSyllables(_ string: String) -> Int {
+    // Equivalent to regex /[가-힣]/
+    var count = 0
+    for scalar in string.unicodeScalars {
+        if (0xAC00...0xD7A3).contains(scalar.value) {
+            count += 1
+        }
+    }
+    return count
+}
+
+func hasRegexHangulBypassRisk(_ string: String) -> Bool {
+    // True when NFD string misses [가-힣] matches that NFC would detect
+    if !isDecomposed(string) { return false }
+    return countHangulSyllables(toStrictNFC(string)) > countHangulSyllables(string)
+}
+
+func hasNFKCSensitiveChars(_ string: String) -> Bool {
+    // Detects Compatibility Jamo (U+3131..U+3163, e.g., 'ㅋㅋㅋ'), superscripts (²³¹), circled digits (①..⑳)
+    for scalar in string.unicodeScalars {
+        let v = scalar.value
+        if (0x3131...0x3163).contains(v) || v == 0x00B2 || v == 0x00B3 || v == 0x00B9 || (0x2460...0x2473).contains(v) {
+            return true
+        }
+    }
+    return false
+}
+
+func countLoneNFKCDamagedChoseong(_ string: String) -> Int {
+    // Detects lone Hangul Conjoining Choseong (U+1100..U+1112) NOT followed by Jungseong (U+1161..U+1175)
+    // This is the signature corruption produced when NFKC is mistakenly applied to 'ㅋㅋㅋ' (U+314B -> U+110F)
+    let scalars = Array(string.unicodeScalars)
+    var count = 0
+    for i in 0..<scalars.count {
+        let v = scalars[i].value
+        if (0x1100...0x1112).contains(v) {
+            let nextIsJungseong = (i + 1 < scalars.count) && (0x1161...0x1175).contains(scalars[i + 1].value)
+            if !nextIsJungseong {
+                count += 1
+            }
+        }
+    }
+    return count
+}
+
+// MARK: - Pure POSIX Filesystem Primitives (Zero Cocoa NFD Illusion + SF_DATALESS Guard)
+
+struct PosixDirEntry {
+    let name: String
+    let fullPath: String
+    let utf8Bytes: [UInt8]
+    let isDirectory: Bool
+    let isSymlink: Bool
+    let isRegularFile: Bool
+    let isDataless: Bool
+    let inode: UInt64
+    let size: Int64
+}
+
+func posixLstat(_ path: String) -> stat? {
+    var st = stat()
+    let rc = path.withCString { cPath in
+        lstat(cPath, &st)
+    }
+    return rc == 0 ? st : nil
+}
+
+func isDatalessPath(_ path: String) -> Bool {
+    guard let st = posixLstat(path) else { return false }
+    return (st.st_flags & UInt32(SF_DATALESS)) != 0
+}
+
+func isSymlinkPath(_ path: String) -> Bool {
+    guard let st = posixLstat(path) else { return false }
+    return (st.st_mode & S_IFMT) == S_IFLNK
+}
+
+func shouldIgnoreEntryName(_ name: String, isDirectory: Bool) -> Bool {
+    for prefix in excludePrefixes {
+        if name.hasPrefix(prefix) { return true }
+    }
+    if isDirectory {
+        if excludeDirNames.contains(name) { return true }
+        let ext = (name as NSString).pathExtension.lowercased()
+        if !ext.isEmpty && packageExtensions.contains(ext) { return true }
+    } else {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if !ext.isEmpty && excludeExtensions.contains(ext) { return true }
+    }
+    return false
+}
+
+func shouldIgnore(path: String) -> Bool {
+    let nsPath = path as NSString
+    let name = nsPath.lastPathComponent
+    for prefix in excludePrefixes {
+        if name.hasPrefix(prefix) { return true }
+    }
+    let ext = nsPath.pathExtension.lowercased()
+    if !ext.isEmpty && excludeExtensions.contains(ext) {
+        return true
+    }
+    for component in nsPath.pathComponents {
+        if excludeDirNames.contains(component) { return true }
+    }
+    return false
+}
+
+/// Reads raw catalog entries directly from APFS via POSIX opendir()/readdir()/lstat().
+/// Never passes through Cocoa URL decomposition!
+func readRawDirectoryEntries(dirPath: String) -> [PosixDirEntry] {
+    var entries = [PosixDirEntry]()
+    guard let dir = dirPath.withCString({ opendir($0) }) else {
+        return entries
+    }
+    defer { closedir(dir) }
+
+    let cleanDir = dirPath.hasSuffix("/") && dirPath != "/" ? String(dirPath.dropLast()) : dirPath
+
+    while let dp = readdir(dir) {
+        let nameLen = Int(dp.pointee.d_namlen)
+        var rawBytes = [UInt8](repeating: 0, count: nameLen)
+        withUnsafePointer(to: dp.pointee.d_name) { namePtr in
+            namePtr.withMemoryRebound(to: UInt8.self, capacity: nameLen) { u8Ptr in
+                for i in 0..<nameLen {
+                    rawBytes[i] = u8Ptr[i]
+                }
+            }
+        }
+        guard let name = String(bytes: rawBytes, encoding: .utf8) else { continue }
+        if name == "." || name == ".." { continue }
+
+        let fullPath = cleanDir == "/" ? "/\(name)" : "\(cleanDir)/\(name)"
+        guard let st = posixLstat(fullPath) else { continue }
+        let modeType = st.st_mode & S_IFMT
+        let isDir = modeType == S_IFDIR
+        let isLnk = modeType == S_IFLNK
+        let isReg = modeType == S_IFREG
+        let dataless = (st.st_flags & UInt32(SF_DATALESS)) != 0
+
+        entries.append(PosixDirEntry(
+            name: name,
+            fullPath: fullPath,
+            utf8Bytes: rawBytes,
+            isDirectory: isDir,
+            isSymlink: isLnk,
+            isRegularFile: isReg,
+            isDataless: dataless,
+            inode: st.st_ino,
+            size: Int64(st.st_size)
+        ))
+    }
+    return entries
+}
+
+/// Resolves the TRUE on-disk catalog filename (exact UTF-8 bytes) for a given path using inode matching.
+/// Immune to APFS normalization-insensitive lookup illusion!
+func resolveExactDiskEntry(forPath path: String) -> PosixDirEntry? {
+    let cleanPath = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
+    guard let st = posixLstat(cleanPath) else { return nil }
+    let parent = (cleanPath as NSString).deletingLastPathComponent
+    if parent.isEmpty { return nil }
+    let entries = readRawDirectoryEntries(dirPath: parent)
+    for e in entries {
+        if e.inode == st.st_ino {
+            return e
+        }
+    }
+    return nil
+}
+
+/// Recursive POSIX directory collector (bottom-up ready, SF_DATALESS safe, package & symlink safe).
+func collectPosixTree(
+    rootPath: String,
+    skipPackages: Bool = true,
+    onProgress: ((Int, String) -> Void)? = nil
+) -> (entries: [PosixDirEntry], skippedDataless: Int) {
+    var collected = [PosixDirEntry]()
+    var skippedDataless = 0
+    var stack = [rootPath]
+
+    while let currentDir = stack.popLast() {
+        let children = readRawDirectoryEntries(dirPath: currentDir)
+        for entry in children {
+            if entry.isDataless {
+                skippedDataless += 1
+                continue
+            }
+            if shouldIgnoreEntryName(entry.name, isDirectory: entry.isDirectory) {
+                continue
+            }
+            collected.append(entry)
+            if let cb = onProgress {
+                cb(collected.count, entry.fullPath)
+            }
+            if entry.isDirectory && !entry.isSymlink {
+                if skipPackages {
+                    let ext = (entry.name as NSString).pathExtension.lowercased()
+                    if !ext.isEmpty && packageExtensions.contains(ext) {
+                        continue
+                    }
+                }
+                stack.append(entry.fullPath)
+            }
+        }
+    }
+
+    // Bottom-up depth sort: deepest leaf entries first, parent directories last
+    collected.sort {
+        let d1 = $0.fullPath.utf8.filter { $0 == 0x2F }.count
+        let d2 = $1.fullPath.utf8.filter { $0 == 0x2F }.count
+        if d1 != d2 { return d1 > d2 }
+        return $0.fullPath > $1.fullPath
+    }
+    return (collected, skippedDataless)
+}
+
+// MARK: - Native SQLite3 Audit Database (Thread-Safe + SQLITE_TRANSIENT + Busy Timeout)
 
 final class AuditDatabase {
     static let shared = AuditDatabase()
     private var db: OpaquePointer?
     private let lock = NSLock()
-    
+
     private init() {
         open()
         createTables()
     }
-    
+
     deinit {
         close()
     }
-    
+
     private func open() {
         let path = dbFileURL.path
         try? fm.createDirectory(at: logDir, withIntermediateDirectories: true)
@@ -84,17 +367,28 @@ final class AuditDatabase {
             db = nil
             return
         }
+        sqlite3_busy_timeout(db, 3000)
         sqlite3_exec(db, "PRAGMA journal_mode = WAL;", nil, nil, nil)
         sqlite3_exec(db, "PRAGMA synchronous = NORMAL;", nil, nil, nil)
     }
-    
+
     private func close() {
         if let db = db {
             sqlite3_close(db)
             self.db = nil
         }
     }
-    
+
+    private func bindText(_ stmt: OpaquePointer?, _ index: Int32, _ value: String?) {
+        if let v = value {
+            _ = v.withCString { cStr in
+                sqlite3_bind_text(stmt, index, cStr, -1, SQLITE_TRANSIENT_DESTRUCTOR)
+            }
+        } else {
+            sqlite3_bind_null(stmt, index)
+        }
+    }
+
     private func createTables() {
         guard let db = db else { return }
         let sql = """
@@ -127,26 +421,26 @@ final class AuditDatabase {
         """
         sqlite3_exec(db, sql, nil, nil, nil)
     }
-    
+
     func startSession(targetPath: String, isDryRun: Bool) -> String {
         lock.lock()
         defer { lock.unlock() }
         let sessionId = UUID().uuidString
         guard let db = db else { return sessionId }
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = isoNow()
         let sql = "INSERT INTO scan_sessions (session_id, target_path, is_dry_run, start_time) VALUES (?, ?, ?, ?);"
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (sessionId as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 2, (targetPath as NSString).utf8String, -1, nil)
+            bindText(stmt, 1, sessionId)
+            bindText(stmt, 2, targetPath)
             sqlite3_bind_int(stmt, 3, isDryRun ? 1 : 0)
-            sqlite3_bind_text(stmt, 4, (now as NSString).utf8String, -1, nil)
+            bindText(stmt, 4, now)
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
         return sessionId
     }
-    
+
     func recordAudit(
         sessionId: String?,
         sourceType: String,
@@ -160,43 +454,35 @@ final class AuditDatabase {
         lock.lock()
         defer { lock.unlock() }
         guard let db = db else { return }
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = isoNow()
         let sql = """
-        INSERT INTO audit_records 
+        INSERT INTO audit_records
         (session_id, source_type, original_path, original_name, target_path, target_name, status, error_reason, timestamp)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            if let sid = sessionId {
-                sqlite3_bind_text(stmt, 1, (sid as NSString).utf8String, -1, nil)
-            } else {
-                sqlite3_bind_null(stmt, 1)
-            }
-            sqlite3_bind_text(stmt, 2, (sourceType as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 3, (originalPath as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 4, (originalName as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 5, (targetPath as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 6, (targetName as NSString).utf8String, -1, nil)
-            sqlite3_bind_text(stmt, 7, (status as NSString).utf8String, -1, nil)
-            if let err = errorReason {
-                sqlite3_bind_text(stmt, 8, (err as NSString).utf8String, -1, nil)
-            } else {
-                sqlite3_bind_null(stmt, 8)
-            }
-            sqlite3_bind_text(stmt, 9, (now as NSString).utf8String, -1, nil)
+            bindText(stmt, 1, sessionId)
+            bindText(stmt, 2, sourceType)
+            bindText(stmt, 3, originalPath)
+            bindText(stmt, 4, originalName)
+            bindText(stmt, 5, targetPath)
+            bindText(stmt, 6, targetName)
+            bindText(stmt, 7, status)
+            bindText(stmt, 8, errorReason)
+            bindText(stmt, 9, now)
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
     }
-    
+
     func endSession(sessionId: String, scanned: Int, converted: Int, failed: Int, duration: Double) {
         lock.lock()
         defer { lock.unlock() }
         guard let db = db else { return }
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = isoNow()
         let sql = """
-        UPDATE scan_sessions 
+        UPDATE scan_sessions
         SET total_scanned = ?, total_converted = ?, total_failed = ?, end_time = ?, duration_sec = ?
         WHERE session_id = ?;
         """
@@ -205,14 +491,14 @@ final class AuditDatabase {
             sqlite3_bind_int(stmt, 1, Int32(scanned))
             sqlite3_bind_int(stmt, 2, Int32(converted))
             sqlite3_bind_int(stmt, 3, Int32(failed))
-            sqlite3_bind_text(stmt, 4, (now as NSString).utf8String, -1, nil)
+            bindText(stmt, 4, now)
             sqlite3_bind_double(stmt, 5, duration)
-            sqlite3_bind_text(stmt, 6, (sessionId as NSString).utf8String, -1, nil)
+            bindText(stmt, 6, sessionId)
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
     }
-    
+
     func getRecentSessions(limit: Int = 10) -> [[String: Any]] {
         lock.lock()
         defer { lock.unlock() }
@@ -223,13 +509,13 @@ final class AuditDatabase {
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int(stmt, 1, Int32(limit))
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let sid = String(cString: sqlite3_column_text(stmt, 0))
-                let target = String(cString: sqlite3_column_text(stmt, 1))
+                let sid = sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+                let target = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
                 let scanned = sqlite3_column_int(stmt, 2)
                 let converted = sqlite3_column_int(stmt, 3)
                 let failed = sqlite3_column_int(stmt, 4)
                 let isDry = sqlite3_column_int(stmt, 5)
-                let start = sqlite3_column_text(stmt, 6) != nil ? String(cString: sqlite3_column_text(stmt, 6)) : ""
+                let start = sqlite3_column_text(stmt, 6).map { String(cString: $0) } ?? ""
                 let dur = sqlite3_column_double(stmt, 7)
                 results.append([
                     "session_id": sid,
@@ -246,7 +532,7 @@ final class AuditDatabase {
         sqlite3_finalize(stmt)
         return results
     }
-    
+
     func getFailures(limit: Int = 50) -> [[String: Any]] {
         lock.lock()
         defer { lock.unlock() }
@@ -258,10 +544,10 @@ final class AuditDatabase {
             sqlite3_bind_int(stmt, 1, Int32(limit))
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let id = sqlite3_column_int(stmt, 0)
-                let path = String(cString: sqlite3_column_text(stmt, 1))
-                let name = String(cString: sqlite3_column_text(stmt, 2))
-                let reason = sqlite3_column_text(stmt, 3) != nil ? String(cString: sqlite3_column_text(stmt, 3)) : "알 수 없는 에러"
-                let time = sqlite3_column_text(stmt, 4) != nil ? String(cString: sqlite3_column_text(stmt, 4)) : ""
+                let path = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
+                let name = sqlite3_column_text(stmt, 2).map { String(cString: $0) } ?? ""
+                let reason = sqlite3_column_text(stmt, 3).map { String(cString: $0) } ?? "알 수 없는 에러"
+                let time = sqlite3_column_text(stmt, 4).map { String(cString: $0) } ?? ""
                 results.append([
                     "id": Int(id),
                     "original_path": path,
@@ -274,7 +560,7 @@ final class AuditDatabase {
         sqlite3_finalize(stmt)
         return results
     }
-    
+
     func getOverallStats() -> (totalConverted: Int, totalFailed: Int) {
         lock.lock()
         defer { lock.unlock() }
@@ -284,7 +570,7 @@ final class AuditDatabase {
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, "SELECT status, COUNT(*) FROM audit_records GROUP BY status;", -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let st = String(cString: sqlite3_column_text(stmt, 0))
+                let st = sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
                 let cnt = sqlite3_column_int(stmt, 1)
                 if st == "SUCCESS" { successCount = Int(cnt) }
                 if st == "FAILED" { failCount = Int(cnt) }
@@ -295,36 +581,15 @@ final class AuditDatabase {
     }
 }
 
-// MARK: - Unicode & POSIX Crash-Safe 2-Step Rename
-
-func isDecomposed(_ string: String) -> Bool {
-    let nfc = (string as NSString).precomposedStringWithCanonicalMapping
-    return !string.utf8.elementsEqual(nfc.utf8)
-}
-
-func shouldIgnore(path: String) -> Bool {
-    let nsPath = path as NSString
-    let name = nsPath.lastPathComponent
-    for prefix in excludePrefixes {
-        if name.hasPrefix(prefix) { return true }
-    }
-    let ext = nsPath.pathExtension.lowercased()
-    if excludeExtensions.contains(ext) {
-        return true
-    }
-    for component in nsPath.pathComponents {
-        if excludeDirNames.contains(component) { return true }
-    }
-    return false
-}
+// MARK: - Hardened POSIX Crash-Safe 2-Step Rename (with Collision, Symlink & Dataless Guards)
 
 func isFileReady(path: String) -> Bool {
-    var isDir: ObjCBool = false
-    guard fm.fileExists(atPath: path, isDirectory: &isDir) else { return false }
-    if isDir.boolValue { return true }
-    
-    // Check if file is readable and not locked by exclusive write
-    let fd = open(path, O_RDONLY | O_NONBLOCK)
+    guard let st = posixLstat(path) else { return false }
+    if (st.st_flags & UInt32(SF_DATALESS)) != 0 { return false }
+    let modeType = st.st_mode & S_IFMT
+    if modeType == S_IFDIR || modeType == S_IFLNK { return true }
+
+    let fd = path.withCString { open($0, O_RDONLY | O_NONBLOCK) }
     if fd < 0 { return false }
     close(fd)
     return true
@@ -339,6 +604,8 @@ enum RenameResult {
     case skippedNotDecomposed
     case skippedBusy
     case skippedNotExists
+    case skippedDataless
+    case skippedSymlink
 }
 
 func safeRenameToNFCWithResult(
@@ -346,39 +613,75 @@ func safeRenameToNFCWithResult(
     sessionId: String? = nil,
     sourceType: String = "WATCHER"
 ) -> RenameResult {
+    let lockKey = toStrictNFC(path)
     processingLock.lock()
-    if processingSet.contains(path) {
+    if processingSet.contains(lockKey) {
         processingLock.unlock()
         return .skippedBusy
     }
-    processingSet.insert(path)
+    processingSet.insert(lockKey)
     processingLock.unlock()
-    
+
     defer {
         processingLock.lock()
-        processingSet.remove(path)
+        processingSet.remove(lockKey)
         processingLock.unlock()
     }
-    
-    guard fm.fileExists(atPath: path) else { return .skippedNotExists }
-    let nsPath = path as NSString
-    let originalName = nsPath.lastPathComponent
+
+    // Resolve TRUE on-disk entry via POSIX lstat + readdir inode match
+    guard let diskEntry = resolveExactDiskEntry(forPath: path) else {
+        return .skippedNotExists
+    }
+    if diskEntry.isDataless {
+        log("Skipped cloud-evicted SF_DATALESS placeholder: \(diskEntry.name)")
+        return .skippedDataless
+    }
+    if diskEntry.isSymlink {
+        log("Skipped symlink for safety: \(diskEntry.name)")
+        return .skippedSymlink
+    }
+
+    let actualPath = diskEntry.fullPath
+    let originalName = diskEntry.name
     guard isDecomposed(originalName) else { return .skippedNotDecomposed }
-    
-    guard isFileReady(path: path) else {
+
+    guard isFileReady(path: actualPath) else {
         log("File not ready yet, deferring: \(originalName)")
         return .skippedBusy
     }
-    
-    let parent = nsPath.deletingLastPathComponent
-    let nfcName = (originalName as NSString).precomposedStringWithCanonicalMapping
-    
+
+    let parent = (actualPath as NSString).deletingLastPathComponent
+    let nfcName = toStrictNFC(originalName)
+
+    // Distinct-inode collision guard (protects against overwriting a separate file on case/norm-sensitive volumes)
+    let siblings = readRawDirectoryEntries(dirPath: parent)
+    for sib in siblings {
+        if sib.name.utf8.elementsEqual(nfcName.utf8) && sib.inode != diskEntry.inode {
+            let reason = "동일 NFC 이름의 별도 파일 충돌 감지 (source ino=\(diskEntry.inode), existing ino=\(sib.inode))"
+            log("Collision guard blocked rename for '\(originalName)': \(reason)")
+            AuditDatabase.shared.recordAudit(
+                sessionId: sessionId,
+                sourceType: sourceType,
+                originalPath: actualPath,
+                originalName: originalName,
+                targetPath: "\(parent)/\(nfcName)",
+                targetName: nfcName,
+                status: "FAILED",
+                errorReason: reason
+            )
+            return .failed(reason: reason)
+        }
+    }
+
     let tmpName = ".__nfc_tmp_\(UUID().uuidString)_\(nfcName)"
     let tmpPath = "\(parent)/\(tmpName)"
     let finalPath = "\(parent)/\(nfcName)"
-    
+
     // Step 1: Atomic move to intent-preserving temp journal name
-    if rename(path, tmpPath) != 0 {
+    let step1Rc = actualPath.withCString { src in
+        tmpPath.withCString { dst in rename(src, dst) }
+    }
+    if step1Rc != 0 {
         let errCode = errno
         let errStr = String(cString: strerror(errCode))
         let reason = "임시 경로 변경 실패: \(errStr) (errno \(errCode))"
@@ -386,7 +689,7 @@ func safeRenameToNFCWithResult(
         AuditDatabase.shared.recordAudit(
             sessionId: sessionId,
             sourceType: sourceType,
-            originalPath: path,
+            originalPath: actualPath,
             originalName: originalName,
             targetPath: finalPath,
             targetName: nfcName,
@@ -395,19 +698,24 @@ func safeRenameToNFCWithResult(
         )
         return .failed(reason: reason)
     }
-    
-    // Step 2: Atomic move to clean NFC final name
-    if rename(tmpPath, finalPath) != 0 {
+
+    // Step 2: Atomic move to clean NFC final name (pure C string bypassing Cocoa URL)
+    let step2Rc = tmpPath.withCString { src in
+        finalPath.withCString { dst in rename(src, dst) }
+    }
+    if step2Rc != 0 {
         let errCode = errno
         let errStr = String(cString: strerror(errCode))
         let reason = "완성형 최종 변경 실패: \(errStr) (errno \(errCode))"
         log("Rename step 2 failed for '\(originalName)': \(reason)")
         // Rollback
-        rename(tmpPath, path)
+        _ = tmpPath.withCString { src in
+            actualPath.withCString { dst in rename(src, dst) }
+        }
         AuditDatabase.shared.recordAudit(
             sessionId: sessionId,
             sourceType: sourceType,
-            originalPath: path,
+            originalPath: actualPath,
             originalName: originalName,
             targetPath: finalPath,
             targetName: nfcName,
@@ -416,12 +724,12 @@ func safeRenameToNFCWithResult(
         )
         return .failed(reason: reason)
     }
-    
+
     log("Normalized: '\(originalName)' -> '\(nfcName)' at \(parent)")
     AuditDatabase.shared.recordAudit(
         sessionId: sessionId,
         sourceType: sourceType,
-        originalPath: path,
+        originalPath: actualPath,
         originalName: originalName,
         targetPath: finalPath,
         targetName: nfcName,
@@ -439,38 +747,46 @@ func safeRenameToNFC(path: String) -> Bool {
     }
 }
 
-// MARK: - Crash Recovery & Sweep
+// MARK: - Crash Recovery & Sweep (Pure POSIX)
 
 func recoverOrphanTempFiles(at rootPath: String) {
-    guard let subpaths = try? fm.subpathsOfDirectory(atPath: rootPath) else { return }
     let prefix = ".__nfc_tmp_"
-    for sub in subpaths {
-        let name = (sub as NSString).lastPathComponent
-        if name.hasPrefix(prefix) {
-            let remainder = String(name.dropFirst(prefix.count))
-            if let firstUnderscore = remainder.firstIndex(of: "_") {
-                let targetName = String(remainder[remainder.index(after: firstUnderscore)...])
-                let fullPath = (rootPath as NSString).appendingPathComponent(sub)
-                let parentPath = (fullPath as NSString).deletingLastPathComponent
-                let finalPath = (parentPath as NSString).appendingPathComponent(targetName)
-                if !fm.fileExists(atPath: finalPath) {
-                    if rename(fullPath, finalPath) == 0 {
-                        log("Crash recovery restored: '\(name)' -> '\(targetName)'")
-                        AuditDatabase.shared.recordAudit(
-                            sessionId: nil,
-                            sourceType: "RECOVERY",
-                            originalPath: fullPath,
-                            originalName: name,
-                            targetPath: finalPath,
-                            targetName: targetName,
-                            status: "SUCCESS",
-                            errorReason: "Crash recovery"
-                        )
+    var stack = [rootPath]
+
+    while let currentDir = stack.popLast() {
+        let entries = readRawDirectoryEntries(dirPath: currentDir)
+        for entry in entries {
+            if entry.isDataless { continue }
+            if entry.name.hasPrefix(prefix) {
+                let remainder = String(entry.name.dropFirst(prefix.count))
+                if let firstUnderscore = remainder.firstIndex(of: "_") {
+                    let rawTarget = String(remainder[remainder.index(after: firstUnderscore)...])
+                    let targetName = toStrictNFC(rawTarget)
+                    let finalPath = "\(currentDir)/\(targetName)"
+                    if posixLstat(finalPath) == nil {
+                        let rc = entry.fullPath.withCString { src in
+                            finalPath.withCString { dst in rename(src, dst) }
+                        }
+                        if rc == 0 {
+                            log("Crash recovery restored: '\(entry.name)' -> '\(targetName)'")
+                            AuditDatabase.shared.recordAudit(
+                                sessionId: nil,
+                                sourceType: "RECOVERY",
+                                originalPath: entry.fullPath,
+                                originalName: entry.name,
+                                targetPath: finalPath,
+                                targetName: targetName,
+                                status: "SUCCESS",
+                                errorReason: "Crash recovery"
+                            )
+                        }
+                    } else {
+                        _ = entry.fullPath.withCString { unlink($0) }
+                        log("Cleaned stale redundant temp file: '\(entry.name)'")
                     }
-                } else {
-                    unlink(fullPath)
-                    log("Cleaned stale redundant temp file: '\(name)'")
                 }
+            } else if entry.isDirectory && !entry.isSymlink && !shouldIgnoreEntryName(entry.name, isDirectory: true) {
+                stack.append(entry.fullPath)
             }
         }
     }
@@ -479,33 +795,316 @@ func recoverOrphanTempFiles(at rootPath: String) {
 @discardableResult
 func sweepDirectory(rootPath: String) -> Int {
     recoverOrphanTempFiles(at: rootPath)
-    
-    let rootURL = URL(fileURLWithPath: rootPath)
-    guard let enumerator = fm.enumerator(
-        at: rootURL,
-        includingPropertiesForKeys: [.isDirectoryKey],
-        options: [.skipsPackageDescendants]
-    ) else { return 0 }
-    
-    var collectedPaths = [String]()
-    for case let fileURL as URL in enumerator {
-        let p = fileURL.path
-        if shouldIgnore(path: p) { continue }
-        collectedPaths.append(p)
-    }
-    
-    // Bottom-up traversal
-    collectedPaths.sort { $0.components(separatedBy: "/").count > $1.components(separatedBy: "/").count }
+    let (entries, _) = collectPosixTree(rootPath: rootPath)
     var count = 0
-    for p in collectedPaths {
-        let name = (p as NSString).lastPathComponent
-        if isDecomposed(name) {
-            if safeRenameToNFC(path: p) {
+    for entry in entries {
+        if isDecomposed(entry.name) {
+            if safeRenameToNFC(path: entry.fullPath) {
                 count += 1
             }
         }
     }
     return count
+}
+
+// MARK: - Structural ZIP Parser & Clean NFC + 0x0800 Rewriter (Zero Payload Corruption!)
+
+func readUInt16LE(_ bytes: [UInt8], _ offset: Int) -> UInt16 {
+    return UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
+}
+
+func readUInt32LE(_ bytes: [UInt8], _ offset: Int) -> UInt32 {
+    return UInt32(bytes[offset])
+        | (UInt32(bytes[offset + 1]) << 8)
+        | (UInt32(bytes[offset + 2]) << 16)
+        | (UInt32(bytes[offset + 3]) << 24)
+}
+
+func writeUInt16LE(_ v: UInt16, into out: inout [UInt8]) {
+    out.append(UInt8(v & 0xFF))
+    out.append(UInt8((v >> 8) & 0xFF))
+}
+
+func writeUInt32LE(_ v: UInt32, into out: inout [UInt8]) {
+    out.append(UInt8(v & 0xFF))
+    out.append(UInt8((v >> 8) & 0xFF))
+    out.append(UInt8((v >> 16) & 0xFF))
+    out.append(UInt8((v >> 24) & 0xFF))
+}
+
+func isZipJunkEntry(_ entryName: String) -> Bool {
+    if entryName.hasPrefix("__MACOSX/") || entryName == "__MACOSX" { return true }
+    let comps = entryName.split(separator: "/")
+    for c in comps {
+        if c == "__MACOSX" || c == ".DS_Store" || c.hasPrefix("._") {
+            return true
+        }
+    }
+    return false
+}
+
+struct ZipRewriteSummary {
+    let modified: Bool
+    let flagsPatched: Int
+    let filenamesNormalized: Int
+    let junkRemoved: Int
+}
+
+/// Structurally parses ZIP from EOCD -> Central Directory -> exact Local File Header offsets.
+/// - Normalizes NFD entry filenames inside ZIP to pure NFC UTF-8
+/// - Strips macOS junk (__MACOSX/, .DS_Store, ._*)
+/// - Sets 0x0800 UTF-8 Language Encoding Flag on both LFH and CDH
+/// - Never scans or mutates compressed file payload bytes (immune to PK\x03\x04 inside payloads!)
+func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
+    guard !isDatalessPath(zipPath) else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: zipPath)) else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+    let bytes = [UInt8](data)
+    let totalLen = bytes.count
+    guard totalLen >= 22 else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+
+    // 1. Locate End of Central Directory (PK\x05\x06) searching backwards
+    let minEocdPos = max(0, totalLen - 65557)
+    var eocdPos = -1
+    var pos = totalLen - 22
+    while pos >= minEocdPos {
+        if bytes[pos] == 0x50 && bytes[pos + 1] == 0x4B && bytes[pos + 2] == 0x05 && bytes[pos + 3] == 0x06 {
+            let commentLen = Int(readUInt16LE(bytes, pos + 20))
+            if pos + 22 + commentLen == totalLen {
+                eocdPos = pos
+                break
+            }
+        }
+        pos -= 1
+    }
+    guard eocdPos >= 0 else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+
+    let diskNum = readUInt16LE(bytes, eocdPos + 4)
+    let cdDisk = readUInt16LE(bytes, eocdPos + 6)
+    let cdEntriesOnDisk = readUInt16LE(bytes, eocdPos + 8)
+    let cdEntryCount = readUInt16LE(bytes, eocdPos + 10)
+    let cdSize = readUInt32LE(bytes, eocdPos + 12)
+    let cdOffset = readUInt32LE(bytes, eocdPos + 16)
+    let eocdCommentLen = Int(readUInt16LE(bytes, eocdPos + 20))
+
+    // Guard against multi-disk or ZIP64 archives (safe no-op instead of corruption)
+    if diskNum != 0 || cdDisk != 0 || cdEntriesOnDisk != cdEntryCount
+        || cdEntryCount == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+
+    let cdStart = Int(cdOffset)
+    let cdEnd = cdStart + Int(cdSize)
+    guard cdStart >= 0 && cdEnd <= eocdPos else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+
+    struct ParsedEntry {
+        let cdFixed: [UInt8]       // 46 bytes
+        let cdExtra: [UInt8]
+        let cdComment: [UInt8]
+        let lfhFixed: [UInt8]      // 30 bytes
+        let lfhExtra: [UInt8]
+        let payloadAndDD: [UInt8]  // untouched compressed bytes + optional data descriptor
+        let finalNameBytes: [UInt8]
+        let setUtf8Flag: Bool
+        let nameChanged: Bool
+        let flagNeeded: Bool
+        let isJunk: Bool
+    }
+
+    var parsed = [ParsedEntry]()
+    var cur = cdStart
+
+    for _ in 0..<Int(cdEntryCount) {
+        guard cur + 46 <= cdEnd else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+        guard bytes[cur] == 0x50 && bytes[cur + 1] == 0x4B && bytes[cur + 2] == 0x01 && bytes[cur + 3] == 0x02 else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+
+        let cdFlag = readUInt16LE(bytes, cur + 8)
+        let cdCompSize = Int(readUInt32LE(bytes, cur + 20))
+        let cdNameLen = Int(readUInt16LE(bytes, cur + 28))
+        let cdExtraLen = Int(readUInt16LE(bytes, cur + 30))
+        let cdCommentLen = Int(readUInt16LE(bytes, cur + 32))
+        let lfhOffset = Int(readUInt32LE(bytes, cur + 42))
+
+        let cdEntryEnd = cur + 46 + cdNameLen + cdExtraLen + cdCommentLen
+        guard cdEntryEnd <= cdEnd else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+
+        let cdFixed = Array(bytes[cur..<(cur + 46)])
+        let rawNameBytes = Array(bytes[(cur + 46)..<(cur + 46 + cdNameLen)])
+        let cdExtra = Array(bytes[(cur + 46 + cdNameLen)..<(cur + 46 + cdNameLen + cdExtraLen)])
+        let cdComment = Array(bytes[(cur + 46 + cdNameLen + cdExtraLen)..<cdEntryEnd])
+        cur = cdEntryEnd
+
+        // Validate Local File Header at exact lfhOffset
+        guard lfhOffset >= 0 && lfhOffset + 30 <= cdStart else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+        guard bytes[lfhOffset] == 0x50 && bytes[lfhOffset + 1] == 0x4B && bytes[lfhOffset + 2] == 0x03 && bytes[lfhOffset + 3] == 0x04 else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+
+        let lfhFlag = readUInt16LE(bytes, lfhOffset + 6)
+        let lfhNameLen = Int(readUInt16LE(bytes, lfhOffset + 26))
+        let lfhExtraLen = Int(readUInt16LE(bytes, lfhOffset + 28))
+        let dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen
+        var dataEnd = dataStart + cdCompSize
+        guard dataEnd <= cdStart else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+
+        // Preserve trailing Data Descriptor if general purpose bit 3 (0x0008) is set
+        if (lfhFlag & 0x0008) != 0 {
+            if dataEnd + 16 <= cdStart && bytes[dataEnd] == 0x50 && bytes[dataEnd + 1] == 0x4B && bytes[dataEnd + 2] == 0x07 && bytes[dataEnd + 3] == 0x08 {
+                dataEnd += 16
+            } else if dataEnd + 12 <= cdStart {
+                dataEnd += 12
+            } else {
+                return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+            }
+        }
+
+        let lfhFixed = Array(bytes[lfhOffset..<(lfhOffset + 30)])
+        let lfhExtra = Array(bytes[(lfhOffset + 30 + lfhNameLen)..<dataStart])
+        let payloadAndDD = Array(bytes[dataStart..<dataEnd])
+
+        // Decode UTF-8 filename cleanly; leave non-UTF-8 (e.g. legacy CP949 from Windows) untouched
+        var finalNameBytes = rawNameBytes
+        var isValidUtf8 = false
+        var nameChanged = false
+        var isJunk = false
+
+        if let decoded = String(bytes: rawNameBytes, encoding: .utf8) {
+            isValidUtf8 = true
+            isJunk = isZipJunkEntry(decoded)
+            let nfc = toStrictNFC(decoded)
+            let nfcBytes = Array(nfc.utf8)
+            if nfcBytes != rawNameBytes {
+                finalNameBytes = nfcBytes
+                nameChanged = true
+            }
+        }
+
+        let needsFlag = isValidUtf8 && (((lfhFlag & 0x0800) == 0) || ((cdFlag & 0x0800) == 0))
+        parsed.append(ParsedEntry(
+            cdFixed: cdFixed,
+            cdExtra: cdExtra,
+            cdComment: cdComment,
+            lfhFixed: lfhFixed,
+            lfhExtra: lfhExtra,
+            payloadAndDD: payloadAndDD,
+            finalNameBytes: finalNameBytes,
+            setUtf8Flag: isValidUtf8,
+            nameChanged: nameChanged,
+            flagNeeded: needsFlag,
+            isJunk: isJunk
+        ))
+    }
+
+    let kept = parsed.filter { !$0.isJunk }
+    let junkRemoved = parsed.count - kept.count
+    let filenamesNormalized = kept.filter { $0.nameChanged }.count
+    let flagsPatched = kept.filter { $0.flagNeeded }.count
+
+    if junkRemoved == 0 && filenamesNormalized == 0 && flagsPatched == 0 {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
+
+    // Rebuild pristine ZIP archive atomically
+    var out = [UInt8]()
+    out.reserveCapacity(totalLen)
+    var newOffsets = [UInt32]()
+    newOffsets.reserveCapacity(kept.count)
+
+    for entry in kept {
+        newOffsets.append(UInt32(out.count))
+        var lfh = entry.lfhFixed
+        if entry.setUtf8Flag {
+            lfh[7] |= 0x08 // Set Bit 11 (0x0800)
+        }
+        let nLen = UInt16(entry.finalNameBytes.count)
+        lfh[26] = UInt8(nLen & 0xFF)
+        lfh[27] = UInt8((nLen >> 8) & 0xFF)
+
+        out.append(contentsOf: lfh)
+        out.append(contentsOf: entry.finalNameBytes)
+        out.append(contentsOf: entry.lfhExtra)
+        out.append(contentsOf: entry.payloadAndDD)
+    }
+
+    let newCdOffset = UInt32(out.count)
+    for (idx, entry) in kept.enumerated() {
+        var cd = entry.cdFixed
+        if entry.setUtf8Flag {
+            cd[9] |= 0x08 // Set Bit 11 (0x0800)
+        }
+        let nLen = UInt16(entry.finalNameBytes.count)
+        cd[28] = UInt8(nLen & 0xFF)
+        cd[29] = UInt8((nLen >> 8) & 0xFF)
+
+        let off = newOffsets[idx]
+        cd[42] = UInt8(off & 0xFF)
+        cd[43] = UInt8((off >> 8) & 0xFF)
+        cd[44] = UInt8((off >> 16) & 0xFF)
+        cd[45] = UInt8((off >> 24) & 0xFF)
+
+        out.append(contentsOf: cd)
+        out.append(contentsOf: entry.finalNameBytes)
+        out.append(contentsOf: entry.cdExtra)
+        out.append(contentsOf: entry.cdComment)
+    }
+    let newCdSize = UInt32(out.count) - newCdOffset
+
+    // Write updated EOCD
+    out.append(contentsOf: [0x50, 0x4B, 0x05, 0x06])
+    writeUInt16LE(0, into: &out)
+    writeUInt16LE(0, into: &out)
+    writeUInt16LE(UInt16(kept.count), into: &out)
+    writeUInt16LE(UInt16(kept.count), into: &out)
+    writeUInt32LE(newCdSize, into: &out)
+    writeUInt32LE(newCdOffset, into: &out)
+    writeUInt16LE(UInt16(eocdCommentLen), into: &out)
+    if eocdCommentLen > 0 {
+        out.append(contentsOf: bytes[(eocdPos + 22)..<totalLen])
+    }
+
+    // Atomic temp-file write + POSIX rename
+    let nsZip = zipPath as NSString
+    let parent = nsZip.deletingLastPathComponent
+    let baseName = toStrictNFC(nsZip.lastPathComponent)
+    let tmpPath = "\(parent)/.__nfc_tmp_\(UUID().uuidString)_\(baseName)"
+    do {
+        try Data(out).write(to: URL(fileURLWithPath: tmpPath), options: [])
+        let rc = tmpPath.withCString { src in
+            zipPath.withCString { dst in rename(src, dst) }
+        }
+        if rc != 0 {
+            _ = tmpPath.withCString { unlink($0) }
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        }
+        return ZipRewriteSummary(
+            modified: true,
+            flagsPatched: flagsPatched,
+            filenamesNormalized: filenamesNormalized,
+            junkRemoved: junkRemoved
+        )
+    } catch {
+        _ = tmpPath.withCString { unlink($0) }
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    }
 }
 
 // MARK: - Subcommand: Fix (Manual Batch Normalizer)
@@ -515,33 +1114,25 @@ func runFixCommand(args: [String]) {
         showNotification(title: "자모 결합 실패", subtitle: "선택된 파일이나 폴더가 없습니다.")
         exit(1)
     }
-    
+
     var totalFixed = 0
     for rawPath in args {
         let path = (rawPath as NSString).expandingTildeInPath
-        guard fm.fileExists(atPath: path) else { continue }
-        
-        var isDir: ObjCBool = false
-        fm.fileExists(atPath: path, isDirectory: &isDir)
-        
-        if isDir.boolValue {
+        guard let st = posixLstat(path) else { continue }
+        let isDir = (st.st_mode & S_IFMT) == S_IFDIR
+
+        if isDir {
             totalFixed += sweepDirectory(rootPath: path)
-            let name = (path as NSString).lastPathComponent
-            if isDecomposed(name) {
-                if safeRenameToNFC(path: path) {
-                    totalFixed += 1
-                }
+            if safeRenameToNFC(path: path) {
+                totalFixed += 1
             }
         } else {
-            let name = (path as NSString).lastPathComponent
-            if isDecomposed(name) {
-                if safeRenameToNFC(path: path) {
-                    totalFixed += 1
-                }
+            if safeRenameToNFC(path: path) {
+                totalFixed += 1
             }
         }
     }
-    
+
     if totalFixed > 0 {
         showNotification(
             title: "한글 자모 결합 완료",
@@ -563,7 +1154,7 @@ func runScanCommand(args: [String]) {
     var isDryRun = false
     var isGuiProgress = false
     var targetPaths = [String]()
-    
+
     for arg in args {
         if arg == "--dry-run" || arg == "-n" {
             isDryRun = true
@@ -573,29 +1164,30 @@ func runScanCommand(args: [String]) {
             targetPaths.append(arg)
         }
     }
-    
+
     if targetPaths.isEmpty {
         targetPaths = loadMonitoredPaths()
     }
-    
+
     if !isGuiProgress {
         print("============================================================")
-        print("  🔍 Grive한글가드: 기존 파일 한글 자모 전수 스캔 및 감사 장부 기록")
+        print("  🔍 Grive한글가드 v\(ENGINE_VERSION): POSIX 전수 스캔 & 감사 장부 기록")
         if isDryRun {
             print("  ⚠️  [미리보기 모드] 실제 파일명은 변경되지 않습니다.")
         }
         print("  💾 로컬 감사 DB: \(dbFileURL.path)")
         print("============================================================")
     }
-    
+
     var totalScanned = 0
     var totalFixed = 0
     var totalFailed = 0
+    var totalDatalessSkipped = 0
     let startTime = Date()
-    
+
     for rawPath in targetPaths {
         let path = (rawPath as NSString).expandingTildeInPath
-        guard fm.fileExists(atPath: path) else {
+        guard posixLstat(path) != nil else {
             if isGuiProgress {
                 print("[STREAM:ERROR:경로가 존재하지 않습니다: \(path)]")
                 fflush(stdout)
@@ -604,65 +1196,51 @@ func runScanCommand(args: [String]) {
             }
             continue
         }
-        
+
         let sessionId = AuditDatabase.shared.startSession(targetPath: path, isDryRun: isDryRun)
         if !isGuiProgress {
             print("\n📂 대상 디렉터리: \(path) (세션: \(sessionId.prefix(8)))")
         }
-        
+
         if !isDryRun {
             recoverOrphanTempFiles(at: path)
         }
-        
-        let rootURL = URL(fileURLWithPath: path)
-        guard let enumerator = fm.enumerator(
-            at: rootURL,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsPackageDescendants]
-        ) else { continue }
-        
-        var collected = [String]()
-        for case let fileURL as URL in enumerator {
-            let p = fileURL.path
-            if shouldIgnore(path: p) { continue }
-            collected.append(p)
+
+        let (collected, skippedDataless) = collectPosixTree(rootPath: path) { count, currPath in
             if isGuiProgress {
-                if collected.count % 25 == 0 {
-                    print("[STREAM:COLLECT:\(collected.count):\(p)]")
+                if count % 25 == 0 {
+                    print("[STREAM:COLLECT:\(count):\(currPath)]")
                     fflush(stdout)
                 }
-            } else {
-                if collected.count % 500 == 0 {
-                    print("\r  📂 \(collected.count)개 파일 탐색 중...", terminator: "")
-                    fflush(stdout)
-                }
+            } else if count % 500 == 0 {
+                print("\r  📂 \(count)개 파일 탐색 중...", terminator: "")
+                fflush(stdout)
             }
         }
-        
+        totalDatalessSkipped += skippedDataless
+
         if isGuiProgress {
             print("[STREAM:COLLECT_DONE:\(collected.count)]")
             fflush(stdout)
         }
-        
-        // Bottom-up traversal: 자식 파일/폴더를 먼저 처리하여 상위 디렉터리 이름 변경 시 경로 단절 방지
-        collected.sort { $0.components(separatedBy: "/").count > $1.components(separatedBy: "/").count }
-        
+
         var sessionScanned = 0
         var sessionFixed = 0
         var sessionFailed = 0
-        
-        for (idx, p) in collected.enumerated() {
+
+        for (idx, entry) in collected.enumerated() {
             totalScanned += 1
             sessionScanned += 1
-            let name = (p as NSString).lastPathComponent
-            
+            let p = entry.fullPath
+            let name = entry.name
+
             if isGuiProgress && (idx % 10 == 0 || isDecomposed(name)) {
                 print("[STREAM:PROGRESS:\(idx + 1):\(collected.count):\(totalFixed):\(totalFailed):\(p)]")
                 fflush(stdout)
             }
-            
+
             if isDecomposed(name) {
-                let nfc = (name as NSString).precomposedStringWithCanonicalMapping
+                let nfc = toStrictNFC(name)
                 if isDryRun {
                     totalFixed += 1
                     sessionFixed += 1
@@ -671,7 +1249,7 @@ func runScanCommand(args: [String]) {
                         sourceType: "SCAN",
                         originalPath: p,
                         originalName: name,
-                        targetPath: "\(NSString(string: p).deletingLastPathComponent)/\(nfc)",
+                        targetPath: "\((p as NSString).deletingLastPathComponent)/\(nfc)",
                         targetName: nfc,
                         status: "DRY_RUN",
                         errorReason: nil
@@ -713,7 +1291,7 @@ func runScanCommand(args: [String]) {
                 fflush(stdout)
             }
         }
-        
+
         let sessionDuration = Date().timeIntervalSince(startTime)
         AuditDatabase.shared.endSession(
             sessionId: sessionId,
@@ -723,26 +1301,506 @@ func runScanCommand(args: [String]) {
             duration: sessionDuration
         )
     }
-    
+
     let duration = String(format: "%.2f", Date().timeIntervalSince(startTime))
     if isGuiProgress {
         print("[STREAM:DONE:\(duration):\(totalScanned):\(totalFixed):\(totalFailed)]")
         fflush(stdout)
     } else {
         print("\n============================================================")
-        print("  🎉 스캔 완료 (\(duration)초) | 검사 항목: \(totalScanned)개 | ✅ 수복 완료: \(totalFixed)개 | ❌ 실패: \(totalFailed)개")
+        print("  🎉 스캔 완료 (\(duration)초) | 검사: \(totalScanned)개 | ✅ 수복: \(totalFixed)개 | ❌ 실패: \(totalFailed)개 | ☁️ Dataless 건너뜀: \(totalDatalessSkipped)개")
         if totalFailed > 0 {
-            print("  ⚠️  실패한 항목의 상세 사유는 'nfc_watcher failures' 명령으로 확인하세요.")
+            print("  ⚠️  실패 상세 사유: 'nfc_watcher failures'")
         }
         print("============================================================")
     }
-    
+
     if !isDryRun && !isGuiProgress {
         showNotification(
             title: "기존 파일 자모 전수 수복 완료",
             subtitle: "성공: \(totalFixed)건 / 실패: \(totalFailed)건",
             message: "검사 항목: \(totalScanned)개 (소요시간: \(duration)초)"
         )
+    }
+}
+
+// MARK: - NEW Subcommand: AI Pipeline Audit (ai-audit)
+
+func queryGitPrecomposeUnicode() -> String {
+    let task = Process()
+    let pipe = Pipe()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    task.arguments = ["config", "--global", "--get", "core.precomposeUnicode"]
+    task.standardOutput = pipe
+    task.standardError = FileHandle.nullDevice
+    do {
+        try task.run()
+        task.waitUntilExit()
+        if task.terminationStatus == 0 {
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let val = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return val.isEmpty ? "unset" : val
+        }
+        return "unset"
+    } catch {
+        return "unavailable"
+    }
+}
+
+func runAIAuditCommand(args: [String]) {
+    var jsonOut = false
+    var scanContent = false
+    var strictMode = false
+    var targetPaths = [String]()
+
+    for arg in args {
+        if arg == "--json" {
+            jsonOut = true
+        } else if arg == "--content" || arg == "-c" {
+            scanContent = true
+        } else if arg == "--strict" {
+            strictMode = true
+        } else {
+            targetPaths.append(arg)
+        }
+    }
+
+    if targetPaths.isEmpty {
+        targetPaths = loadMonitoredPaths()
+    }
+
+    var totalFiles = 0
+    var skippedDataless = 0
+    var nfdFilenames = 0
+    var regexBypassFilenames = 0
+    var totalNfdNameBytes = 0
+    var totalNfcNameBytes = 0
+
+    var textFilesScanned = 0
+    var nfdContentFiles = 0
+    var totalContentJamoCount = 0
+    var nfkcSensitiveFiles = 0
+    var nfkcDamagedFiles = 0
+
+    var findings = [[String: Any]]()
+
+    for rawPath in targetPaths {
+        let path = (rawPath as NSString).expandingTildeInPath
+        guard posixLstat(path) != nil else { continue }
+        let (entries, dl) = collectPosixTree(rootPath: path)
+        skippedDataless += dl
+
+        for entry in entries {
+            totalFiles += 1
+            if isDecomposed(entry.name) {
+                nfdFilenames += 1
+                let nfc = toStrictNFC(entry.name)
+                let bNfd = entry.utf8Bytes.count
+                let bNfc = nfc.utf8.count
+                totalNfdNameBytes += bNfd
+                totalNfcNameBytes += bNfc
+                let rxBypass = hasRegexHangulBypassRisk(entry.name)
+                if rxBypass { regexBypassFilenames += 1 }
+
+                if findings.count < 50 {
+                    findings.append([
+                        "kind": "NFD_FILENAME",
+                        "path": entry.fullPath,
+                        "name_nfc": nfc,
+                        "bytes_nfd": bNfd,
+                        "bytes_nfc": bNfc,
+                        "regex_bypass_risk": rxBypass,
+                        "sqlite_pk_dup_risk": true
+                    ])
+                }
+            }
+
+            if scanContent && entry.isRegularFile && !entry.isSymlink && entry.size > 0 && entry.size <= maxTextAuditBytes {
+                let ext = (entry.name as NSString).pathExtension.lowercased()
+                if textAuditExtensions.contains(ext) {
+                    if let rawData = try? Data(contentsOf: URL(fileURLWithPath: entry.fullPath)),
+                       !rawData.contains(0), // skip binary files with NUL bytes
+                       let content = String(data: rawData, encoding: .utf8) {
+                        textFilesScanned += 1
+                        let jamoCount = containsHangulConjoiningJamo(content)
+                        let loneChoseong = countLoneNFKCDamagedChoseong(content)
+                        if hasNFKCSensitiveChars(content) {
+                            nfkcSensitiveFiles += 1
+                        }
+                        if loneChoseong > 0 {
+                            nfkcDamagedFiles += 1
+                        }
+                        if jamoCount > 0 {
+                            nfdContentFiles += 1
+                            totalContentJamoCount += jamoCount
+                            if findings.count < 50 {
+                                findings.append([
+                                    "kind": "NFD_CONTENT",
+                                    "path": entry.fullPath,
+                                    "conjoining_jamo_count": jamoCount,
+                                    "lone_nfkc_choseong_count": loneChoseong,
+                                    "ai_impact": "BBPE token inflation / KV cache split / RAG drop / ONNX false-positive risk"
+                                ])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let gitPrecompose = queryGitPrecomposeUnicode()
+    let inflationPct: Double = totalNfcNameBytes > 0
+        ? (Double(totalNfdNameBytes - totalNfcNameBytes) / Double(totalNfcNameBytes)) * 100.0
+        : 0.0
+    let isClean = (nfdFilenames == 0 && nfdContentFiles == 0)
+
+    let report: [String: Any] = [
+        "schema": "grive-hangul-guard.ai-audit.v2",
+        "engine_version": ENGINE_VERSION,
+        "timestamp": isoNow(),
+        "scanned_roots": targetPaths,
+        "content_audit_enabled": scanContent,
+        "clean": isClean,
+        "metrics": [
+            "total_entries_scanned": totalFiles,
+            "skipped_dataless": skippedDataless,
+            "nfd_filenames": nfdFilenames,
+            "regex_bypass_filenames": regexBypassFilenames,
+            "filename_bytes_nfd": totalNfdNameBytes,
+            "filename_bytes_nfc": totalNfcNameBytes,
+            "filename_byte_inflation_pct": Double(String(format: "%.1f", inflationPct)) ?? 0.0,
+            "text_files_scanned": textFilesScanned,
+            "nfd_content_files": nfdContentFiles,
+            "nfd_content_jamo_scalars": totalContentJamoCount,
+            "nfkc_sensitive_files": nfkcSensitiveFiles,
+            "nfkc_damaged_lone_choseong_files": nfkcDamagedFiles,
+            "git_core_precompose_unicode": gitPrecompose
+        ],
+        "findings": findings
+    ]
+
+    if jsonOut {
+        if let jsonData = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]),
+           let jsonStr = String(data: jsonData, encoding: .utf8) {
+            print(jsonStr)
+        }
+    } else {
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  🛡️  Grive한글가드 v\(ENGINE_VERSION) — AI 파이프라인 유니코드 위생 감사 (AI Audit)")
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  • 검사 항목 수          : \(totalFiles)개 (☁️ Dataless 건너뜀: \(skippedDataless)개)")
+        print("  • NFD 파일명 오염       : \(nfdFilenames)건 (정규식 [가-힣]+ 우회 위험: \(regexBypassFilenames)건)")
+        if totalNfdNameBytes > 0 {
+            print("  • 파일명 UTF-8 바이트   : \(totalNfdNameBytes)B (NFD) ➔ \(totalNfcNameBytes)B (NFC) [+\(String(format: "%.1f", inflationPct))% 팽창]")
+        }
+        if scanContent {
+            print("  • 본문 텍스트 검사      : \(textFilesScanned)개 파일 중 NFD 오염 \(nfdContentFiles)건 (조합용 자모 \(totalContentJamoCount)개)")
+            print("  • NFKC 민감 파일        : \(nfkcSensitiveFiles)개 (ㅋㅋㅋ·수식 ² 포함 — 절대 NFKC 금지!)")
+            if nfkcDamagedFiles > 0 {
+                print("  • ⚠️ NFKC 역오염 의심   : \(nfkcDamagedFiles)개 (단독 조합용 초성 U+1100..U+1112 발견)")
+            }
+        }
+        print("  • Git precomposeUnicode : \(gitPrecompose) \(gitPrecompose == "true" ? "(안전)" : "(⚠️ 'nfc_watcher config fix-git' 권장)")")
+        print("────────────────────────────────────────────────────────────────────────────")
+        if isClean {
+            print("  ✅ AI 파이프라인 투입 준비 완료: NFD 오염 0건")
+        } else {
+            print("  ⚠️  위험 감지: NFD 파일명 \(nfdFilenames)건 / 본문 NFD \(nfdContentFiles)건")
+            for f in findings.prefix(10) {
+                let kind = f["kind"] as? String ?? ""
+                let p = f["path"] as? String ?? ""
+                print("     - [\(kind)] \(p)")
+            }
+            print("  💡 해결: 파일명은 'nfc_watcher scan <경로>', 본문은 'nfc_watcher normalize-text --in-place <경로>'")
+        }
+        print("════════════════════════════════════════════════════════════════════════════")
+    }
+
+    if strictMode && !isClean {
+        exit(2)
+    }
+}
+
+// MARK: - NEW Subcommand: Safe NFC-Only Text/RAG Purifier (normalize-text)
+
+func runNormalizeTextCommand(args: [String]) {
+    var inPlace = false
+    var isDryRun = false
+    var jsonOut = false
+    var inputs = [String]()
+
+    for arg in args {
+        if arg == "--in-place" || arg == "-i" {
+            inPlace = true
+        } else if arg == "--dry-run" || arg == "-n" {
+            isDryRun = true
+        } else if arg == "--json" {
+            jsonOut = true
+        } else {
+            inputs.append(arg)
+        }
+    }
+
+    // Stdin -> Stdout streaming pipe mode ('-')
+    if inputs.isEmpty || (inputs.count == 1 && inputs[0] == "-") {
+        let data = FileHandle.standardInput.readDataToEndOfFile()
+        if let str = String(data: data, encoding: .utf8) {
+            let nfc = toStrictNFC(str)
+            FileHandle.standardOutput.write(Data(nfc.utf8))
+        } else {
+            FileHandle.standardOutput.write(data)
+        }
+        return
+    }
+
+    var filesToProcess = [String]()
+    for raw in inputs {
+        let p = (raw as NSString).expandingTildeInPath
+        guard let st = posixLstat(p) else { continue }
+        if (st.st_flags & UInt32(SF_DATALESS)) != 0 { continue }
+        let modeType = st.st_mode & S_IFMT
+        if modeType == S_IFDIR {
+            let (entries, _) = collectPosixTree(rootPath: p)
+            for e in entries where e.isRegularFile && !e.isSymlink && e.size > 0 && e.size <= maxTextAuditBytes {
+                let ext = (e.name as NSString).pathExtension.lowercased()
+                if textAuditExtensions.contains(ext) {
+                    filesToProcess.append(e.fullPath)
+                }
+            }
+        } else if modeType == S_IFREG {
+            filesToProcess.append(p)
+        }
+    }
+
+    var scanned = 0
+    var modified = 0
+    var jamoEliminated = 0
+    var changedPaths = [String]()
+
+    for filePath in filesToProcess {
+        guard let rawData = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
+              !rawData.contains(0),
+              let content = String(data: rawData, encoding: .utf8) else { continue }
+        scanned += 1
+        let nfc = toStrictNFC(content)
+        if !content.utf8.elementsEqual(nfc.utf8) {
+            let beforeJamo = containsHangulConjoiningJamo(content)
+            let afterJamo = containsHangulConjoiningJamo(nfc)
+            let delta = max(0, beforeJamo - afterJamo)
+            jamoEliminated += delta
+            modified += 1
+            changedPaths.append(filePath)
+
+            if inPlace && !isDryRun {
+                let ns = filePath as NSString
+                let parent = ns.deletingLastPathComponent
+                let base = ns.lastPathComponent
+                let tmpPath = "\(parent)/.__nfc_tmp_\(UUID().uuidString)_\(toStrictNFC(base))"
+                do {
+                    try Data(nfc.utf8).write(to: URL(fileURLWithPath: tmpPath), options: [])
+                    let rc = tmpPath.withCString { src in
+                        filePath.withCString { dst in rename(src, dst) }
+                    }
+                    if rc == 0 {
+                        AuditDatabase.shared.recordAudit(
+                            sessionId: nil,
+                            sourceType: "TEXT_NFC",
+                            originalPath: filePath,
+                            originalName: base,
+                            targetPath: filePath,
+                            targetName: "본문 NFC 정화 (자모 \(delta)개 결합)",
+                            status: "SUCCESS",
+                            errorReason: nil
+                        )
+                    } else {
+                        _ = tmpPath.withCString { unlink($0) }
+                    }
+                } catch {
+                    _ = tmpPath.withCString { unlink($0) }
+                }
+            } else if !inPlace && !isDryRun && !jsonOut && filesToProcess.count == 1 {
+                FileHandle.standardOutput.write(Data(nfc.utf8))
+                return
+            }
+        } else if !inPlace && !isDryRun && !jsonOut && filesToProcess.count == 1 {
+            FileHandle.standardOutput.write(rawData)
+            return
+        }
+    }
+
+    if jsonOut {
+        let res: [String: Any] = [
+            "schema": "grive-hangul-guard.normalize-text.v2",
+            "in_place": inPlace,
+            "dry_run": isDryRun,
+            "files_scanned": scanned,
+            "files_needing_nfc": modified,
+            "jamo_scalars_composed": jamoEliminated,
+            "changed_paths": changedPaths
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: res, options: [.prettyPrinted, .sortedKeys]),
+           let s = String(data: d, encoding: .utf8) {
+            print(s)
+        }
+    } else {
+        let modeStr = isDryRun ? "[미리보기]" : (inPlace ? "[원자적 정화 완료]" : "[진단 완료 — 적용하려면 --in-place]")
+        print("✅ \(modeStr) 검사: \(scanned)개 | NFD 본문: \(modified)개 | 조합용 자모 결합: \(jamoEliminated)개 (NFKC 미사용 · 수식/호환자모 보존)")
+    }
+}
+
+// MARK: - NEW Subcommand: Dual-Handle Ingress Manifest (manifest)
+
+func runManifestCommand(args: [String]) {
+    var targetDir = fm.currentDirectoryPath
+    for arg in args {
+        if arg != "--json" {
+            targetDir = (arg as NSString).expandingTildeInPath
+        }
+    }
+    let cleanRoot = targetDir.hasSuffix("/") && targetDir != "/" ? String(targetDir.dropLast()) : targetDir
+    let (entries, skippedDataless) = collectPosixTree(rootPath: cleanRoot)
+
+    var items = [[String: Any]]()
+    var nfdCount = 0
+
+    for entry in entries.reversed() {
+        let relRaw = entry.fullPath.hasPrefix(cleanRoot + "/")
+            ? String(entry.fullPath.dropFirst(cleanRoot.count + 1))
+            : entry.name
+        let relNfc = toStrictNFC(relRaw)
+        let rawBytes = Array(relRaw.utf8)
+        let nfcBytes = Array(relNfc.utf8)
+        let isNfd = rawBytes != nfcBytes
+        if isNfd { nfdCount += 1 }
+
+        items.append([
+            "canonical_nfc": relNfc,
+            "raw_os_handle": relRaw,
+            "canonical_nfc_hex": bytesToHex(nfcBytes),
+            "raw_os_handle_hex": bytesToHex(rawBytes),
+            "is_nfd_on_disk": isNfd,
+            "is_directory": entry.isDirectory,
+            "is_dataless": entry.isDataless,
+            "inode": entry.inode,
+            "sha256_canonical_path": sha256Hex(relNfc)
+        ])
+    }
+
+    let manifest: [String: Any] = [
+        "schema": "grive-hangul-guard.dual-handle-manifest.v2",
+        "engine_version": ENGINE_VERSION,
+        "root_path_nfc": toStrictNFC(cleanRoot),
+        "total_entries": items.count,
+        "nfd_entries_on_disk": nfdCount,
+        "skipped_dataless": skippedDataless,
+        "entries": items
+    ]
+    if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]),
+       let str = String(data: data, encoding: .utf8) {
+        print(str)
+    }
+}
+
+// MARK: - NEW Subcommand: Ground-Truth POSIX Self-Test (self-test)
+
+func runSelfTestCommand(args: [String]) {
+    var jsonOut = false
+    var customDir: String? = nil
+    var idx = 0
+    while idx < args.count {
+        if args[idx] == "--json" {
+            jsonOut = true
+        } else if args[idx] == "--dir" && idx + 1 < args.count {
+            customDir = (args[idx + 1] as NSString).expandingTildeInPath
+            idx += 1
+        }
+        idx += 1
+    }
+
+    let baseDir = customDir ?? (NSTemporaryDirectory() as NSString).appendingPathComponent("grive_selftest_\(UUID().uuidString.prefix(8))")
+    let ownsDir = (customDir == nil)
+    if ownsDir {
+        try? fm.createDirectory(atPath: baseDir, withIntermediateDirectories: true)
+    }
+    defer {
+        if ownsDir {
+            try? fm.removeItem(atPath: baseDir)
+        }
+    }
+
+    // Check 1: Create genuine NFD file via POSIX open() bypassing Cocoa URL
+    let targetNfcName = "한글가드_POSIX_자가진단_\(UUID().uuidString.prefix(6)).txt"
+    let targetNfdName = (targetNfcName as NSString).decomposedStringWithCanonicalMapping
+    let nfdPath = "\(baseDir)/\(targetNfdName)"
+    let nfcPath = "\(baseDir)/\(targetNfcName)"
+
+    var diskCreatedAsNfd = false
+    var apfsExistsIllusionDetected = false
+    var diskNormalizedToNfc = false
+
+    let fd = nfdPath.withCString { open($0, O_CREAT | O_WRONLY | O_TRUNC, 0o644) }
+    if fd >= 0 {
+        let payload = "GriveHangulGuard v2 POSIX self-test"
+        _ = payload.withCString { write(fd, $0, strlen($0)) }
+        close(fd)
+
+        if let beforeEntry = resolveExactDiskEntry(forPath: nfdPath) {
+            diskCreatedAsNfd = beforeEntry.utf8Bytes == Array(targetNfdName.utf8)
+            // Demonstrate APFS illusion: exists(nfcPath) is TRUE even while raw readdir() is NFD!
+            apfsExistsIllusionDetected = (posixLstat(nfcPath) != nil) && diskCreatedAsNfd
+        }
+
+        let res = safeRenameToNFCWithResult(path: nfdPath, sessionId: nil, sourceType: "SELF_TEST")
+        if case .success = res, let afterEntry = resolveExactDiskEntry(forPath: nfcPath) {
+            diskNormalizedToNfc = afterEntry.utf8Bytes == Array(targetNfcName.utf8)
+        }
+        _ = nfcPath.withCString { unlink($0) }
+        _ = nfdPath.withCString { unlink($0) }
+    }
+
+    // Check 2: Strict NFC-Only Invariant (NFKC Trap Immunity)
+    let compatInput = "ㅋㅋㅋ"
+    let compatNfc = toStrictNFC(compatInput)
+    let compatPreserved = compatNfc.unicodeScalars.map { $0.value } == [0x314B, 0x314B, 0x314B]
+
+    let mathInput = "E = mc² ①"
+    let mathPreserved = toStrictNFC(mathInput) == mathInput
+
+    let passed = diskCreatedAsNfd && diskNormalizedToNfc && compatPreserved && mathPreserved
+
+    let out: [String: Any] = [
+        "schema": "grive-hangul-guard.self-test.v2",
+        "engine_version": ENGINE_VERSION,
+        "passed": passed,
+        "checks": [
+            "posix_created_raw_nfd": diskCreatedAsNfd,
+            "apfs_lookup_illusion_observed": apfsExistsIllusionDetected,
+            "posix_readdir_verified_nfc": diskNormalizedToNfc,
+            "nfkc_trap_compat_jamo_preserved": compatPreserved,
+            "nfkc_trap_math_symbol_preserved": mathPreserved
+        ]
+    ]
+
+    if jsonOut {
+        if let d = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]),
+           let s = String(data: d, encoding: .utf8) {
+            print(s)
+        }
+    } else {
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  🧪 Grive한글가드 v\(ENGINE_VERSION) POSIX Ground-Truth 자가 진단")
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  • POSIX NFD 생성 확인 (readdir)       : \(diskCreatedAsNfd ? "✅ PASS" : "❌ FAIL")")
+        print("  • APFS exists(NFC) 착시 검증          : \(apfsExistsIllusionDetected ? "✅ 탐지됨 (readdir 검증 필수)" : "ℹ️  정규화 민감 볼륨")")
+        print("  • 2-Step Swap 후 POSIX NFC 바이트 실측: \(diskNormalizedToNfc ? "✅ PASS" : "❌ FAIL")")
+        print("  • NFKC 함정 면역 ('ㅋㅋㅋ' U+314B 보존): \(compatPreserved ? "✅ PASS" : "❌ FAIL")")
+        print("  • 수식·원문자 보존 ('E = mc² ①')       : \(mathPreserved ? "✅ PASS" : "❌ FAIL")")
+        print("════════════════════════════════════════════════════════════════════════════")
+    }
+
+    if !passed {
+        exit(1)
     }
 }
 
@@ -753,13 +1811,13 @@ func runHistoryCommand() {
     print("  📋 Grive한글가드 최근 스캔 세션 이력 (Local DB)")
     print("  경로: \(dbFileURL.path)")
     print("════════════════════════════════════════════════════════════════════════════")
-    
+
     let sessions = AuditDatabase.shared.getRecentSessions(limit: 15)
     if sessions.isEmpty {
         print("  아직 저장된 스캔 세션이 없습니다.")
         return
     }
-    
+
     print(String(format: "%-10@ %-20@ %-6@ %-6@ %-6@ %-8@ %-30@", "세션ID", "일시", "검사", "성공", "실패", "소요", "대상 경로"))
     print("────────────────────────────────────────────────────────────────────────────")
     for s in sessions {
@@ -773,7 +1831,7 @@ func runHistoryCommand() {
         let dry = (s["is_dry_run"] as? Bool ?? false) ? " [미리보기]" : ""
         print(String(format: "%-10@ %-20@ %-6d %-6d %-6d %-8@ %-30@", sid, time, scanned, converted, failed, dur, "\(target)\(dry)"))
     }
-    
+
     let stats = AuditDatabase.shared.getOverallStats()
     print("════════════════════════════════════════════════════════════════════════════")
     print("  📊 누적 수복 총계: ✅ 성공 \(stats.totalConverted)건 | ❌ 실패 \(stats.totalFailed)건")
@@ -785,13 +1843,13 @@ func runFailuresCommand() {
     print("  ❌ Grive한글가드 수복 실패 및 미수복 상세 장부 (최근 50건)")
     print("  경로: \(dbFileURL.path)")
     print("════════════════════════════════════════════════════════════════════════════")
-    
+
     let failures = AuditDatabase.shared.getFailures(limit: 50)
     if failures.isEmpty {
         print("  🎉 실패 또는 권한 부족으로 미수복된 파일이 없습니다! (전체 무결성 확보)")
         return
     }
-    
+
     for f in failures {
         let id = f["id"] as? Int ?? 0
         let time = f["timestamp"] as? String ?? ""
@@ -805,77 +1863,31 @@ func runFailuresCommand() {
     print("  총 \(failures.count)건의 실패 항목이 조회되었습니다.\n")
 }
 
-// MARK: - Subcommand: Zip (Windows-Compatible Clean Compressor)
+// MARK: - Subcommand: Zip (Windows & AI-Clean Compressor)
 
 func getUniqueZipPath(basePath: String) -> String {
-    if !fm.fileExists(atPath: basePath) { return basePath }
+    if posixLstat(basePath) == nil { return basePath }
     let ns = basePath as NSString
     let parent = ns.deletingLastPathComponent
     let stem = (ns.lastPathComponent as NSString).deletingPathExtension
     var counter = 1
     while true {
         let candidate = "\(parent)/\(stem) (\(counter)).zip"
-        if !fm.fileExists(atPath: candidate) { return candidate }
+        if posixLstat(candidate) == nil { return candidate }
         counter += 1
     }
 }
 
-func patchZipUTF8(zipPath: String) -> (modified: Bool, patchedCount: Int) {
-    guard let handle = try? FileHandle(forUpdating: URL(fileURLWithPath: zipPath)) else { return (false, 0) }
-    defer { try? handle.close() }
-    
-    guard let data = try? handle.readToEnd() else { return (false, 0) }
-    var bytes = [UInt8](data)
-    let len = bytes.count
-    var modified = false
-    var count = 0
-    
-    var i = 0
-    while i < len - 4 {
-        // Local File Header: PK\x03\x04
-        if bytes[i] == 0x50 && bytes[i+1] == 0x4b && bytes[i+2] == 0x03 && bytes[i+3] == 0x04 {
-            let flagIndex = i + 6
-            if flagIndex + 1 < len {
-                if (bytes[flagIndex + 1] & 0x08) == 0 {
-                    bytes[flagIndex + 1] |= 0x08 // Set 0x0800 UTF-8 flag
-                    modified = true
-                    count += 1
-                }
-            }
-            i += 30
-            continue
-        }
-        // Central Directory Header: PK\x01\x02
-        if bytes[i] == 0x50 && bytes[i+1] == 0x4b && bytes[i+2] == 0x01 && bytes[i+3] == 0x02 {
-            let flagIndex = i + 8
-            if flagIndex + 1 < len {
-                if (bytes[flagIndex + 1] & 0x08) == 0 {
-                    bytes[flagIndex + 1] |= 0x08 // Set 0x0800 UTF-8 flag
-                    modified = true
-                }
-            }
-            i += 46
-            continue
-        }
-        i += 1
-    }
-    
-    if modified {
-        try? handle.seek(toOffset: 0)
-        try? handle.write(contentsOf: bytes)
-        return (true, count)
-    }
-    return (false, 0)
-}
-
-
 func cleanJunkFiles(at rootPath: String) {
-    guard let subpaths = try? fm.subpathsOfDirectory(atPath: rootPath) else { return }
-    for sub in subpaths {
-        let name = (sub as NSString).lastPathComponent
-        if name == ".DS_Store" || name.hasPrefix("._") {
-            let fullPath = (rootPath as NSString).appendingPathComponent(sub)
-            try? fm.removeItem(atPath: fullPath)
+    var stack = [rootPath]
+    while let dir = stack.popLast() {
+        for entry in readRawDirectoryEntries(dirPath: dir) {
+            if entry.isDataless { continue }
+            if entry.name == ".DS_Store" || entry.name.hasPrefix("._") {
+                _ = entry.fullPath.withCString { unlink($0) }
+            } else if entry.isDirectory && !entry.isSymlink {
+                stack.append(entry.fullPath)
+            }
         }
     }
 }
@@ -885,66 +1897,61 @@ func runZipCommand(args: [String]) {
         showNotification(title: "압축 실패", subtitle: "선택된 파일이나 폴더가 없습니다.")
         exit(1)
     }
-    
+
     let validPaths = args
         .map { ($0 as NSString).expandingTildeInPath }
-        .filter { fm.fileExists(atPath: $0) }
+        .filter { posixLstat($0) != nil }
         .filter { ($0 as NSString).lastPathComponent != ".DS_Store" }
-    
+
     guard !validPaths.isEmpty else {
         showNotification(title: "압축 실패", subtitle: "유효한 파일이 없습니다.")
         exit(1)
     }
-    
+
     // 1. Pre-normalize all targets to NFC & strip OS junk (.DS_Store, ._*)
+    var normalizedPaths = [String]()
     for path in validPaths {
-        var isDir: ObjCBool = false
-        fm.fileExists(atPath: path, isDirectory: &isDir)
-        if isDir.boolValue {
+        guard let st = posixLstat(path) else { continue }
+        let isDir = (st.st_mode & S_IFMT) == S_IFDIR
+        if isDir {
             cleanJunkFiles(at: path)
             sweepDirectory(rootPath: path)
-            let name = (path as NSString).lastPathComponent
-            if isDecomposed(name) {
-                safeRenameToNFC(path: path)
-            }
+        }
+        let res = safeRenameToNFCWithResult(path: path, sessionId: nil, sourceType: "WINZIP")
+        if case .success(_, let targetPath) = res {
+            normalizedPaths.append(targetPath)
         } else {
-            let name = (path as NSString).lastPathComponent
-            if isDecomposed(name) {
-                safeRenameToNFC(path: path)
-            }
+            normalizedPaths.append(path)
         }
     }
-    
-    let firstItem = validPaths[0] as NSString
+
+    let firstItem = normalizedPaths[0] as NSString
     let parentDir = firstItem.deletingLastPathComponent
     let zipName: String
-    if validPaths.count == 1 {
-        zipName = "\(firstItem.lastPathComponent).zip"
+    if normalizedPaths.count == 1 {
+        zipName = "\(toStrictNFC(firstItem.lastPathComponent)).zip"
     } else {
-        let pName = (parentDir as NSString).lastPathComponent
+        let pName = toStrictNFC((parentDir as NSString).lastPathComponent)
         zipName = "\(pName)_윈도우호환.zip"
     }
-    
+
     let outputZipPath = getUniqueZipPath(basePath: "\(parentDir)/\(zipName)")
-    
-    // 2. Use native /usr/bin/ditto with --norsrc to strip resource forks & .DS_Store
+
+    // 2. Use native /usr/bin/ditto with --norsrc
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-    
     var dittoArgs = ["-c", "-k", "--norsrc"]
-    for p in validPaths {
-        dittoArgs.append(p)
-    }
+    dittoArgs.append(contentsOf: normalizedPaths)
     dittoArgs.append(outputZipPath)
     task.arguments = dittoArgs
-    
+
     do {
         try task.run()
         task.waitUntilExit()
-        
+
         if task.terminationStatus == 0 {
-            // 3. Post-patch zip headers with 0x0800 UTF-8 flag
-            let (_, count) = patchZipUTF8(zipPath: outputZipPath)
+            // 3. Structural ZIP rewrite: enforce NFC entry names + 0x0800 UTF-8 flag + strip junk
+            let summary = rewriteZipToCleanNFC(zipPath: outputZipPath)
             let outName = (outputZipPath as NSString).lastPathComponent
             AuditDatabase.shared.recordAudit(
                 sessionId: nil,
@@ -952,26 +1959,26 @@ func runZipCommand(args: [String]) {
                 originalPath: outputZipPath,
                 originalName: outName,
                 targetPath: outputZipPath,
-                targetName: "윈도우 호환 ZIP 생성 (헤더 \(count)개 각인)",
+                targetName: "클린 ZIP 생성 (UTF-8 \(summary.flagsPatched)건 · NFC \(summary.filenamesNormalized)건 · 찌꺼기 -\(summary.junkRemoved)건)",
                 status: "SUCCESS",
                 errorReason: nil
             )
-            
+
             showNotification(
-                title: "윈도우 호환 압축 완료",
+                title: "윈도우·AI 호환 압축 완료",
                 subtitle: outName,
-                message: "NFC 표준 파일명 및 .DS_Store 제거 완료"
+                message: "NFC 엔트리 + 0x0800 헤더 및 .DS_Store 제거 완료"
             )
-            log("Zip created with clean UTF-8 headers: \(outputZipPath)")
+            log("Clean NFC ZIP created: \(outputZipPath) (flags=\(summary.flagsPatched), nfc=\(summary.filenamesNormalized), junk=-\(summary.junkRemoved))")
         } else {
             showNotification(title: "압축 실패", subtitle: "오류 코드 \(task.terminationStatus)")
+            exit(Int32(task.terminationStatus))
         }
     } catch {
         showNotification(title: "압축 오류", subtitle: error.localizedDescription)
+        exit(1)
     }
 }
-
-// MARK: - Subcommand: Daemon (FSEvents Watcher)
 
 // MARK: - Configuration & Auto-Clean ZIP Options
 
@@ -980,29 +1987,44 @@ struct WatcherConfig {
     var autoCleanZip: Bool
 }
 
-func loadConfig() -> WatcherConfig {
-    let defaultPaths = [
+func defaultWatchPaths() -> [String] {
+    return [
         homeURL.appendingPathComponent("Desktop").path,
         homeURL.appendingPathComponent("Downloads").path,
         homeURL.appendingPathComponent("Documents").path
-    ].filter { fm.fileExists(atPath: $0) }
-    
+    ].filter { posixLstat($0) != nil }
+}
+
+func loadConfig() -> WatcherConfig {
+    let defaults = defaultWatchPaths()
     guard fm.fileExists(atPath: configFileURL.path),
           let data = try? Data(contentsOf: configFileURL),
           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        return WatcherConfig(watchPaths: defaultPaths, autoCleanZip: true)
+        return WatcherConfig(watchPaths: defaults, autoCleanZip: true)
     }
-    
-    var validPaths = defaultPaths
+
+    var validPaths = defaults
     if let customPaths = json["watch_paths"] as? [String] {
         let valid = customPaths
             .map { NSString(string: $0).expandingTildeInPath as String }
-            .filter { fm.fileExists(atPath: $0) }
+            .filter { posixLstat($0) != nil }
         if !valid.isEmpty { validPaths = valid }
     }
-    
+
     let autoCleanZip = (json["auto_clean_zip"] as? Bool) ?? true
     return WatcherConfig(watchPaths: validPaths, autoCleanZip: autoCleanZip)
+}
+
+func saveConfig(_ config: WatcherConfig) {
+    let dict: [String: Any] = [
+        "watch_paths": config.watchPaths,
+        "log_file": logFileURL.path,
+        "auto_clean_zip": config.autoCleanZip
+    ]
+    if let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted, .sortedKeys]) {
+        try? fm.createDirectory(at: configDir, withIntermediateDirectories: true)
+        try? data.write(to: configFileURL)
+    }
 }
 
 func isAutoCleanZipEnabled() -> Bool {
@@ -1010,17 +2032,10 @@ func isAutoCleanZipEnabled() -> Bool {
 }
 
 func setAutoCleanZip(enabled: Bool) {
-    let current = loadConfig()
-    let dict: [String: Any] = [
-        "watch_paths": current.watchPaths,
-        "log_file": logFileURL.path,
-        "auto_clean_zip": enabled
-    ]
-    if let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted]) {
-        try? fm.createDirectory(at: configDir, withIntermediateDirectories: true)
-        try? data.write(to: configFileURL)
-        log("Configuration updated: auto_clean_zip = \(enabled)")
-    }
+    var current = loadConfig()
+    current.autoCleanZip = enabled
+    saveConfig(current)
+    log("Configuration updated: auto_clean_zip = \(enabled)")
 }
 
 func loadMonitoredPaths() -> [String] {
@@ -1029,48 +2044,47 @@ func loadMonitoredPaths() -> [String] {
 
 func autoProcessZip(path: String) {
     var currentPath = path
-    let name = (path as NSString).lastPathComponent
-    
-    // 1. If zip filename itself is decomposed, normalize to NFC first
-    if isDecomposed(name) {
-        let res = safeRenameToNFCWithResult(path: path, sessionId: nil, sourceType: "ZIP_WATCHER")
-        if case .success(_, let targetPath) = res {
-            currentPath = targetPath
+    if let diskEntry = resolveExactDiskEntry(forPath: path) {
+        if diskEntry.isDataless { return }
+        currentPath = diskEntry.fullPath
+        if isDecomposed(diskEntry.name) {
+            let res = safeRenameToNFCWithResult(path: currentPath, sessionId: nil, sourceType: "ZIP_WATCHER")
+            if case .success(_, let targetPath) = res {
+                currentPath = targetPath
+            }
         }
     }
-    
-    // 2. Check if auto-clean zip option is enabled
+
     guard isAutoCleanZipEnabled() else { return }
-    guard fm.fileExists(atPath: currentPath) else { return }
-    
-    // 3. File quiescence check (ensure write handle is closed)
+    guard posixLstat(currentPath) != nil else { return }
+
     if !isFileReady(path: currentPath) {
+        let name = (currentPath as NSString).lastPathComponent
         log("ZIP file still being written, retry after delay: \(name)")
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.3) {
             autoProcessZip(path: currentPath)
         }
         return
     }
-    
-    // 4. In-memory patch 0x0800 UTF-8 header flag (idempotent)
-    let (modified, count) = patchZipUTF8(zipPath: currentPath)
-    if modified {
+
+    let summary = rewriteZipToCleanNFC(zipPath: currentPath)
+    if summary.modified {
         let zipName = (currentPath as NSString).lastPathComponent
-        log("Auto-Cleaned ZIP '\(zipName)': Injected UTF-8 (0x0800) flag into \(count) entry headers")
+        log("Auto-Cleaned ZIP '\(zipName)': flags=\(summary.flagsPatched), nfcNames=\(summary.filenamesNormalized), junkRemoved=\(summary.junkRemoved)")
         AuditDatabase.shared.recordAudit(
             sessionId: nil,
             sourceType: "ZIP_WATCHER",
             originalPath: currentPath,
             originalName: zipName,
             targetPath: currentPath,
-            targetName: "UTF-8 헤더(0x0800) \(count)개 각인 완료",
+            targetName: "UTF-8(0x0800) \(summary.flagsPatched)건 · NFC \(summary.filenamesNormalized)건 · 찌꺼기 -\(summary.junkRemoved)건",
             status: "SUCCESS",
             errorReason: nil
         )
         showNotification(
             title: "압축 파일 자동 수복 완료",
             subtitle: zipName,
-            message: "윈도우 호환 UTF-8(0x0800) 규격 각인 완료 (\(count)개 파일)"
+            message: "NFC 파일명 \(summary.filenamesNormalized)건 · UTF-8 헤더 \(summary.flagsPatched)건 · 찌꺼기 \(summary.junkRemoved)건 제거"
         )
     }
 }
@@ -1080,32 +2094,32 @@ func autoProcessZip(path: String) {
 let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, numEvents, eventPaths, eventFlags, eventIds) in
     let paths = unsafeBitCast(eventPaths, to: NSArray.self) as! [String]
     let flags = UnsafeBufferPointer(start: eventFlags, count: numEvents)
-    
+
     for i in 0..<numEvents {
         let path = paths[i]
         let flag = flags[i]
-        
+
         let mustScan = (flag & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs)) != 0
         if mustScan {
-            log("FSEvents buffer overflow flag received, triggering sweep: \(path)")
+            log("FSEvents buffer overflow flag received, triggering POSIX sweep: \(path)")
             DispatchQueue.global(qos: .utility).async {
                 sweepDirectory(rootPath: path)
             }
             continue
         }
-        
+
         if shouldIgnore(path: path) { continue }
-        
+
         let isInteresting = (flag & FSEventStreamEventFlags(
             kFSEventStreamEventFlagItemCreated |
             kFSEventStreamEventFlagItemRenamed |
             kFSEventStreamEventFlagItemModified |
             kFSEventStreamEventFlagItemInodeMetaMod
         )) != 0
-        
+
         let name = (path as NSString).lastPathComponent
         let ext = (path as NSString).pathExtension.lowercased()
-        
+
         if ext == "zip" {
             if isInteresting || isDecomposed(name) {
                 DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.15) {
@@ -1128,25 +2142,20 @@ func runDaemonCommand() {
         log("No valid paths to monitor. Exiting.")
         exit(1)
     }
-    
-    log("GriveHangulGuard Native Swift Engine starting (daemon mode).")
+
+    log("GriveHangulGuard Native Swift Engine v\(ENGINE_VERSION) starting (daemon mode).")
     log("Monitored paths: \(pathsToWatch)")
     log("Audit database active: \(dbFileURL.path)")
-    
-    // Initial Sweep & Crash Recovery
-    for path in pathsToWatch {
-        sweepDirectory(rootPath: path)
-    }
-    
+
     let pathsToWatchCF = pathsToWatch as CFArray
     var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
-    
+
     let streamFlags = UInt32(
         kFSEventStreamCreateFlagUseCFTypes |
         kFSEventStreamCreateFlagFileEvents |
         kFSEventStreamCreateFlagNoDefer
     )
-    
+
     guard let stream = FSEventStreamCreate(
         kCFAllocatorDefault,
         eventCallback,
@@ -1159,16 +2168,22 @@ func runDaemonCommand() {
         log("Failed to create FSEventStream.")
         exit(1)
     }
-    
+
     let queue = DispatchQueue(label: "com.grive.hangulguard.fsevents", qos: .utility)
     FSEventStreamSetDispatchQueue(stream, queue)
-    
+
     if !FSEventStreamStart(stream) {
         log("Failed to start FSEventStream.")
         exit(1)
     }
-    
-    log("FSEventStream successfully bound. Daemon active.")
+
+    log("FSEventStream successfully bound immediately. Running initial sweep asynchronously.")
+    DispatchQueue.global(qos: .background).async {
+        for path in pathsToWatch {
+            sweepDirectory(rootPath: path)
+        }
+        log("Initial background POSIX sweep completed.")
+    }
     dispatchMain()
 }
 
@@ -1177,18 +2192,61 @@ func runDaemonCommand() {
 func runConfigCommand(args: [String]) {
     if args.isEmpty {
         let config = loadConfig()
+        let gitStatus = queryGitPrecomposeUnicode()
         print("════════════════════════════════════════════════════════════════════════════")
-        print("  ⚙️ Grive한글가드 시스템 설정 (watcher_config.json)")
+        print("  ⚙️ Grive한글가드 v\(ENGINE_VERSION) 시스템 설정 (watcher_config.json)")
         print("  경로: \(configFileURL.path)")
         print("════════════════════════════════════════════════════════════════════════════")
         print("  • 실시간 감시 경로: \(config.watchPaths)")
         print("  • 압축 시 무조건 적용 (Auto-Clean ZIP): \(config.autoCleanZip ? "활성화 (ON)" : "비활성화 (OFF)")")
+        print("  • Git core.precomposeUnicode: \(gitStatus)")
         print("  • 로그 파일: \(logFileURL.path)")
         print("  • 감사 DB: \(dbFileURL.path)")
         print("════════════════════════════════════════════════════════════════════════════\n")
         return
     }
-    
+
+    if args[0] == "fix-git" {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        task.arguments = ["config", "--global", "core.precomposeUnicode", "true"]
+        do {
+            try task.run()
+            task.waitUntilExit()
+            if task.terminationStatus == 0 {
+                print("✔ Git 전역 설정 완료: core.precomposeUnicode = true")
+                return
+            }
+        } catch {}
+        print("❌ Git 설정 실패")
+        exit(1)
+    }
+
+    if args[0] == "add-path" && args.count >= 2 {
+        let newPath = (args[1] as NSString).expandingTildeInPath
+        guard posixLstat(newPath) != nil else {
+            print("❌ 존재하지 않는 경로입니다: \(newPath)")
+            exit(1)
+        }
+        var cfg = loadConfig()
+        if !cfg.watchPaths.contains(newPath) {
+            cfg.watchPaths.append(newPath)
+            saveConfig(cfg)
+        }
+        print("✔ 감시 경로 추가 완료: \(newPath)")
+        return
+    }
+
+    if args[0] == "remove-path" && args.count >= 2 {
+        let rmPath = (args[1] as NSString).expandingTildeInPath
+        var cfg = loadConfig()
+        cfg.watchPaths.removeAll { $0 == rmPath }
+        if cfg.watchPaths.isEmpty { cfg.watchPaths = defaultWatchPaths() }
+        saveConfig(cfg)
+        print("✔ 감시 경로 제거 완료: \(rmPath)")
+        return
+    }
+
     if args[0] == "set" || args[0] == "--set" {
         if args.count >= 3 && args[1] == "auto_clean_zip" {
             let val = args[2].lowercased()
@@ -1198,7 +2256,7 @@ func runConfigCommand(args: [String]) {
             return
         }
     }
-    
+
     if args[0] == "--auto-clean-zip" || args[0] == "auto_clean_zip" {
         if args.count >= 2 {
             let val = args[1].lowercased()
@@ -1211,8 +2269,8 @@ func runConfigCommand(args: [String]) {
             return
         }
     }
-    
-    print("사용법: nfc_watcher config [set auto_clean_zip true|false]")
+
+    print("사용법: nfc_watcher config [set auto_clean_zip true|false | add-path <dir> | remove-path <dir> | fix-git]")
 }
 
 // MARK: - Entry Point Router (Multi-call Binary Support)
@@ -1220,7 +2278,7 @@ func runConfigCommand(args: [String]) {
 func main() {
     let args = CommandLine.arguments
     let invokedName = (args[0] as NSString).lastPathComponent
-    
+
     // BusyBox multi-call binary routing
     if invokedName == "winzip" {
         runZipCommand(args: Array(args.dropFirst()))
@@ -1234,15 +2292,23 @@ func main() {
         runScanCommand(args: Array(args.dropFirst()))
         return
     }
+    if invokedName == "grive-ai-audit" || invokedName == "ai-audit" {
+        runAIAuditCommand(args: Array(args.dropFirst()))
+        return
+    }
+    if invokedName == "grive-nfc-text" || invokedName == "ai-nfc" {
+        runNormalizeTextCommand(args: Array(args.dropFirst()))
+        return
+    }
 
     if args.count <= 1 {
         runDaemonCommand()
         return
     }
-    
+
     let subcommand = args[1]
     let remainingArgs = Array(args.dropFirst(2))
-    
+
     switch subcommand {
     case "daemon":
         runDaemonCommand()
@@ -1250,6 +2316,14 @@ func main() {
         runFixCommand(args: remainingArgs)
     case "scan", "--scan":
         runScanCommand(args: remainingArgs)
+    case "ai-audit", "--ai-audit":
+        runAIAuditCommand(args: remainingArgs)
+    case "normalize-text", "--normalize-text":
+        runNormalizeTextCommand(args: remainingArgs)
+    case "manifest", "--manifest":
+        runManifestCommand(args: remainingArgs)
+    case "self-test", "--self-test":
+        runSelfTestCommand(args: remainingArgs)
     case "history", "--history", "sessions":
         runHistoryCommand()
     case "failures", "--failures", "failed":
@@ -1263,21 +2337,29 @@ func main() {
         }
     case "config", "--config":
         runConfigCommand(args: remainingArgs)
+    case "version", "--version", "-v":
+        print("GriveHangulGuard \(ENGINE_VERSION)")
     case "help", "--help", "-h":
         print("""
-        GriveHangulGuard macOS Universal Engine 🍏🇰🇷
+        GriveHangulGuard v\(ENGINE_VERSION) — macOS AI-Era Unicode Hygiene & Ingress Engine
         Usage:
-          nfc_watcher [daemon]              Run real-time background normalizer
-          nfc_watcher scan [paths...]       Deep scan & recover existing files (add --dry-run for preview)
-          nfc_watcher history               View recent scan sessions and overall statistics
-          nfc_watcher failures              View failed / permission-denied files from local DB
-          nfc_watcher fix <paths...>        Batch normalize NFD Hangul filenames to NFC
-          nfc_watcher zip <paths...>        Create clean, Windows-compatible zip without junk
-          nfc_watcher config [options]      View or change watcher configurations (auto_clean_zip)
-          nfc_watcher --help                Show this help message
+          nfc_watcher [daemon]                       Run real-time FSEvents NFC normalizer
+          nfc_watcher scan [paths...] [--dry-run]    Deep POSIX bottom-up scan & recovery (SF_DATALESS safe)
+          nfc_watcher ai-audit [paths...] [--content] [--json] [--strict]
+                                                     Audit filenames, RAG/prompt text, NFKC traps & Git precompose
+          nfc_watcher normalize-text [--in-place] [--dry-run] [--json] <paths... | ->
+                                                     Strict NFC-only text purifier (preserves ㅋㅋㅋ & E=mc²)
+          nfc_watcher manifest <dir> [--json]        Emit Dual-Handle Ingress Manifest (canonical_nfc + raw_os_handle)
+          nfc_watcher self-test [--dir <p>] [--json] Run ground-truth POSIX readdir() & NFKC-trap self-test
+          nfc_watcher fix <paths...>                 Batch normalize NFD Hangul filenames to NFC
+          nfc_watcher zip <paths...>                 Create Windows & AI-clean ZIP (NFC entries + 0x0800 + no junk)
+          nfc_watcher patch-zip <zips...>            Structurally rewrite existing ZIP to NFC + 0x0800 + strip junk
+          nfc_watcher history | failures             View SQLite audit ledger & failed items
+          nfc_watcher config [options]               Manage watch_paths, auto_clean_zip, or fix-git
+          nfc_watcher --version | --help             Show version or help
         """)
     default:
-        if fm.fileExists(atPath: (subcommand as NSString).expandingTildeInPath) {
+        if posixLstat((subcommand as NSString).expandingTildeInPath) != nil {
             runFixCommand(args: Array(args.dropFirst(1)))
         } else {
             print("Unknown command: \(subcommand). Use --help for usage.")

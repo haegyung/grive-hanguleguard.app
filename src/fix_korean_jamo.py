@@ -9,30 +9,42 @@ Korean Hangul Jamo Combiner (NFD -> NFC Normalizer) for macOS Finder
 """
 
 import sys
+sys.dont_write_bytecode = True
 import os
 import unicodedata
 import subprocess
 import uuid
 from pathlib import Path
 
+SF_DATALESS = 0x40000000
+
+def is_dataless(path: Path) -> bool:
+    try:
+        st = os.lstat(path)
+        return bool(getattr(st, "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
+
 def notify(title: str, subtitle: str, message: str = ""):
-    script = f'display notification "{message}" with title "{title}" subtitle "{subtitle}"'
+    esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
+    script = f'display notification "{esc(message)}" with title "{esc(title)}" subtitle "{esc(subtitle)}"'
     subprocess.run(["osascript", "-e", script], check=False)
 
 def safe_nfc_rename(target_path: Path, nfc_name: str) -> bool:
-    """Performs 2-step rename on APFS to guarantee directory catalog entry update."""
+    """Performs crash-journaled 2-step rename on APFS (skipping SF_DATALESS & symlinks)."""
+    if is_dataless(target_path) or target_path.is_symlink():
+        return False
     parent = target_path.parent
-    tmp_path = parent / f".__nfc_tmp_{uuid.uuid4().hex}"
+    tmp_path = parent / f".__nfc_tmp_{uuid.uuid4()}_{nfc_name}"
     final_path = parent / nfc_name
     try:
-        target_path.rename(tmp_path)
-        tmp_path.rename(final_path)
+        os.rename(target_path, tmp_path)
+        os.rename(tmp_path, final_path)
         return True
-    except Exception as e:
-        # Rollback if needed
+    except Exception:
         if tmp_path.exists() and not target_path.exists():
             try:
-                tmp_path.rename(target_path)
+                os.rename(tmp_path, target_path)
             except Exception:
                 pass
         return False

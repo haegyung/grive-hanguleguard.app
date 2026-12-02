@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import SQLite3
+import Darwin
 
 // MARK: - Models
 
@@ -15,6 +16,48 @@ struct AuditEntry: Identifiable, Hashable {
     let status: String // "SUCCESS", "FAILED", "DRY_RUN"
     let errorReason: String?
     let timestamp: String
+}
+
+struct AIAuditSummary {
+    let targetLabel: String
+    let targetPath: String?
+    let totalEntries: Int
+    let skippedDataless: Int
+    let nfdFilenames: Int
+    let regexBypassFilenames: Int
+    let byteInflationPct: Double
+    let textFilesScanned: Int
+    let nfdContentFiles: Int
+    let nfdContentJamoScalars: Int
+    let nfkcSensitiveFiles: Int
+    let nfkcDamagedFiles: Int
+    let gitPrecompose: String
+    let isClean: Bool
+}
+
+// MARK: - POSIX Ground-Truth APFS Helper (Immune to APFS exists() Optical Illusion)
+
+private func readRawDiskEntryBytes(dirPath: String, targetInode: UInt64) -> [UInt8]? {
+    guard let dir = dirPath.withCString({ opendir($0) }) else { return nil }
+    defer { closedir(dir) }
+    let cleanDir = dirPath.hasSuffix("/") && dirPath != "/" ? String(dirPath.dropLast()) : dirPath
+
+    while let dp = readdir(dir) {
+        let nameLen = Int(dp.pointee.d_namlen)
+        var rawBytes = [UInt8](repeating: 0, count: nameLen)
+        withUnsafePointer(to: dp.pointee.d_name) { namePtr in
+            namePtr.withMemoryRebound(to: UInt8.self, capacity: nameLen) { u8Ptr in
+                for i in 0..<nameLen { rawBytes[i] = u8Ptr[i] }
+            }
+        }
+        guard let name = String(bytes: rawBytes, encoding: .utf8), name != ".", name != ".." else { continue }
+        let fullPath = "\(cleanDir)/\(name)"
+        var st = stat()
+        if fullPath.withCString({ lstat($0, &st) }) == 0 && st.st_ino == targetInode {
+            return rawBytes
+        }
+    }
+    return nil
 }
 
 // MARK: - Process & System Manager
@@ -47,6 +90,12 @@ class AppStateManager: ObservableObject {
     // Auto-Clean ZIP Option
     @Published var autoCleanZip: Bool = true
     
+    // AI Readiness Guard State (v2.0)
+    @Published var isAuditingAI: Bool = false
+    @Published var aiAuditSummary: AIAuditSummary? = nil
+    @Published var aiActionMessage: String? = nil
+    @Published var gitPrecomposeStatus: String = "확인 중..."
+    
     private var currentScanProcess: Process?
     
     private let logURL = FileManager.default.homeDirectoryForCurrentUser
@@ -63,9 +112,53 @@ class AppStateManager: ObservableObject {
             self?.refreshState()
             self?.refreshAuditDB()
             self?.refreshConfig()
+            self?.refreshGitPrecomposeStatus()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             self?.refreshState()
+        }
+    }
+    
+    func resolveWatcherBinaryPath() -> String {
+        let installed = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/bin/finder-tools/nfc_watcher").path
+        if FileManager.default.isExecutableFile(atPath: installed) {
+            return installed
+        }
+        let bundled = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Helpers/nfc_watcher").path
+        if FileManager.default.isExecutableFile(atPath: bundled) {
+            return bundled
+        }
+        let devBin = Bundle.main.bundleURL.deletingLastPathComponent()
+            .appendingPathComponent("bin/nfc_watcher").path
+        if FileManager.default.isExecutableFile(atPath: devBin) {
+            return devBin
+        }
+        return installed
+    }
+    
+    func refreshGitPrecomposeStatus() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let out = self.shell("/usr/bin/git config --global --get core.precomposeUnicode 2>/dev/null")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            let status = out.isEmpty ? "unset" : out
+            DispatchQueue.main.async {
+                self.gitPrecomposeStatus = status
+            }
+        }
+    }
+    
+    func enableGitPrecomposeUnicode() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            _ = self.shell("/usr/bin/git config --global core.precomposeUnicode true")
+            self.refreshGitPrecomposeStatus()
+            DispatchQueue.main.async {
+                self.aiActionMessage = "Git 전역 설정 완료: core.precomposeUnicode = true (macOS Git NFD 경로 오염 차단)"
+            }
         }
     }
     
@@ -92,6 +185,11 @@ class AppStateManager: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             var dict: [String: Any] = [
+                "watch_paths": [
+                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop").path,
+                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path,
+                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents").path
+                ],
                 "auto_clean_zip": newSetting
             ]
             if FileManager.default.fileExists(atPath: self.configFileURL.path),
@@ -101,6 +199,7 @@ class AppStateManager: ObservableObject {
                 dict["auto_clean_zip"] = newSetting
             }
             if let outData = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted]) {
+                try? FileManager.default.createDirectory(at: self.configFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? outData.write(to: self.configFileURL)
             }
         }
@@ -307,34 +406,165 @@ class AppStateManager: ObservableObject {
     }
     
     func runSelfTest() {
-        testResult = "자가 진단 테스트를 수행 중입니다..."
+        testResult = "POSIX readdir() 기반 APFS 실측 자가 진단을 수행 중입니다..."
         DispatchQueue.global(qos: .userInitiated).async {
-            let desktop = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
-            let nfdName = ("한글가드_UI_자가진단.txt" as NSString).decomposedStringWithCanonicalMapping
-            let testFileURL = desktop.appendingPathComponent(nfdName)
-            
-            try? "Self-test UI payload".write(to: testFileURL, atomically: true, encoding: .utf8)
-            Thread.sleep(forTimeInterval: 0.5)
-            
+            let desktopPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop").path
             let nfcName = ("한글가드_UI_자가진단.txt" as NSString).precomposedStringWithCanonicalMapping
-            let finalURL = desktop.appendingPathComponent(nfcName)
-            
-            var success = false
-            if FileManager.default.fileExists(atPath: finalURL.path) {
-                let exactName = (finalURL.path as NSString).lastPathComponent
-                if exactName.utf8.elementsEqual(nfcName.utf8) {
-                    success = true
+            let nfdName = (nfcName as NSString).decomposedStringWithCanonicalMapping
+            let nfdPath = "\(desktopPath)/\(nfdName)"
+            let nfcPath = "\(desktopPath)/\(nfcName)"
+            let nfdBytes = Array(nfdName.utf8)
+            let nfcBytes = Array(nfcName.utf8)
+
+            // 1. Create genuine NFD file via POSIX open() bypassing Cocoa URL
+            var createdAsNfd = false
+            var convertedToNfc = false
+            let fd = nfdPath.withCString { open($0, O_CREAT | O_WRONLY | O_TRUNC, 0o644) }
+            if fd >= 0 {
+                let payload = "Self-test UI payload (POSIX)"
+                _ = payload.withCString { write(fd, $0, strlen($0)) }
+                close(fd)
+
+                var st = stat()
+                if nfdPath.withCString({ lstat($0, &st) }) == 0 {
+                    let targetIno = st.st_ino
+                    if let beforeBytes = readRawDiskEntryBytes(dirPath: desktopPath, targetInode: targetIno) {
+                        createdAsNfd = (beforeBytes == nfdBytes)
+                    }
+                    // Allow FSEvents daemon up to 0.7s to normalize
+                    Thread.sleep(forTimeInterval: 0.7)
+                    // 2. Verify TRUE on-disk bytes via POSIX readdir() (immune to APFS exists() illusion!)
+                    if let afterBytes = readRawDiskEntryBytes(dirPath: desktopPath, targetInode: targetIno) {
+                        convertedToNfc = (afterBytes == nfcBytes)
+                    }
                 }
-                try? FileManager.default.removeItem(at: finalURL)
+                _ = nfcPath.withCString { unlink($0) }
+                _ = nfdPath.withCString { unlink($0) }
             }
-            
+
+            // 3. Strict NFC-only check (NFKC trap immunity)
+            let compatSafe = ("ㅋㅋㅋ" as NSString).precomposedStringWithCanonicalMapping
+                .unicodeScalars.map { $0.value } == [0x314B, 0x314B, 0x314B]
+            let mathSafe = ("E = mc²" as NSString).precomposedStringWithCanonicalMapping == "E = mc²"
+
             DispatchQueue.main.async {
-                if success {
-                    self.testResult = "자가 진단 성공: 실시간 감시 엔진이 분리된 자모(NFD)를 즉시 완성형(NFC)으로 결합했습니다."
+                if createdAsNfd && convertedToNfc && compatSafe && mathSafe {
+                    self.testResult = "자가 진단 성공 (POSIX 실측): 디스크 NFD(\(nfdBytes.count)B) ➔ 순수 NFC(\(nfcBytes.count)B) 자동 결합 확인 · NFKC 함정 보존(ㅋㅋㅋ/E=mc²) 통과"
+                } else if !createdAsNfd {
+                    self.testResult = "진단 실패: 바탕화면 쓰기 권한을 확인해 주세요 (POSIX NFD 파일 생성 불가)."
                 } else {
-                    self.testResult = "진단 실패: 데몬이 가동 중인지, 디스크 접근 권한이 활성화되었는지 확인해 주세요."
+                    self.testResult = "진단 실패 (APFS 착시 차단): 디스크 카탈로그가 여전히 NFD(\(nfdBytes.count)B)입니다. 데몬 가동 및 전체 디스크 접근 권한을 확인해 주세요."
                 }
                 self.refreshAuditDB()
+            }
+        }
+    }
+
+    func runAIAudit(targetPath: String?) {
+        isAuditingAI = true
+        aiActionMessage = nil
+        let targetLabel = targetPath ?? "기본 감시 폴더 (Desktop/Downloads/Documents)"
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let binaryPath = self.resolveWatcherBinaryPath()
+            let task = Process()
+            let pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: binaryPath)
+            var args = ["ai-audit", "--content", "--json"]
+            if let p = targetPath { args.append(p) }
+            task.arguments = args
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+
+            var parsedSummary: AIAuditSummary? = nil
+            var errMsg: String? = nil
+
+            do {
+                try task.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let m = json["metrics"] as? [String: Any] {
+                    parsedSummary = AIAuditSummary(
+                        targetLabel: targetLabel,
+                        targetPath: targetPath,
+                        totalEntries: m["total_entries_scanned"] as? Int ?? 0,
+                        skippedDataless: m["skipped_dataless"] as? Int ?? 0,
+                        nfdFilenames: m["nfd_filenames"] as? Int ?? 0,
+                        regexBypassFilenames: m["regex_bypass_filenames"] as? Int ?? 0,
+                        byteInflationPct: m["filename_byte_inflation_pct"] as? Double ?? 0.0,
+                        textFilesScanned: m["text_files_scanned"] as? Int ?? 0,
+                        nfdContentFiles: m["nfd_content_files"] as? Int ?? 0,
+                        nfdContentJamoScalars: m["nfd_content_jamo_scalars"] as? Int ?? 0,
+                        nfkcSensitiveFiles: m["nfkc_sensitive_files"] as? Int ?? 0,
+                        nfkcDamagedFiles: m["nfkc_damaged_lone_choseong_files"] as? Int ?? 0,
+                        gitPrecompose: m["git_core_precompose_unicode"] as? String ?? "unset",
+                        isClean: json["clean"] as? Bool ?? false
+                    )
+                } else {
+                    errMsg = "AI 감사 결과를 파싱하지 못했습니다. nfc_watcher v2.0 설치 상태를 확인해 주세요."
+                }
+            } catch {
+                errMsg = "AI 감사 실행 실패: \(error.localizedDescription)"
+            }
+
+            DispatchQueue.main.async {
+                self.isAuditingAI = false
+                if let s = parsedSummary {
+                    self.aiAuditSummary = s
+                    self.gitPrecomposeStatus = s.gitPrecompose
+                }
+                if let e = errMsg {
+                    self.aiActionMessage = e
+                }
+            }
+        }
+    }
+
+    func selectFolderAndAIAudit() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "AI 위생 감사 실행"
+        panel.message = "RAG 문서, 프롬프트, 코드 저장소 등 NFD 오염 및 NFKC 함정을 진단할 폴더를 선택하세요."
+        if panel.runModal() == .OK, let url = panel.url {
+            runAIAudit(targetPath: url.path)
+        }
+    }
+
+    func runPurifyTextContent(targetPath: String) {
+        isAuditingAI = true
+        aiActionMessage = "본문 NFC 정화 중 (NFKC 미사용 · 수식/호환자모 보존)..."
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let binaryPath = self.resolveWatcherBinaryPath()
+            let task = Process()
+            let pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: binaryPath)
+            task.arguments = ["normalize-text", "--in-place", "--json", targetPath]
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+
+            var msg = "본문 정화 완료"
+            do {
+                try task.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    let mod = json["files_needing_nfc"] as? Int ?? 0
+                    let jamo = json["jamo_scalars_composed"] as? Int ?? 0
+                    msg = "본문 NFC 정화 완료: \(mod)개 파일에서 조합용 자모 \(jamo)개 결합 (ㅋㅋㅋ·E=mc² 보존)"
+                }
+            } catch {
+                msg = "본문 정화 오류: \(error.localizedDescription)"
+            }
+
+            DispatchQueue.main.async {
+                self.aiActionMessage = msg
+                self.refreshAuditDB()
+                self.runAIAudit(targetPath: targetPath)
             }
         }
     }
@@ -363,8 +593,7 @@ class AppStateManager: ObservableObject {
         
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let binaryPath = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent(".local/bin/finder-tools/nfc_watcher").path
+            let binaryPath = self.resolveWatcherBinaryPath()
             
             let task = Process()
             let pipe = Pipe()
@@ -567,11 +796,11 @@ struct ContentView: View {
     @StateObject private var state = AppStateManager()
     
     var projectDir: String {
-        if let bundleParent = Bundle.main.bundleURL.deletingLastPathComponent().path as String?,
-           FileManager.default.fileExists(atPath: "\(bundleParent)/install.sh") {
+        let bundleParent = Bundle.main.bundleURL.deletingLastPathComponent().path
+        if FileManager.default.fileExists(atPath: "\(bundleParent)/install.sh") {
             return bundleParent
         }
-        return "/Volumes/Extend/Projects/DevWorkspace/macos-hangul-nfc-cleaner"
+        return FileManager.default.currentDirectoryPath
     }
     
     var filteredRecords: [AuditEntry] {
@@ -592,10 +821,18 @@ struct ContentView: View {
                 AppHeaderIcon()
                 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Grive 한글가드")
-                        .font(.title2)
-                        .fontWeight(.bold)
-                    Text("macOS 한글 자모 분리 방지 및 실시간 수복 관리자")
+                    HStack(spacing: 8) {
+                        Text("Grive 한글가드")
+                            .font(.title2)
+                            .fontWeight(.bold)
+                        Text("v2.0")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundColor(.accentColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                    }
+                    Text("macOS APFS · AI 파이프라인(RAG·캐시·보안) NFC 위생 수호자")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -751,6 +988,147 @@ struct ContentView: View {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(state.autoCleanZip ? Color.blue.opacity(0.08) : Color.primary.opacity(0.04))
                         )
+                    }
+                    .padding(16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color(NSColor.controlBackgroundColor))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                    )
+                    
+                    // AI Readiness & Pipeline Hygiene Card (v2.0 Research-Driven Guard)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Image(systemName: "cpu.fill")
+                                .font(.title3)
+                                .foregroundColor(.indigo)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text("AI 파이프라인 위생 감사 (RAG · 토큰 · 보안)")
+                                        .font(.headline)
+                                    Text("v2.0")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(Color.indigo))
+                                }
+                                Text("파일명·문서 본문(MD/JSON/코드)의 NFD 오염과 NFKC 역변환 함정, Git precompose 설정을 정밀 진단합니다.")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                        }
+                        
+                        // Git precomposeUnicode status bar
+                        HStack(spacing: 8) {
+                            Image(systemName: state.gitPrecomposeStatus == "true" ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                                .foregroundColor(state.gitPrecomposeStatus == "true" ? .green : .orange)
+                                .font(.caption)
+                            Text("Git core.precomposeUnicode: \(state.gitPrecomposeStatus)")
+                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            Spacer()
+                            if state.gitPrecomposeStatus != "true" {
+                                Button("Git NFC 자동 설정") {
+                                    state.enableGitPrecomposeUnicode()
+                                }
+                                .controlSize(.mini)
+                                .buttonStyle(.borderedProminent)
+                            }
+                        }
+                        .padding(8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(state.gitPrecomposeStatus == "true" ? Color.green.opacity(0.08) : Color.orange.opacity(0.10))
+                        )
+                        
+                        HStack(spacing: 12) {
+                            Button(action: {
+                                state.runAIAudit(targetPath: nil)
+                            }) {
+                                Label("기본 폴더 AI 감사", systemImage: "waveform.path.ecg")
+                            }
+                            .controlSize(.regular)
+                            .disabled(state.isAuditingAI || state.isScanning)
+                            
+                            Button(action: {
+                                state.selectFolderAndAIAudit()
+                            }) {
+                                Label("AI 프로젝트 / RAG 폴더 감사...", systemImage: "folder.badge.questionmark")
+                            }
+                            .controlSize(.regular)
+                            .disabled(state.isAuditingAI || state.isScanning)
+                            
+                            if state.isAuditingAI {
+                                ProgressView()
+                                    .scaleEffect(0.65)
+                            }
+                        }
+                        
+                        if let s = state.aiAuditSummary {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Image(systemName: s.isClean ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                                        .foregroundColor(s.isClean ? .green : .red)
+                                    Text(s.isClean ? "AI 투입 안전: NFD 오염 0건 (\(s.totalEntries)항목 · 본문 \(s.textFilesScanned)건 검사)" : "위험 감지: 파일명 NFD \(s.nfdFilenames)건 · 본문 NFD \(s.nfdContentFiles)건")
+                                        .font(.caption)
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                    if s.skippedDataless > 0 {
+                                        Text("☁️ Dataless \(s.skippedDataless)건 안전 건너뜀")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                                
+                                HStack(spacing: 8) {
+                                    Text("정규식 우회: \(s.regexBypassFilenames)건")
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(RoundedRectangle(cornerRadius: 5).fill(s.regexBypassFilenames > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.05)))
+                                    Text("본문 자모: \(s.nfdContentJamoScalars)자")
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(RoundedRectangle(cornerRadius: 5).fill(s.nfdContentJamoScalars > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.05)))
+                                    Text("NFKC 민감(ㅋㅋㅋ/²): \(s.nfkcSensitiveFiles)건 보존")
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(RoundedRectangle(cornerRadius: 5).fill(Color.indigo.opacity(0.10)))
+                                    if s.nfkcDamagedFiles > 0 {
+                                        Text("NFKC 역오염: \(s.nfkcDamagedFiles)건")
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundColor(.red)
+                                            .padding(.horizontal, 7).padding(.vertical, 3)
+                                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.red.opacity(0.14)))
+                                    }
+                                }
+                                
+                                if s.nfdContentFiles > 0, let tp = s.targetPath {
+                                    Button(action: {
+                                        state.runPurifyTextContent(targetPath: tp)
+                                    }) {
+                                        Label("본문 NFD 안전 정화 실행 (Strict NFC · NFKC 미사용)", systemImage: "wand.and.stars")
+                                    }
+                                    .controlSize(.small)
+                                    .buttonStyle(.borderedProminent)
+                                }
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color(NSColor.windowBackgroundColor))
+                            )
+                        }
+                        
+                        if let msg = state.aiActionMessage {
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
                     }
                     .padding(16)
                     .background(

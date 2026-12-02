@@ -15,6 +15,15 @@
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>Helpers/nfc_watcher</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			11b3FcuYZzTvuZOKVg9qjwWfqj4=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"d756f715cb986734efb9938a560f6a8f059faa3e"</string>
+		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
 			<key>hash2</key>

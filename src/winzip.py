@@ -8,6 +8,7 @@ Windows-Compatible Zip Compressor for macOS Finder
 """
 
 import sys
+sys.dont_write_bytecode = True
 import os
 import zipfile
 import unicodedata
@@ -15,7 +16,15 @@ import subprocess
 from pathlib import Path
 import datetime
 
+SF_DATALESS = 0x40000000
 EXCLUDE_NAMES = {'.DS_Store', '__MACOSX', 'Thumbs.db', 'desktop.ini'}
+
+def is_dataless(path: Path) -> bool:
+    try:
+        st = os.lstat(path)
+        return bool(getattr(st, "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
 
 def is_excluded(name: str) -> bool:
     if name in EXCLUDE_NAMES:
@@ -37,7 +46,8 @@ def get_unique_zip_path(base_path: Path) -> Path:
         counter += 1
 
 def notify(title: str, subtitle: str, message: str = ""):
-    script = f'display notification "{message}" with title "{title}" subtitle "{subtitle}"'
+    esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
+    script = f'display notification "{esc(message)}" with title "{esc(title)}" subtitle "{esc(subtitle)}"'
     subprocess.run(["osascript", "-e", script], check=False)
 
 def get_zip_datetime(mtime: float = None):
@@ -73,7 +83,7 @@ def main():
         with zipfile.ZipFile(output_zip, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             for item in items:
                 if item.is_file():
-                    if is_excluded(item.name):
+                    if is_excluded(item.name) or is_dataless(item):
                         continue
                     arcname = unicodedata.normalize('NFC', item.name)
                     st = item.stat()
@@ -104,6 +114,8 @@ def main():
                             if is_excluded(file):
                                 continue
                             file_path = Path(root) / file
+                            if is_dataless(file_path):
+                                continue
                             if file_path.is_symlink() and not file_path.exists():
                                 continue
                             rel_file = file_path.relative_to(base_root)

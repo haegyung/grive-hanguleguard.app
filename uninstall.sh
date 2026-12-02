@@ -42,6 +42,8 @@ rm -f "$LOCAL_BIN/winzip"
 rm -f "$LOCAL_BIN/fix-korean-jamo"
 rm -f "$LOCAL_BIN/nfc-watcher"
 rm -f "$LOCAL_BIN/grive-scan"
+rm -f "$LOCAL_BIN/grive-ai-audit"
+rm -f "$LOCAL_BIN/grive-nfc-text"
 
 # 4. Remove Binary & Script directory
 if [[ -d "$TARGET_BIN_DIR" ]]; then

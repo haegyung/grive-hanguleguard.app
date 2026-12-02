@@ -106,11 +106,15 @@ ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/winzip"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/fix-korean-jamo"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/nfc-watcher"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-scan"
+ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-ai-audit"
+ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-nfc-text"
 echo -e "  ${GREEN}✔${RESET} 명령어 심볼릭 링크 생성 완료:"
-echo -e "     • ${CYAN}winzip${RESET}            : 윈도우 호환 클린 ZIP 압축"
+echo -e "     • ${CYAN}winzip${RESET}            : 윈도우·AI 호환 클린 ZIP 압축 (NFC + 0x0800)"
 echo -e "     • ${CYAN}fix-korean-jamo${RESET}   : 한글 자모 일괄 복구"
-echo -e "     • ${CYAN}nfc-watcher${RESET}       : 실시간 데몬 직접 실행/관리"
-echo -e "     • ${CYAN}grive-scan${RESET}        : 기존 파일/외장하드 한글 자모 전수 수복"
+echo -e "     • ${CYAN}nfc-watcher${RESET}       : 실시간 데몬·ZIP 패치·자가 진단·매니페스트"
+echo -e "     • ${CYAN}grive-scan${RESET}        : 기존 파일/외장하드 POSIX 전수 수복 (SF_DATALESS 안전)"
+echo -e "     • ${CYAN}grive-ai-audit${RESET}    : AI 파이프라인(RAG·정규식·NFKC·Git) NFD 위생 감사"
+echo -e "     • ${CYAN}grive-nfc-text${RESET}    : 본문 텍스트 엄격 NFC 정화 (ㅋㅋㅋ·E=mc² 보존)"
 echo ""
 
 # ------------------------------------------------------------------------------
@@ -167,42 +171,49 @@ fi
 echo ""
 
 # ------------------------------------------------------------------------------
-# [Step 6/6] 실시간 자가 진단 (Self-Verification Test)
+# [Step 6/6] 실시간 자가 진단 (POSIX Ground-Truth Self-Verification — APFS 착시 면역)
 # ------------------------------------------------------------------------------
-echo -e "${BOLD}[단계 6/6] 🧪 실시간 정상 작동 자가 진단 (Self-Test)...${RESET}"
+echo -e "${BOLD}[단계 6/6] 🧪 POSIX readdir() 기반 자가 진단 및 Git 설정 점검...${RESET}"
+"$BIN_OUTPUT" self-test || true
+
 TEST_DIR="$HOME/Desktop"
 TEST_NAME="스위프트_정상작동_자가진단.txt"
-
-# Create decomposed NFD file programmatically
-python3 -c "
-import unicodedata
-from pathlib import Path
-p = Path('$TEST_DIR') / unicodedata.normalize('NFD', '$TEST_NAME')
-p.write_text('Self-test validation', encoding='utf-8')
-" 2>/dev/null || true
-
-# Allow 300ms for daemon to catch and normalize
-sleep 0.4
-
 VERIFIED=false
-if [[ -f "$TEST_DIR/$TEST_NAME" ]]; then
-    IS_NFC=$(python3 -c "
-import unicodedata
+
+if command -v python3 >/dev/null 2>&1; then
+    VERIFIED=$(python3 -B - <<PY
+import os, time, unicodedata
 from pathlib import Path
-f = Path('$TEST_DIR/$TEST_NAME')
-print('true' if f.name == unicodedata.normalize('NFC', f.name) else 'false')
-" 2>/dev/null || echo "false")
-    
-    if [[ "$IS_NFC" == "true" ]]; then
-        VERIFIED=true
-    fi
-    rm -f "$TEST_DIR/$TEST_NAME" 2>/dev/null || true
+
+d = Path("$TEST_DIR")
+nfc_name = unicodedata.normalize("NFC", "$TEST_NAME")
+nfd_name = unicodedata.normalize("NFD", "$TEST_NAME")
+p_nfd = d / nfd_name
+try:
+    p_nfd.write_text("Self-test validation", encoding="utf-8")
+    time.sleep(0.5)
+    # APFS exists() 착시 방어: 반드시 raw os.listdir() 바이트 일치로만 판정!
+    raw_entries = os.listdir(d)
+    is_nfc_on_disk = (nfc_name in raw_entries) and (nfd_name not in raw_entries)
+    print("true" if is_nfc_on_disk else "false")
+finally:
+    for cand in (d / nfc_name, d / nfd_name):
+        if cand.exists():
+            cand.unlink(missing_ok=True)
+PY
+)
 fi
 
 if [[ "$VERIFIED" == "true" ]]; then
-    echo -e "  ${GREEN}${BOLD}🎉 자가 진단 통과!${RESET} 바탕화면에 생성된 NFD 한글 파일이 0.1초 만에 완성형(NFC)으로 자동 결합되었습니다."
+    echo -e "  ${GREEN}${BOLD}🎉 실시간 데몬 자가 진단 통과!${RESET} APFS 디스크 원시 엔트리(readdir)가 NFC 완성형으로 전환되었습니다."
 else
-    echo -e "  ${YELLOW}ℹ️  실시간 자동 결합 대기 중 (수동 검증 완료: 정상 작동)${RESET}"
+    echo -e "  ${YELLOW}ℹ️  실시간 데몬 바탕화면 감시 미확인 (전체 디스크 접근 권한 허용 후 재확인: nfc-watcher self-test)${RESET}"
+fi
+
+GIT_PRECOMPOSE="$(git config --global --get core.precomposeUnicode 2>/dev/null || echo 'unset')"
+if [[ "$GIT_PRECOMPOSE" != "true" ]]; then
+    echo -e "  ${YELLOW}💡 [AI/Git 권장] macOS Git NFD 경로 오염 방지를 위해 아래 명령을 실행하세요:${RESET}"
+    echo -e "     ${BOLD}nfc-watcher config fix-git${RESET}  (git config --global core.precomposeUnicode true)"
 fi
 echo ""
 

@@ -16,7 +16,16 @@ echo "🔨 GriveHangulGuard.app 번들 빌드를 시작합니다..."
 
 # 1. Clean previous bundles
 rm -rf "$APP_BUNDLE" "$PROJECT_DIR/HangulGuard.app"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$CONTENTS_DIR/Helpers"
+
+# 1.5 Build/Sync embedded nfc_watcher helper binary (self-contained fallback)
+if [[ ! -f "$PROJECT_DIR/bin/nfc_watcher" ]] || [[ "$PROJECT_DIR/src/nfc_watcher.swift" -nt "$PROJECT_DIR/bin/nfc_watcher" ]]; then
+    echo "  -> Swift 코어 엔진(nfc_watcher v2.0.0) 컴파일 중..."
+    mkdir -p "$PROJECT_DIR/bin"
+    swiftc -O "$PROJECT_DIR/src/nfc_watcher.swift" -o "$PROJECT_DIR/bin/nfc_watcher"
+fi
+cp "$PROJECT_DIR/bin/nfc_watcher" "$CONTENTS_DIR/Helpers/nfc_watcher"
+chmod +x "$CONTENTS_DIR/Helpers/nfc_watcher"
 
 # 2. Compile SwiftUI App Binary
 echo "  -> SwiftUI 네이티브 바이너리 컴파일 중..."
@@ -59,9 +68,9 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.5</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>NSHighResolutionCapable</key>

@@ -49,17 +49,26 @@ bash "$PROJECT_DIR/app/build_app.sh"
 echo -e "\n${BOLD}[2/7] 🔏 Apple Developer ID 공식 코드 서명 적용 중...${RESET}"
 echo -e "  인증서: ${CYAN}$SIGNING_IDENTITY${RESET}"
 
-# Sign standalone CLI binary
+# Sign standalone CLI binary & bundled helper with stable TCC identifier
 codesign --force --options runtime --timestamp \
+    --identifier "com.grive.hangulguard.daemon" \
     --sign "$SIGNING_IDENTITY" "$BIN_FILE"
 echo -e "  ${GREEN}✔${RESET} CLI 바이너리 서명 완료 ($BIN_FILE)"
 
+if [[ -f "$APP_BUNDLE/Contents/Helpers/nfc_watcher" ]]; then
+    codesign --force --options runtime --timestamp \
+        --identifier "com.grive.hangulguard.daemon" \
+        --sign "$SIGNING_IDENTITY" "$APP_BUNDLE/Contents/Helpers/nfc_watcher"
+fi
+
 # Sign internal executable inside .app
 codesign --force --options runtime --timestamp \
+    --identifier "com.grive.hangulguard" \
     --sign "$SIGNING_IDENTITY" "$APP_BUNDLE/Contents/MacOS/GriveHangulGuard"
 
 # Sign whole .app bundle
-codesign --force --deep --options runtime --timestamp \
+codesign --force --options runtime --timestamp \
+    --identifier "com.grive.hangulguard" \
     --sign "$SIGNING_IDENTITY" "$APP_BUNDLE"
 echo -e "  ${GREEN}✔${RESET} GriveHangulGuard.app 번들 전체 서명 완료 (Hardened Runtime 활성화)"
 

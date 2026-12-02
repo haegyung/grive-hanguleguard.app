@@ -1,7 +1,19 @@
-# Grive한글가드 (GriveHangulGuard) v2.0 🍏🇰🇷
+<p align="center">
+  <img src="app/Resources/AppIcon.svg" alt="GriveHangulGuard v2.0 App Icon" width="128" height="128" />
+</p>
 
-> **macOS APFS 한글 자모 분리(`ㅂㅗㄱㅗㅅㅓ`) 방지 · AI 파이프라인(토크나이저·KV 캐시·RAG·보안) NFC 입구 정화 올인원 솔루션**  
-> Pure Swift 6.4 네이티브 POSIX 엔진(`nfc_watcher`) + 네이티브 SwiftUI 앱(`GriveHangulGuard.app`) + Finder 빠른 동작 + AI 위생 CLI
+<h1 align="center">Grive한글가드 (GriveHangulGuard) v2.0</h1>
+
+<p align="center">
+  <strong>macOS APFS 한글 자모 분리(<code>ㅂㅗㄱㅗㅅㅓ</code>) 방지 · AI 파이프라인(토크나이저·KV 캐시·RAG·보안) NFC 입구 정화 올인원 솔루션</strong><br/>
+  Pure Swift 6.4 네이티브 POSIX 엔진(<code>nfc_watcher</code>) · gRive × xsDesignSystems 네이티브 SwiftUI 앱(<code>GriveHangulGuard.app</code>) · Developer ID 영구 TCC 서명 · Finder 빠른 동작 · AI 위생 CLI
+</p>
+
+<p align="center">
+  <a href="docs/brand_identity_kit.html">브랜드 아이덴티티 &amp; 디자인 시스템 키트</a> ·
+  <a href="docs/AI_ENGINEERING_REPORT.md">AI 공학 실측 리포트 (Exp 1–6)</a> ·
+  <a href="docs/storytelling_film.html">8편 스토리텔링 필름</a>
+</p>
 
 ---
 
@@ -56,11 +68,13 @@ flowchart LR
 
 ---
 
-## 🖥️ 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.0)
+## 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.0) & 브랜드 아이덴티티
 
-* **AI 파이프라인 위생 감사 카드 (신규)**: 기본 폴더 또는 임의 AI/RAG 프로젝트 폴더를 선택해 파일명·본문 NFD 오염, 정규식 우회, NFKC 민감 파일, `SF_DATALESS` 건너뜀 수치를 즉시 확인하고 원클릭으로 **본문 NFC 안전 정화** 및 **Git `core.precomposeUnicode = true`**를 설정합니다.
+* **gRive × xsDesignSystems 브랜드 통합 ([브랜드 아이덴티티 키트](docs/brand_identity_kit.html))**: `gRive` macOS 공증 드라이브와 동일한 세라믹 스쿼클·옵시디언 볼트·페트롤 틸/셀라돈 에메랄드 구조 프레임을 공유하고, 순수 스위스 격자 벡터로 설계한 완성형 **`한`(NFC)** 글리프와 우하단 검증 실 배지로 앱 아이콘(`app/Resources/AppIcon.svg` ➔ Chrome Headless ➔ `AppIcon.icns`)을 재구축했습니다.
+* **라이트/다크 자동 적응 SwiftUI (`GriveBrandTheme`)**: 절제 곡률(`2pt / 4pt / 6pt`), 무이모지(`I_ai == 0.0`), 고대비 APCA 토큰으로 전면 리디자인했습니다.
+* **AI 파이프라인 위생 감사 카드**: 기본 폴더 또는 임의 AI/RAG 프로젝트 폴더를 선택해 파일명·본문 NFD 오염, 정규식 우회, NFKC 민감 파일, `SF_DATALESS` 건너뜀 수치를 즉시 확인하고 원클릭으로 **본문 NFC 안전 정화** 및 **Git `core.precomposeUnicode = true`**를 설정합니다.
 * **POSIX 실측 자가 진단**: APFS `exists()` 착시 없이 실제 디스크 카탈로그(`readdir`) 바이트가 NFD → NFC로 전환되었는지 정직하게 검증합니다.
-* **독립 번들 헬퍼 내장**: `GriveHangulGuard.app/Contents/Helpers/nfc_watcher`를 번들에 포함해 CLI 설치 전에도 독립 실행됩니다.
+* **독립 번들 헬퍼 내장 & 영구 Developer ID 서명**: `GriveHangulGuard.app/Contents/Helpers/nfc_watcher`를 번들에 포함하며, 빌드·설치 스크립트가 Apple Developer ID 인증서를 자동 탐지해 고정 TCC 식별자(`com.grive.hangulguard` / `com.grive.hangulguard.daemon`)로 서명합니다(재빌드 후에도 전체 디스크 접근 권한 유지).
 * **실시간 보호 · Auto-Clean ZIP · Deep Scan HUD · SQLite3 감사 장부 · 권한 점검** 통합 제공.
 
 ```bash
@@ -100,16 +114,22 @@ cat prompt.txt | ./bin/nfc_watcher normalize-text -
 
 ## 🚀 빌드 · 테스트 · 설치
 
-### 로컬 빌드 및 9-Act 허메틱 테스트 (Zero Live Touch)
+### 로컬 빌드 · 아이콘 생성 · 10-Act 허메틱 테스트 (Zero Live Touch)
 ```bash
-# Swift v2.0 바이너리 + GriveHangulGuard.app 번들 빌드
+# 순수 SVG 마스터 -> Chrome Headless -> 10종 iconset -> AppIcon.icns 재생성
+make icon
+
+# Swift v2.0 바이너리 + GriveHangulGuard.app 번들 빌드 및 자동 Developer ID(또는 Ad-hoc) 서명
 make all
 
-# 9-Act 밀폐형 시뮬레이션 테스트 (Python 3.14 ResourceWarning 엄격 게이트 · 라이브 DB 무접촉)
+# 10-Act 밀폐형 시뮬레이션 테스트 (11/11 Acts · 10/10 Invariants · Python 3.14 ResourceWarning 게이트)
 make sim
 
 # 현재 저장소 자체 AI 위생 감사
 make audit
+
+# 허메틱 테스트 + 라이브 바탕화면 FSEvents 데몬 POSIX readdir() 실측 테스트
+make test
 ```
 
 ### 시스템 설치 및 제거
@@ -121,21 +141,25 @@ make install
 make uninstall
 ```
 
-> 기존 공증된 v1.0.5 바이너리 릴리스는 [GitHub Releases (v1.0.5)](https://github.com/haegyung/grive-hanguleguard.app/releases/tag/v1.0.5)에서 확인할 수 있으며, v2.0.0은 현재 로컬 소스 빌드 및 Apple Silicon Ad-hoc 서명 기준입니다(공식 Apple Developer ID 공증은 `scripts/notarize_app.sh`로 별도 릴리스 시 수행).
+> 기존 공증된 v1.0.5 바이너리 릴리스는 [GitHub Releases (v1.0.5)](https://github.com/haegyung/grive-hanguleguard.app/releases/tag/v1.0.5)에서 확인할 수 있습니다. v2.0.0은 로컬 키체인에 `Developer ID Application` 인증서가 있을 경우 영구 TCC 식별자(`com.grive.hangulguard` / `com.grive.hangulguard.daemon`)로 자동 서명(미보유 환경은 Ad-hoc 폴백)하며, Apple 공증 티켓 스테이플링은 `scripts/notarize_app.sh`로 릴리스 시 수행합니다.
 
 ---
 
-## 📂 프로젝트 구조
+## 프로젝트 구조
 
 ```text
 grive-hanguleguard.app/
 ├── README.md                                  # v2.0 프로젝트 문서
-├── Makefile                                   # build / app / sim / audit / test / install
-├── install.sh / uninstall.sh                  # POSIX 자가 진단 포함 설치·제거 스크립트
-├── GriveHangulGuard.app/                      # 네이티브 SwiftUI 관리 앱 (Helpers/nfc_watcher 내장)
+├── Makefile                                   # icon / build / app / sim / audit / test / install
+├── install.sh / uninstall.sh                  # Developer ID 서명 및 POSIX 자가 진단 설치·제거기
+├── GriveHangulGuard.app/                      # 네이티브 SwiftUI 앱 (Helpers/nfc_watcher 내장)
 ├── app/
-│   ├── build_app.sh                           # SwiftUI 번들 + 헬퍼 바이너리 통합 빌더
-│   └── src/main.swift                         # SwiftUI GUI (POSIX 자가 진단 + AI 위생 감사 카드)
+│   ├── build_app.sh                           # SwiftUI 번들 + 헬퍼 통합 빌더 & Developer ID 서명
+│   ├── Resources/
+│   │   ├── AppIcon.svg                        # gRive × HangulGuard 벡터 아이콘 정본
+│   │   ├── AppIcon_1024.png / AppIcon.icns    # Chrome Headless + iconutil 10종 해상도 아이콘
+│   │   └── AppIcon.iconset/
+│   └── src/main.swift                         # gRive × xsDesignSystems SwiftUI GUI
 ├── bin/
 │   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.0.0)
 ├── src/
@@ -143,13 +167,16 @@ grive-hanguleguard.app/
 │   ├── winzip.py                              # Python 호환 클린 ZIP (SF_DATALESS 방어)
 │   └── fix_korean_jamo.py                     # Python 호환 2-Step 복구 (SF_DATALESS 방어)
 ├── docs/
+│   ├── brand_identity_kit.html                # /visual-authoring 브랜드 아이덴티티 & 디자인 시스템 키트
 │   ├── AI_ENGINEERING_REPORT.md               # macOS NFD→NFC AI 공학 실측 리포트 (Exp 1–6)
 │   └── storytelling_film.html                 # 8편 스토리텔링·기억 각인 인터랙티브 필름
 ├── tests/
-│   ├── hermetic_subcutaneous_simulation.py    # 9-Act Zero-Live-Touch 허메틱 시뮬레이션
+│   ├── hermetic_subcutaneous_simulation.py    # 10-Act (11/11 Acts) Zero-Live-Touch 허메틱 시뮬레이션
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)
-├── scripts/                                   # 아이콘 생성 및 Apple 공증 스크립트
+├── scripts/
+│   ├── generate_icns.py                       # AppIcon.svg -> Chrome Headless -> sips/iconutil 생성기
+│   └── notarize_app.sh                        # Apple Developer ID 공증·스테이플링 스크립트
 └── launchd/
     └── com.grive.hangulguard.plist.template
 ```

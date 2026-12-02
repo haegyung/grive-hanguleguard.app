@@ -6,11 +6,11 @@
 	<dict>
 		<key>Resources/AppIcon.icns</key>
 		<data>
-		AnKY1QULmaFc/aTM5kfS4eb08e0=
+		tjtUC4rBzOSWKtcDU33yx3mp2Z4=
 		</data>
 		<key>Resources/AppIcon.png</key>
 		<data>
-		mvhFJoChC95+dLIXutbzhAGMH5s=
+		0oxqlmuGUt0LVJrwGas19dvzgzM=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -19,23 +19,23 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			11b3FcuYZzTvuZOKVg9qjwWfqj4=
+			9O1DP7efyZgKb0o1SsuZmB5OvLE=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"d756f715cb986734efb9938a560f6a8f059faa3e"</string>
+			<string>identifier "com.grive.hangulguard.daemon" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = XYCW3PC8W6</string>
 		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			SSjyMlB4w61gloUT+evkUpFGYI0Ica0ta42L0X2dSBM=
+			ZegmJq4kGWLXrEGx0yDJrReG4lWBxHJHUx+UUt1O86U=
 			</data>
 		</dict>
 		<key>Resources/AppIcon.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			1MNKyEQFboLYOcpP0pr2QnWPwMqIlcKP7piUNiS2zHM=
+			mc8M4Uod2bfXkh2xBOqi3i5F61fAtQBU+xM++YGJK3Y=
 			</data>
 		</dict>
 	</dict>

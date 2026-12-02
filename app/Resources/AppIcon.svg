@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="GriveHangulGuard v2.0 App Icon — gRive Sovereign Ceramic Shell with Hangul NFC Composition Vault">
+  <defs>
+    <!-- Ceramic Outer Shell Illumination (gRive Family DNA) -->
+    <linearGradient id="ceramicShell" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F4F7FA"/>
+      <stop offset="100%" stop-color="#E7EEF5"/>
+    </linearGradient>
+
+    <!-- Sovereign Obsidian Vault Core -->
+    <linearGradient id="vaultCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#152230"/>
+      <stop offset="55%" stop-color="#0F1924"/>
+      <stop offset="100%" stop-color="#0A1119"/>
+    </linearGradient>
+
+    <!-- gRive Petrol Teal Structural Rail (Top & Sides) -->
+    <linearGradient id="railTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#135D73"/>
+      <stop offset="50%" stop-color="#177892"/>
+      <stop offset="100%" stop-color="#135D73"/>
+    </linearGradient>
+
+    <!-- gRive Local APFS Celadon Emerald Floor Rail -->
+    <linearGradient id="railEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#167B5A"/>
+      <stop offset="100%" stop-color="#1D986F"/>
+    </linearGradient>
+
+    <!-- Vertical Side Rail Blend (Teal Top to Emerald Local Floor) -->
+    <linearGradient id="railVertical" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#156B84"/>
+      <stop offset="68%" stop-color="#147378"/>
+      <stop offset="100%" stop-color="#167B5A"/>
+    </linearGradient>
+
+    <!-- Verified Seal Surface -->
+    <linearGradient id="sealEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E9B70"/>
+      <stop offset="100%" stop-color="#147052"/>
+    </linearGradient>
+
+    <!-- Apple HIG Ambient Drop Shadow -->
+    <filter id="higShadow" x="-12%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0B131B" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0B131B" flood-opacity="0.12"/>
+    </filter>
+
+    <!-- Inner Vault Crisp Shadow -->
+    <filter id="vaultInset" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#060B11" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <!-- 1. Apple HIG macOS Squircle Outer Shell (824x824 centered inside 1024x1024) -->
+  <g filter="url(#higShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ceramicShell)"/>
+    <!-- Crisp Ceramic Edge Highlight & Rim -->
+    <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="#CBD6E2" stroke-width="4"/>
+    <rect x="108" y="108" width="808" height="808" rx="178" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.85"/>
+  </g>
+
+  <!-- 2. Inner Sovereign Obsidian Vault (Shared gRive Family Silhouette) -->
+  <g filter="url(#vaultInset)">
+    <rect x="200" y="200" width="624" height="624" rx="134" fill="url(#vaultCore)"/>
+    <!-- Precision Inner Hairline Frame (Echoes gRive's White Inner Bezel) -->
+    <rect x="220" y="220" width="584" height="584" rx="116" fill="none" stroke="#E2E8F0" stroke-width="4.5" opacity="0.24"/>
+  </g>
+
+  <!-- 3. gRive Dual-Plane Structural Precision Frame (Teal Ingress + Emerald APFS Floor) -->
+  <g id="grivePrecisionRails">
+    <!-- Top Ingress Rail (Petrol Teal) -->
+    <rect x="278" y="286" width="468" height="28" rx="14" fill="url(#railTeal)"/>
+    <!-- Left Vertical Rail -->
+    <rect x="266" y="298" width="28" height="428" rx="14" fill="url(#railVertical)"/>
+    <!-- Right Vertical Rail -->
+    <rect x="730" y="298" width="28" height="428" rx="14" fill="url(#railVertical)"/>
+    <!-- Bottom Local APFS Floor Rail (Celadon Emerald) -->
+    <rect x="278" y="710" width="468" height="28" rx="14" fill="url(#railEmerald)"/>
+
+    <!-- 3 Iconic gRive Corner Anchor Nodes (Top-Left, Top-Right, Bottom-Left) -->
+    <g id="cornerNodes">
+      <!-- Top-Left Node -->
+      <circle cx="280" cy="300" r="34" fill="#177892"/>
+      <circle cx="280" cy="300" r="15" fill="#F8FAFC"/>
+      <!-- Top-Right Node -->
+      <circle cx="744" cy="300" r="34" fill="#177892"/>
+      <circle cx="744" cy="300" r="15" fill="#F8FAFC"/>
+      <!-- Bottom-Left Node -->
+      <circle cx="280" cy="724" r="34" fill="#188762"/>
+      <circle cx="280" cy="724" r="15" fill="#F8FAFC"/>
+    </g>
+  </g>
+
+  <!-- 4. Architectural Geometric Hangul '한' (NFC Canonical Composition Unit) -->
+  <!-- Constructed on a strict Swiss precision grid for razor-sharp 16px-1024px legibility -->
+  <g id="hangulNFCGlyph">
+    <!-- Subtle Registration Crosshair Guide Corners (Typography Calibration) -->
+    <path d="M 332,350 L 332,334 L 348,334" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" opacity="0.34"/>
+    <path d="M 676,350 L 676,334 L 660,334" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" opacity="0.34"/>
+
+    <!-- [초성 ㅎ] Initial Consonant: Warm Porcelain White (#F8FAFC) -->
+    <!-- Top Crest Bar -->
+    <rect x="406" y="340" width="60" height="30" rx="12" fill="#F8FAFC"/>
+    <!-- Horizontal Crown Bar -->
+    <rect x="344" y="386" width="184" height="32" rx="14" fill="#F8FAFC"/>
+    <!-- Circular Body (ㅇ) -->
+    <circle cx="436" cy="488" r="56" fill="none" stroke="#F8FAFC" stroke-width="32"/>
+
+    <!-- [중성 ㅏ] Medial Vowel Binding Bridge: Luminous Glacial Celadon (#5EEAD4) -->
+    <!-- Vertical Stem -->
+    <rect x="572" y="340" width="36" height="214" rx="14" fill="#5EEAD4"/>
+    <!-- Right Arm (Locks Initial + Medial into Canonical NFC Pair) -->
+    <rect x="594" y="430" width="64" height="34" rx="14" fill="#5EEAD4"/>
+
+    <!-- [종성 ㄴ] Final Consonant Foundation: Anchored Solid White (#F8FAFC) -->
+    <path d="M 396,584 L 396,646 Q 396,660 410,660 L 598,660"
+          fill="none" stroke="#F8FAFC" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 5. Bottom-Right gRive Verified NFC Seal Badge (Matches gRive Shipped Icon Anchor) -->
+  <g id="verifiedNFCSeal">
+    <!-- Cutout Obsidian Halo for High-Contrast Separation -->
+    <rect x="634" y="618" width="174" height="174" rx="46" fill="#0F1924"/>
+    <!-- Emerald Sovereign Seal Body -->
+    <rect x="648" y="632" width="146" height="146" rx="36" fill="url(#sealEmerald)"/>
+    <!-- Subtle Inner Rim -->
+    <rect x="652" y="636" width="138" height="138" rx="32" fill="none" stroke="#6EE7B7" stroke-width="3" opacity="0.45"/>
+    <!-- Bold Precision Checkmark (NFC Verified) -->
+    <path d="M 684,707 L 712,735 L 760,676"
+          fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -84,10 +84,30 @@ EOF
 # 4. Create PkgInfo
 echo -n "APPL????" > "$CONTENTS_DIR/PkgInfo"
 
-# 5. Ad-hoc Code Signing for Apple Silicon TCC Stability
+# 5. Code Signing (Auto-detect Developer ID for Permanent macOS TCC Stability, fallback Ad-hoc)
 if command -v codesign >/dev/null 2>&1; then
-    echo "  -> Apple Silicon Ad-hoc 코드 서명(codesign) 적용 중..."
-    codesign -s - --force --deep "$APP_BUNDLE" >/dev/null 2>&1 || true
+    SIGN_ID="${GRIVE_CODESIGN_IDENTITY:-}"
+    if [[ -z "$SIGN_ID" ]]; then
+        if security find-identity -v -p codesigning 2>/dev/null | grep -q "ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; then
+            SIGN_ID="ACD36185D15F5900A601FFDF7D9D65AD081B5F88"
+        else
+            SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/{print $2; exit}')"
+        fi
+    fi
+
+    if [[ -n "$SIGN_ID" ]]; then
+        echo "  -> Apple Developer ID 코드 서명 적용 중 (영구 TCC 식별자 고정)..."
+        codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard.daemon" --sign "$SIGN_ID" "$PROJECT_DIR/bin/nfc_watcher"
+        codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard.daemon" --sign "$SIGN_ID" "$CONTENTS_DIR/Helpers/nfc_watcher"
+        codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard" --sign "$SIGN_ID" "$MACOS_DIR/GriveHangulGuard"
+        codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard" --sign "$SIGN_ID" "$APP_BUNDLE"
+        echo "  ✔ Developer ID 서명 완료 ($SIGN_ID)"
+    else
+        echo "  -> Apple Silicon Ad-hoc 코드 서명(codesign) 적용 중..."
+        codesign -s - --force --identifier "com.grive.hangulguard.daemon" "$PROJECT_DIR/bin/nfc_watcher" >/dev/null 2>&1 || true
+        codesign -s - --force --identifier "com.grive.hangulguard.daemon" "$CONTENTS_DIR/Helpers/nfc_watcher" >/dev/null 2>&1 || true
+        codesign -s - --force --identifier "com.grive.hangulguard" "$APP_BUNDLE" >/dev/null 2>&1 || true
+    fi
 fi
 
 echo "✅ GriveHangulGuard.app 번들 빌드가 완료되었습니다!"

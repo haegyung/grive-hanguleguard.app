@@ -684,7 +684,7 @@ class AppStateManager: ObservableObject {
                 if parts.count >= 3 {
                     let orig = parts[1]
                     let nfc = parts[2]
-                    self.liveConvertedItems.insert("✅ '\(orig)' ➔ '\(nfc)'", at: 0)
+                    self.liveConvertedItems.insert("[OK] '\(orig)' -> '\(nfc)'", at: 0)
                     if self.liveConvertedItems.count > 6 {
                         self.liveConvertedItems.removeLast()
                     }
@@ -693,7 +693,7 @@ class AppStateManager: ObservableObject {
                 if parts.count >= 3 {
                     let orig = parts[1]
                     let reason = parts[2]
-                    self.liveConvertedItems.insert("❌ '\(orig)': \(reason)", at: 0)
+                    self.liveConvertedItems.insert("[ERR] '\(orig)': \(reason)", at: 0)
                     if self.liveConvertedItems.count > 6 {
                         self.liveConvertedItems.removeLast()
                     }
@@ -761,6 +761,97 @@ struct PermissionHelper {
     }
 }
 
+// MARK: - gRive x xsDesignSystems Canonical Brand Theme (Light / Dark Adaptive)
+
+enum GriveBrandTheme {
+    // Restrained curvature grammar (xsDesignSystems: 2pt badges, 4pt cards/buttons, 6pt shells)
+    static let radiusSmall: CGFloat = 2
+    static let radiusMedium: CGFloat = 4
+    static let radiusLarge: CGFloat = 6
+
+    private static func dynamicColor(light: UInt32, dark: UInt32) -> Color {
+        Color(NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let hex = isDark ? dark : light
+            let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+            let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+            let b = CGFloat(hex & 0xFF) / 255.0
+            return NSColor(srgbRed: r, green: g, blue: b, alpha: 1.0)
+        })
+    }
+
+    static let canvas       = dynamicColor(light: 0xF8FAFC, dark: 0x0B0F17)
+    static let surface      = dynamicColor(light: 0xFFFFFF, dark: 0x121A24)
+    static let subtle       = dynamicColor(light: 0xEFF4F9, dark: 0x192432)
+    static let inkTitle     = dynamicColor(light: 0x0B1220, dark: 0xF8FAFC)
+    static let inkBody      = dynamicColor(light: 0x172030, dark: 0xE2E8F0)
+    static let inkMuted     = dynamicColor(light: 0x334155, dark: 0xCBD5E1)
+    static let border       = dynamicColor(light: 0xCBD5E1, dark: 0x334155)
+    static let borderStrong = dynamicColor(light: 0x94A3B8, dark: 0x475569)
+
+    // gRive Ecosystem Spot Colors (Petrol Teal primary + Celadon Emerald APFS verified)
+    static let brandTeal     = dynamicColor(light: 0x134E5E, dark: 0x5EEAD4)
+    static let brandTealSoft = dynamicColor(light: 0xE6F2F5, dark: 0x112A33)
+    static let onBrandTeal   = dynamicColor(light: 0xFFFFFF, dark: 0x0B0F17)
+
+    static let emerald       = dynamicColor(light: 0x115E59, dark: 0x34D399)
+    static let emeraldSoft   = dynamicColor(light: 0xE6F4EF, dark: 0x122B24)
+
+    static let warning       = dynamicColor(light: 0x92400E, dark: 0xFBBF24)
+    static let warningSoft   = dynamicColor(light: 0xFEF3C7, dark: 0x2E2310)
+
+    static let danger        = dynamicColor(light: 0x991B1B, dark: 0xFCA5A5)
+    static let dangerSoft    = dynamicColor(light: 0xFEECEC, dark: 0x31171A)
+
+    static let codeBg        = dynamicColor(light: 0x0F1924, dark: 0x070C12)
+    static let codeText      = Color(red: 0.945, green: 0.961, blue: 0.976)
+}
+
+// Reusable xsDesignSystems Surface Card Modifier (4pt radius, hairline border, crisp hierarchy)
+struct XSCardModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                    .fill(GriveBrandTheme.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                    .stroke(GriveBrandTheme.border, lineWidth: 1)
+            )
+    }
+}
+
+extension View {
+    func xsCard() -> some View {
+        modifier(XSCardModifier())
+    }
+}
+
+struct XSBadge: View {
+    let text: String
+    let fg: Color
+    let bg: Color
+    var border: Color? = nil
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+            .foregroundColor(fg)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusSmall, style: .continuous)
+                    .fill(bg)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusSmall, style: .continuous)
+                    .stroke(border ?? fg.opacity(0.28), lineWidth: 0.75)
+            )
+    }
+}
+
 // MARK: - Visual Header Icon Component
 
 struct AppHeaderIcon: View {
@@ -779,14 +870,9 @@ struct AppHeaderIcon: View {
         
         Image(nsImage: image)
             .resizable()
+            .interpolation(.high)
             .aspectRatio(contentMode: .fit)
-            .frame(width: 52, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 11.5, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11.5, style: .continuous)
-                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
-            .shadow(color: Color.black.opacity(0.12), radius: 3, x: 0, y: 1.5)
+            .frame(width: 54, height: 54)
     }
 }
 
@@ -816,90 +902,114 @@ struct ContentView: View {
     
     var body: some View {
         VStack(spacing: 0) {
+            // Top Sovereign Brand Hairline Strip (gRive Petrol Teal -> Celadon Emerald)
+            Rectangle()
+                .fill(GriveBrandTheme.brandTeal)
+                .frame(height: 2.5)
+
             // Header
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 AppHeaderIcon()
                 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         Text("Grive 한글가드")
-                            .font(.title2)
-                            .fontWeight(.bold)
-                        Text("v2.0")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.accentColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundColor(GriveBrandTheme.inkTitle)
+                        XSBadge(
+                            text: "v2.0",
+                            fg: GriveBrandTheme.brandTeal,
+                            bg: GriveBrandTheme.brandTealSoft
+                        )
+                        XSBadge(
+                            text: "STRICT NFC",
+                            fg: GriveBrandTheme.emerald,
+                            bg: GriveBrandTheme.emeraldSoft
+                        )
                     }
-                    Text("macOS APFS · AI 파이프라인(RAG·캐시·보안) NFC 위생 수호자")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                    Text("macOS APFS · AI 파이프라인(RAG · 캐시 · 보안) 한글 위생 가드")
+                        .font(.system(size: 12.5))
+                        .foregroundColor(GriveBrandTheme.inkMuted)
                 }
                 Spacer()
                 
-                // Status Badge
+                // Restrained Status Indicator (4pt radius, zero Capsule)
                 HStack(spacing: 7) {
-                    Circle()
-                        .fill(state.isDaemonRunning ? Color.green : Color.red)
+                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusSmall, style: .continuous)
+                        .fill(state.isDaemonRunning ? GriveBrandTheme.emerald : GriveBrandTheme.danger)
                         .frame(width: 8, height: 8)
                     Text(state.isDaemonRunning ? "실시간 감시 중" : "중지됨")
-                        .font(.callout)
-                        .fontWeight(.medium)
-                        .foregroundColor(state.isDaemonRunning ? .green : .red)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(state.isDaemonRunning ? GriveBrandTheme.emerald : GriveBrandTheme.danger)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(NSColor.windowBackgroundColor))
+                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                        .fill(state.isDaemonRunning ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.dangerSoft)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                        .stroke(state.isDaemonRunning ? GriveBrandTheme.emerald.opacity(0.45) : GriveBrandTheme.danger.opacity(0.45), lineWidth: 1)
                 )
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.controlBackgroundColor))
+            .padding(.vertical, 14)
+            .background(GriveBrandTheme.surface)
             
-            Divider()
+            Rectangle()
+                .fill(GriveBrandTheme.border)
+                .frame(height: 1)
             
             // Content Scroll
             ScrollView {
-                VStack(spacing: 16) {
-                    // System Status Card
+                VStack(spacing: 14) {
+                    // 1. System Status Card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Label("실시간 보호 상태", systemImage: "shield.lefthalf.filled")
-                                .font(.headline)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(GriveBrandTheme.inkTitle)
                             Spacer()
+                            Text("POSIX readdir()")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundColor(GriveBrandTheme.inkMuted)
                         }
                         
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("서비스 등록 ID:")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                        HStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("서비스 등록 ID")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
                                 Text("com.grive.hangulguard")
-                                    .font(.system(.body, design: .monospaced))
+                                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(GriveBrandTheme.inkBody)
                             }
                             Spacer()
-                            VStack(alignment: .trailing, spacing: 4) {
-                                Text("프로세스 PID:")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text("프로세스 PID")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
                                 Text(state.daemonPID)
-                                    .font(.system(.body, design: .monospaced))
-                                    .fontWeight(.bold)
+                                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(state.isDaemonRunning ? GriveBrandTheme.emerald : GriveBrandTheme.inkMuted)
                             }
                         }
+                        .padding(10)
+                        .background(
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .fill(GriveBrandTheme.subtle)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .stroke(GriveBrandTheme.border, lineWidth: 0.75)
+                        )
                         
                         Text(state.statusMessage)
-                            .font(.callout)
-                            .foregroundColor(.secondary)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(GriveBrandTheme.inkMuted)
                         
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Button(action: {
                                 state.toggleDaemon()
                             }) {
@@ -920,51 +1030,53 @@ struct ContentView: View {
                             let isSuccess = res.contains("성공")
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                    .foregroundColor(isSuccess ? .green : .orange)
-                                    .font(.system(size: 14))
-                                    .padding(.top, 2)
+                                    .foregroundColor(isSuccess ? GriveBrandTheme.emerald : GriveBrandTheme.warning)
+                                    .font(.system(size: 13.5))
+                                    .padding(.top, 1)
                                 Text(res)
-                                    .font(.callout)
-                                    .foregroundColor(.primary)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(GriveBrandTheme.inkBody)
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color(NSColor.windowBackgroundColor))
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .fill(isSuccess ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.warningSoft)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .stroke((isSuccess ? GriveBrandTheme.emerald : GriveBrandTheme.warning).opacity(0.35), lineWidth: 0.75)
                             )
                         }
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Auto-Clean ZIP Option Card (압축 시 무조건 적용)
+                    // 2. Auto-Clean ZIP Option Card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .center, spacing: 10) {
-                            Image(systemName: "archivebox.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(.blue)
+                            Image(systemName: "archivebox.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(GriveBrandTheme.brandTeal)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                        .fill(GriveBrandTheme.brandTealSoft)
+                                )
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text("압축 시 무조건 적용 (Auto-Clean ZIP)")
-                                        .font(.headline)
-                                    Text("권장")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(Color.blue))
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
+                                    XSBadge(
+                                        text: "권장",
+                                        fg: GriveBrandTheme.onBrandTeal,
+                                        bg: GriveBrandTheme.brandTeal,
+                                        border: GriveBrandTheme.brandTeal
+                                    )
                                 }
-                                Text("Finder 기본 압축 및 신규 ZIP 생성 시 UTF-8 헤더(0x0800)와 완성형 한글을 자동 각인합니다.")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                Text("Finder 기본 압축 및 신규 ZIP 생성 시 내부 NFD 파일명을 NFC로 변환하고 UTF-8 헤더(0x0800)를 각인합니다.")
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -975,50 +1087,51 @@ struct ContentView: View {
                         }
                         
                         HStack(spacing: 8) {
-                            Circle()
-                                .fill(state.autoCleanZip ? Color.blue : Color.secondary.opacity(0.5))
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusSmall, style: .continuous)
+                                .fill(state.autoCleanZip ? GriveBrandTheme.brandTeal : GriveBrandTheme.inkMuted.opacity(0.5))
                                 .frame(width: 7, height: 7)
-                            Text(state.autoCleanZip ? "🟢 활성화: 새로 생성되는 모든 .zip 파일에 윈도우 호환 규격이 상시 자동 적용됩니다." : "⚪️ 비활성화: 압축 파일 자동 패치를 건너뜁니다.")
-                                .font(.caption)
-                                .foregroundColor(state.autoCleanZip ? .primary : .secondary)
+                            Text(state.autoCleanZip ? "활성화: 새로 생성되는 모든 .zip 파일에 구조적 NFC 및 윈도우 호환 규격이 상시 적용됩니다." : "비활성화: 압축 파일 자동 패치를 건너뜁니다.")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(state.autoCleanZip ? GriveBrandTheme.inkBody : GriveBrandTheme.inkMuted)
                         }
-                        .padding(8)
+                        .padding(9)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(state.autoCleanZip ? Color.blue.opacity(0.08) : Color.primary.opacity(0.04))
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .fill(state.autoCleanZip ? GriveBrandTheme.brandTealSoft : GriveBrandTheme.subtle)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .stroke(state.autoCleanZip ? GriveBrandTheme.brandTeal.opacity(0.35) : GriveBrandTheme.border, lineWidth: 0.75)
                         )
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // AI Readiness & Pipeline Hygiene Card (v2.0 Research-Driven Guard)
+                    // 3. AI Readiness & Pipeline Hygiene Card (v2.0)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .center, spacing: 10) {
                             Image(systemName: "cpu.fill")
-                                .font(.title3)
-                                .foregroundColor(.indigo)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(GriveBrandTheme.brandTeal)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                        .fill(GriveBrandTheme.brandTealSoft)
+                                )
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text("AI 파이프라인 위생 감사 (RAG · 토큰 · 보안)")
-                                        .font(.headline)
-                                    Text("v2.0")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(Color.indigo))
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
+                                    XSBadge(
+                                        text: "AI GUARD",
+                                        fg: GriveBrandTheme.brandTeal,
+                                        bg: GriveBrandTheme.brandTealSoft
+                                    )
                                 }
                                 Text("파일명·문서 본문(MD/JSON/코드)의 NFD 오염과 NFKC 역변환 함정, Git precompose 설정을 정밀 진단합니다.")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
                             }
                             Spacer()
                         }
@@ -1026,10 +1139,11 @@ struct ContentView: View {
                         // Git precomposeUnicode status bar
                         HStack(spacing: 8) {
                             Image(systemName: state.gitPrecomposeStatus == "true" ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                                .foregroundColor(state.gitPrecomposeStatus == "true" ? .green : .orange)
-                                .font(.caption)
+                                .foregroundColor(state.gitPrecomposeStatus == "true" ? GriveBrandTheme.emerald : GriveBrandTheme.warning)
+                                .font(.system(size: 12))
                             Text("Git core.precomposeUnicode: \(state.gitPrecomposeStatus)")
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                .foregroundColor(GriveBrandTheme.inkBody)
                             Spacer()
                             if state.gitPrecomposeStatus != "true" {
                                 Button("Git NFC 자동 설정") {
@@ -1037,15 +1151,20 @@ struct ContentView: View {
                                 }
                                 .controlSize(.mini)
                                 .buttonStyle(.borderedProminent)
+                                .tint(GriveBrandTheme.brandTeal)
                             }
                         }
-                        .padding(8)
+                        .padding(9)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(state.gitPrecomposeStatus == "true" ? Color.green.opacity(0.08) : Color.orange.opacity(0.10))
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .fill(state.gitPrecomposeStatus == "true" ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.warningSoft)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .stroke((state.gitPrecomposeStatus == "true" ? GriveBrandTheme.emerald : GriveBrandTheme.warning).opacity(0.35), lineWidth: 0.75)
                         )
                         
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Button(action: {
                                 state.runAIAudit(targetPath: nil)
                             }) {
@@ -1072,37 +1191,40 @@ struct ContentView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Image(systemName: s.isClean ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                                        .foregroundColor(s.isClean ? .green : .red)
+                                        .foregroundColor(s.isClean ? GriveBrandTheme.emerald : GriveBrandTheme.danger)
                                     Text(s.isClean ? "AI 투입 안전: NFD 오염 0건 (\(s.totalEntries)항목 · 본문 \(s.textFilesScanned)건 검사)" : "위험 감지: 파일명 NFD \(s.nfdFilenames)건 · 본문 NFD \(s.nfdContentFiles)건")
-                                        .font(.caption)
-                                        .fontWeight(.semibold)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
                                     Spacer()
                                     if s.skippedDataless > 0 {
-                                        Text("☁️ Dataless \(s.skippedDataless)건 안전 건너뜀")
+                                        Label("Dataless \(s.skippedDataless)건 건너뜀", systemImage: "icloud")
                                             .font(.system(size: 10, design: .monospaced))
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                     }
                                 }
                                 
                                 HStack(spacing: 8) {
-                                    Text("정규식 우회: \(s.regexBypassFilenames)건")
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .padding(.horizontal, 7).padding(.vertical, 3)
-                                        .background(RoundedRectangle(cornerRadius: 5).fill(s.regexBypassFilenames > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.05)))
-                                    Text("본문 자모: \(s.nfdContentJamoScalars)자")
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .padding(.horizontal, 7).padding(.vertical, 3)
-                                        .background(RoundedRectangle(cornerRadius: 5).fill(s.nfdContentJamoScalars > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.05)))
-                                    Text("NFKC 민감(ㅋㅋㅋ/²): \(s.nfkcSensitiveFiles)건 보존")
-                                        .font(.system(size: 10.5, design: .monospaced))
-                                        .padding(.horizontal, 7).padding(.vertical, 3)
-                                        .background(RoundedRectangle(cornerRadius: 5).fill(Color.indigo.opacity(0.10)))
+                                    XSBadge(
+                                        text: "정규식 우회: \(s.regexBypassFilenames)건",
+                                        fg: s.regexBypassFilenames > 0 ? GriveBrandTheme.danger : GriveBrandTheme.inkMuted,
+                                        bg: s.regexBypassFilenames > 0 ? GriveBrandTheme.dangerSoft : GriveBrandTheme.subtle
+                                    )
+                                    XSBadge(
+                                        text: "본문 자모: \(s.nfdContentJamoScalars)자",
+                                        fg: s.nfdContentJamoScalars > 0 ? GriveBrandTheme.danger : GriveBrandTheme.inkMuted,
+                                        bg: s.nfdContentJamoScalars > 0 ? GriveBrandTheme.dangerSoft : GriveBrandTheme.subtle
+                                    )
+                                    XSBadge(
+                                        text: "NFKC 보존: \(s.nfkcSensitiveFiles)건",
+                                        fg: GriveBrandTheme.brandTeal,
+                                        bg: GriveBrandTheme.brandTealSoft
+                                    )
                                     if s.nfkcDamagedFiles > 0 {
-                                        Text("NFKC 역오염: \(s.nfkcDamagedFiles)건")
-                                            .font(.system(size: 10.5, design: .monospaced))
-                                            .foregroundColor(.red)
-                                            .padding(.horizontal, 7).padding(.vertical, 3)
-                                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.red.opacity(0.14)))
+                                        XSBadge(
+                                            text: "NFKC 역오염: \(s.nfkcDamagedFiles)건",
+                                            fg: GriveBrandTheme.danger,
+                                            bg: GriveBrandTheme.dangerSoft
+                                        )
                                     }
                                 }
                                 
@@ -1114,48 +1236,51 @@ struct ContentView: View {
                                     }
                                     .controlSize(.small)
                                     .buttonStyle(.borderedProminent)
+                                    .tint(GriveBrandTheme.brandTeal)
                                 }
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color(NSColor.windowBackgroundColor))
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .fill(GriveBrandTheme.subtle)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .stroke(GriveBrandTheme.border, lineWidth: 0.75)
                             )
                         }
                         
                         if let msg = state.aiActionMessage {
                             Text(msg)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                                .font(.system(size: 11.5))
+                                .foregroundColor(GriveBrandTheme.inkMuted)
                         }
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Deep Scan Card (기존 파일 전수 수복)
+                    // 4. Deep Scan Card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .center, spacing: 10) {
-                            Image(systemName: "sparkles.rectangle.stack")
-                                .font(.title3)
-                                .foregroundColor(.accentColor)
+                            Image(systemName: "rectangle.stack.badge.checkmark")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(GriveBrandTheme.brandTeal)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                        .fill(GriveBrandTheme.brandTealSoft)
+                                )
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("기존 생성 파일 전수 수복 (Deep Scan)")
-                                    .font(.headline)
-                                Text("실시간 감시 전 이미 분리된 파일이나 외장하드의 한글을 일괄 결합하고 장부에 기록합니다.")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(GriveBrandTheme.inkTitle)
+                                Text("실시간 감시 전 이미 분리된 파일이나 외장 드라이브의 한글을 바텀업 일괄 결합하고 장부에 기록합니다.")
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
                             }
                         }
                         
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Button(action: {
                                 state.runDeepScan(targetPath: nil)
                             }) {
@@ -1177,50 +1302,38 @@ struct ContentView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text(state.scanPhaseText)
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
                                     Spacer()
                                     if state.scanTotal > 0 {
                                         Text("\(state.scanCurrent) / \(state.scanTotal)개 (\(Int((Double(state.scanCurrent) / Double(max(state.scanTotal, 1))) * 100))%)")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                     }
                                 }
                                 
                                 if state.scanTotal > 0 {
                                     ProgressView(value: Double(state.scanCurrent), total: Double(max(state.scanTotal, 1)))
                                         .progressViewStyle(.linear)
+                                        .tint(GriveBrandTheme.brandTeal)
                                 } else {
                                     ProgressView()
                                         .progressViewStyle(.linear)
+                                        .tint(GriveBrandTheme.brandTeal)
                                 }
                                 
                                 HStack(spacing: 8) {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundColor(.green)
-                                        Text("수복: \(state.scanFixedCount)건")
-                                            .font(.caption)
-                                            .fontWeight(.medium)
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.green.opacity(0.12)))
-                                    
-                                    HStack(spacing: 4) {
-                                        Image(systemName: state.scanFailCount > 0 ? "xmark.octagon.fill" : "checkmark.seal")
-                                            .foregroundColor(state.scanFailCount > 0 ? .red : .secondary)
-                                        Text("실패: \(state.scanFailCount)건")
-                                            .font(.caption)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(state.scanFailCount > 0 ? .red : .secondary)
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(RoundedRectangle(cornerRadius: 6).fill(state.scanFailCount > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.04)))
-                                    
+                                    XSBadge(
+                                        text: "수복 \(state.scanFixedCount)건",
+                                        fg: GriveBrandTheme.emerald,
+                                        bg: GriveBrandTheme.emeraldSoft
+                                    )
+                                    XSBadge(
+                                        text: "실패 \(state.scanFailCount)건",
+                                        fg: state.scanFailCount > 0 ? GriveBrandTheme.danger : GriveBrandTheme.inkMuted,
+                                        bg: state.scanFailCount > 0 ? GriveBrandTheme.dangerSoft : GriveBrandTheme.subtle
+                                    )
                                     Spacer()
-                                    
                                     Button(action: {
                                         state.cancelScan()
                                     }) {
@@ -1234,10 +1347,10 @@ struct ContentView: View {
                                     HStack(spacing: 6) {
                                         Image(systemName: "folder")
                                             .font(.caption)
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                         Text(state.scanCurrentPath)
-                                            .font(.system(size: 10, design: .monospaced))
-                                            .foregroundColor(.secondary)
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
                                     }
@@ -1246,67 +1359,60 @@ struct ContentView: View {
                                 if !state.liveConvertedItems.isEmpty {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("실시간 수복 라이브 피드 (최근 항목)")
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundColor(.secondary)
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                         ForEach(state.liveConvertedItems, id: \.self) { item in
                                             Text(item)
                                                 .font(.system(size: 11, design: .monospaced))
-                                                .foregroundColor(.primary)
+                                                .foregroundColor(GriveBrandTheme.codeText)
                                                 .lineLimit(1)
                                         }
                                     }
-                                    .padding(8)
+                                    .padding(9)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(Color(NSColor.textBackgroundColor))
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
+                                        RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                            .fill(GriveBrandTheme.codeBg)
                                     )
                                 }
                             }
                             .padding(12)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color(NSColor.windowBackgroundColor).opacity(0.7))
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .fill(GriveBrandTheme.subtle)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .stroke(GriveBrandTheme.border, lineWidth: 0.75)
                             )
                         }
                         
                         if let res = state.scanResult {
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.green)
-                                    .font(.system(size: 14))
-                                    .padding(.top, 2)
+                                    .foregroundColor(GriveBrandTheme.emerald)
+                                    .font(.system(size: 13.5))
+                                    .padding(.top, 1)
                                 Text(res)
-                                    .font(.callout)
-                                    .foregroundColor(.primary)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(GriveBrandTheme.inkBody)
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color(NSColor.windowBackgroundColor))
+                                RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                    .fill(GriveBrandTheme.emeraldSoft)
                             )
                         }
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Audit Ledger & Failure Tracker Card (Local DB)
+                    // 5. Audit Ledger & Failure Tracker Card (Local DB)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .center) {
                             Label("수복 이력 및 실패 감사 장부 (Local DB)", systemImage: "tray.full.fill")
-                                .font(.headline)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(GriveBrandTheme.inkTitle)
                             Spacer()
                             Button(action: {
                                 state.refreshAuditDB()
@@ -1316,39 +1422,21 @@ struct ContentView: View {
                             .controlSize(.small)
                         }
                         
-                        Text("어느 파일이 수복되었고, 어디서 권한 부족/잠금으로 실패했는지 즉시 확인하고 위치를 엽니다.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        Text("어느 파일이 수복되었고, 어디서 권한 부족이나 잠금으로 실패했는지 확인하고 Finder에서 바로 엽니다.")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(GriveBrandTheme.inkMuted)
                         
                         // Summary Metrics & Filter Bar
-                        HStack(spacing: 10) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.green)
-                                Text("수복 성공 \(state.totalSuccessCount)건")
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color.green.opacity(0.12))
+                        HStack(spacing: 8) {
+                            XSBadge(
+                                text: "수복 성공 \(state.totalSuccessCount)건",
+                                fg: GriveBrandTheme.emerald,
+                                bg: GriveBrandTheme.emeraldSoft
                             )
-                            
-                            HStack(spacing: 5) {
-                                Image(systemName: state.totalFailedCount > 0 ? "xmark.octagon.fill" : "checkmark.seal")
-                                    .foregroundColor(state.totalFailedCount > 0 ? .red : .secondary)
-                                Text("실패/미수복 \(state.totalFailedCount)건")
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                                    .foregroundColor(state.totalFailedCount > 0 ? .red : .secondary)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(state.totalFailedCount > 0 ? Color.red.opacity(0.12) : Color.primary.opacity(0.05))
+                            XSBadge(
+                                text: "실패/미수복 \(state.totalFailedCount)건",
+                                fg: state.totalFailedCount > 0 ? GriveBrandTheme.danger : GriveBrandTheme.inkMuted,
+                                bg: state.totalFailedCount > 0 ? GriveBrandTheme.dangerSoft : GriveBrandTheme.subtle
                             )
                             
                             Spacer()
@@ -1359,20 +1447,20 @@ struct ContentView: View {
                                 Text("성공만 (\(state.totalSuccessCount))").tag("SUCCESS")
                             }
                             .pickerStyle(.segmented)
-                            .frame(width: 220)
+                            .frame(width: 224)
                         }
                         
                         // Audit Records Scroll List
                         ScrollView {
-                            VStack(spacing: 8) {
+                            VStack(spacing: 6) {
                                 if filteredRecords.isEmpty {
                                     VStack(spacing: 6) {
                                         Image(systemName: state.auditFilter == "FAILED" ? "checkmark.shield" : "tray")
-                                            .font(.title2)
-                                            .foregroundColor(.secondary)
-                                        Text(state.auditFilter == "FAILED" ? "권한 부족 또는 실패로 미수복된 파일이 없습니다! (전체 무결성 확보)" : "아직 기록된 수복 내역이 없습니다.")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
+                                            .font(.title3)
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
+                                        Text(state.auditFilter == "FAILED" ? "권한 부족 또는 실패로 미수복된 파일이 없습니다. (전체 무결성 확보)" : "아직 기록된 수복 내역이 없습니다.")
+                                            .font(.system(size: 12))
+                                            .foregroundColor(GriveBrandTheme.inkMuted)
                                     }
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 24)
@@ -1386,28 +1474,21 @@ struct ContentView: View {
                         }
                         .frame(height: 190)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color(NSColor.textBackgroundColor))
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .fill(GriveBrandTheme.subtle)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .stroke(GriveBrandTheme.border, lineWidth: 0.75)
                         )
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Permissions Card
+                    // 6. Permissions Card
                     VStack(alignment: .leading, spacing: 12) {
                         Label("시스템 필수 권한 및 설정 점검", systemImage: "slider.horizontal.3")
-                            .font(.headline)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(GriveBrandTheme.inkTitle)
                         
                         VStack(spacing: 10) {
                             PermissionRow(
@@ -1417,7 +1498,7 @@ struct ContentView: View {
                                 buttonTitle: "로그인 항목 열기",
                                 action: { PermissionHelper.openLoginItems() }
                             )
-                            Divider()
+                            Rectangle().fill(GriveBrandTheme.border.opacity(0.6)).frame(height: 1)
                             PermissionRow(
                                 icon: "internaldrive",
                                 title: "2. 전체 디스크 접근 권한 (Full Disk Access)",
@@ -1425,7 +1506,7 @@ struct ContentView: View {
                                 buttonTitle: "디스크 권한 열기",
                                 action: { PermissionHelper.openFullDiskAccess() }
                             )
-                            Divider()
+                            Rectangle().fill(GriveBrandTheme.border.opacity(0.6)).frame(height: 1)
                             PermissionRow(
                                 icon: "contextualmenu.and.cursor",
                                 title: "3. Finder 빠른 동작 (우클릭 메뉴)",
@@ -1435,100 +1516,88 @@ struct ContentView: View {
                             )
                         }
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Live Log Viewer
+                    // 7. Live Log Viewer (Obsidian Code Surface)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Label("실시간 처리 로그 (최근 내역)", systemImage: "terminal")
-                                .font(.headline)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(GriveBrandTheme.inkTitle)
                             Spacer()
                             Button("새로고침") {
                                 state.refreshState()
                             }
-                            .font(.caption)
+                            .controlSize(.small)
                         }
                         
                         ScrollView {
                             VStack(alignment: .leading, spacing: 4) {
                                 if state.logLines.isEmpty {
                                     Text("아직 처리된 로그가 없습니다.")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundColor(GriveBrandTheme.codeText.opacity(0.7))
                                 } else {
                                     ForEach(state.logLines, id: \.self) { line in
                                         Text(line)
                                             .font(.system(size: 11, design: .monospaced))
-                                            .foregroundColor(.primary)
+                                            .foregroundColor(GriveBrandTheme.codeText)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                     }
                                 }
                             }
                             .padding(10)
                         }
-                        .frame(height: 110)
+                        .frame(height: 112)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color(NSColor.textBackgroundColor))
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .fill(GriveBrandTheme.codeBg)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                                .stroke(GriveBrandTheme.borderStrong.opacity(0.4), lineWidth: 0.75)
                         )
                     }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(NSColor.controlBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .xsCard()
                     
-                    // Main Action Buttons
-                    HStack(spacing: 16) {
+                    // 8. Main Action Buttons
+                    HStack(spacing: 12) {
                         Button(action: {
                             state.runInstall(projectDir: projectDir)
                         }) {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Image(systemName: "arrow.down.circle.fill")
                                 Text("원클릭 시스템 전체 설치 및 가동")
                                     .fontWeight(.semibold)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 7)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(GriveBrandTheme.brandTeal)
                         .controlSize(.large)
                         .disabled(state.isWorking)
                         
                         Button(action: {
                             state.runUninstall(projectDir: projectDir)
                         }) {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Image(systemName: "trash")
                                 Text("완전 제거")
                             }
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 7)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.large)
                         .disabled(state.isWorking)
                     }
                 }
-                .padding(20)
+                .padding(18)
             }
+            .background(GriveBrandTheme.canvas)
         }
-        .frame(width: 720, height: 760)
+        .background(GriveBrandTheme.canvas)
+        .frame(minWidth: 700, idealWidth: 740, minHeight: 740, idealHeight: 780)
     }
 }
 
@@ -1548,53 +1617,51 @@ struct AuditRowView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: isZip ? "archivebox.circle.fill" : (isSuccess ? "checkmark.circle.fill" : "xmark.octagon.fill"))
-                .foregroundColor(isZip ? .blue : (isSuccess ? .green : .red))
-                .font(.system(size: 15))
+                .foregroundColor(isZip ? GriveBrandTheme.brandTeal : (isSuccess ? GriveBrandTheme.emerald : GriveBrandTheme.danger))
+                .font(.system(size: 14))
                 .padding(.top, 2)
             
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .center, spacing: 6) {
                     if isZip {
                         Text(entry.originalName)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                        Text("➔ \(entry.targetName)")
-                            .font(.caption)
-                            .foregroundColor(.blue)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(GriveBrandTheme.inkTitle)
+                        Text("-> \(entry.targetName)")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundColor(GriveBrandTheme.brandTeal)
                     } else if isSuccess {
                         Text(entry.originalName)
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(GriveBrandTheme.inkMuted)
                         Image(systemName: "arrow.right")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(GriveBrandTheme.inkMuted)
                         Text(entry.targetName)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(GriveBrandTheme.inkTitle)
                     } else {
                         Text(entry.originalName)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.red)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(GriveBrandTheme.danger)
                     }
                     
                     Spacer()
                     
                     Text("[\(entry.sourceType)] \(formatTimestamp(entry.timestamp))")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(GriveBrandTheme.inkMuted)
                 }
                 
                 if let err = entry.errorReason, !err.isEmpty {
                     Text("사유: \(err)")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(.red)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(GriveBrandTheme.danger)
                 }
                 
                 Text(entry.originalPath)
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(GriveBrandTheme.inkMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1608,12 +1675,12 @@ struct AuditRowView: View {
         }
         .padding(8)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isSuccess ? Color.clear : Color.red.opacity(0.05))
+            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                .fill(isSuccess ? GriveBrandTheme.surface : GriveBrandTheme.dangerSoft)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(isSuccess ? Color.primary.opacity(0.04) : Color.red.opacity(0.2), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                .stroke(isSuccess ? GriveBrandTheme.border.opacity(0.7) : GriveBrandTheme.danger.opacity(0.35), lineWidth: 0.75)
         )
     }
     
@@ -1636,17 +1703,21 @@ struct PermissionRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundColor(.accentColor)
-                .frame(width: 24, height: 24)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(GriveBrandTheme.brandTeal)
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium, style: .continuous)
+                        .fill(GriveBrandTheme.brandTealSoft)
+                )
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(GriveBrandTheme.inkTitle)
                 Text(description)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(GriveBrandTheme.inkMuted)
             }
             Spacer()
             Button(buttonTitle, action: action)

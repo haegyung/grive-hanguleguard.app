@@ -1,11 +1,30 @@
-.PHONY: all build app install uninstall test sim audit clean
+.PHONY: all icon build app install uninstall test sim audit clean
 
 all: build app
 
+icon:
+	@echo "🎨 AppIcon.svg -> Chrome Headless -> AppIcon.icns 생성 중..."
+	@python3 -B -W error::ResourceWarning scripts/generate_icns.py
+
 build:
 	@echo "🔨 Swift 네이티브 바이너리(v2.0.0) 빌드 중..."
+	@mkdir -p bin
 	swiftc -O src/nfc_watcher.swift -o bin/nfc_watcher
-	@echo "✅ 빌드 완료: bin/nfc_watcher"
+	@SIGN_ID="$${GRIVE_CODESIGN_IDENTITY:-}"; \
+	if [ -z "$$SIGN_ID" ]; then \
+		if security find-identity -v -p codesigning 2>/dev/null | grep -q "ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; then \
+			SIGN_ID="ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; \
+		else \
+			SIGN_ID=$$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/{print $$2; exit}'); \
+		fi; \
+	fi; \
+	if [ -n "$$SIGN_ID" ]; then \
+		codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard.daemon" --sign "$$SIGN_ID" bin/nfc_watcher; \
+		echo "✅ 빌드 및 Developer ID 서명 완료: bin/nfc_watcher"; \
+	else \
+		codesign -s - --force --identifier "com.grive.hangulguard.daemon" bin/nfc_watcher >/dev/null 2>&1 || true; \
+		echo "✅ 빌드 및 Ad-hoc 서명 완료: bin/nfc_watcher"; \
+	fi
 
 app: build
 	@bash app/build_app.sh

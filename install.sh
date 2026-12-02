@@ -90,11 +90,27 @@ else
 fi
 chmod +x "$BIN_OUTPUT"
 
-# Apple Silicon TCC / Gatekeeper stability: Ad-hoc code signing
+# Apple Silicon TCC / Gatekeeper stability: Developer ID auto-detect (permanent TCC identity) with Ad-hoc fallback
 if command -v codesign >/dev/null 2>&1; then
-    echo -e "  -> Apple 보안 규격 적용: Ad-hoc 코드 서명(Code Signing) 수행 중..."
-    codesign -s - --force "$BIN_OUTPUT" >/dev/null 2>&1 || true
-    echo -e "  ${GREEN}✔${RESET} 코드 서명 완료 (TCC 안정성 확보)"
+    SIGN_ID="${GRIVE_CODESIGN_IDENTITY:-}"
+    if [[ -z "$SIGN_ID" ]]; then
+        if security find-identity -v -p codesigning 2>/dev/null | grep -q "ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; then
+            SIGN_ID="ACD36185D15F5900A601FFDF7D9D65AD081B5F88"
+        else
+            SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/{print $2; exit}')"
+        fi
+    fi
+
+    if [[ -n "$SIGN_ID" ]]; then
+        echo -e "  -> Apple Developer ID 코드 서명 적용 중 (식별자: com.grive.hangulguard.daemon)..."
+        codesign --force --options runtime --timestamp --identifier "com.grive.hangulguard.daemon" --sign "$SIGN_ID" "$BIN_OUTPUT"
+        cp "$BIN_OUTPUT" "$PROJECT_DIR/bin/nfc_watcher" 2>/dev/null || true
+        echo -e "  ${GREEN}✔${RESET} Developer ID 서명 완료 (영구 TCC 식별자 고정)"
+    else
+        echo -e "  -> Apple 보안 규격 적용: Ad-hoc 코드 서명(Code Signing) 수행 중..."
+        codesign -s - --force --identifier "com.grive.hangulguard.daemon" "$BIN_OUTPUT" >/dev/null 2>&1 || true
+        echo -e "  ${GREEN}✔${RESET} Ad-hoc 코드 서명 완료"
+    fi
 fi
 echo ""
 

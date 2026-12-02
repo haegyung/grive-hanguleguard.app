@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GriveHangulGuard v2.0 — Brand Identity &amp; xsDesignSystems Specification</title>
+<style>
+  :root {
+    --xs-canvas: #F8FAFC;
+    --xs-surface: #FFFFFF;
+    --xs-ink-title: #0B1220;
+    --xs-ink-body: #172030;
+    --xs-ink-muted: #334155;
+    --xs-accent: #134E5E;
+    --xs-badge-ink: #0F3F3C;
+    --xs-badge-bg: #E6F4EF;
+    --xs-border-strong: #94A3B8;
+
+    --bg: var(--xs-canvas);
+    --surface: var(--xs-surface);
+    --subtle: #EFF4F9;
+    --text: var(--xs-ink-body);
+    --title: var(--xs-ink-title);
+    --muted: var(--xs-ink-muted);
+    --border: var(--xs-border-strong);
+    --border-soft: #CBD5E1;
+    --accent: var(--xs-accent);
+    --accent-hover: #0E3B47;
+    --emerald: var(--xs-badge-ink);
+    --emerald-soft: var(--xs-badge-bg);
+    --teal-soft: #E6F2F5;
+    --danger: #991B1B;
+    --danger-soft: #FEECEC;
+    --code-bg: #0F1924;
+    --code-text: #F1F5F9;
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-lg: 6px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  body.dark {
+    --xs-canvas: #0B0F17;
+    --xs-surface: #121A24;
+    --xs-ink-title: #F8FAFC;
+    --xs-ink-body: #E2E8F0;
+    --xs-ink-muted: #CBD5E1;
+    --xs-accent: #5EEAD4;
+    --xs-badge-ink: #A7F3D0;
+    --xs-badge-bg: #122B24;
+    --xs-border-strong: #64748B;
+
+    --bg: var(--xs-canvas);
+    --surface: var(--xs-surface);
+    --subtle: #192432;
+    --text: var(--xs-ink-body);
+    --title: var(--xs-ink-title);
+    --muted: var(--xs-ink-muted);
+    --border: var(--xs-border-strong);
+    --border-soft: #334155;
+    --accent: var(--xs-accent);
+    --accent-hover: #99F6E4;
+    --emerald: var(--xs-badge-ink);
+    --emerald-soft: var(--xs-badge-bg);
+    --teal-soft: #112A33;
+    --danger: #FCA5A5;
+    --danger-soft: #31171A;
+    --code-bg: #070C12;
+    --code-text: #F8FAFC;
+  }
+
+  a, a:link, a:visited {
+    color: var(--xs-accent);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 15px;
+  }
+
+  /* Top Utility Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .topbar-inner {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 12px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-lockup-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ctrl-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--subtle);
+    border-color: var(--accent);
+  }
+
+  .ctrl-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Main Container */
+  .page {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 40px 32px 72px;
+  }
+
+  .section {
+    padding: 44px 0;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .section:first-child {
+    padding-top: 8px;
+    border-top: none;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+
+  h1 {
+    font-size: clamp(30px, 3.6vw, 44px);
+    line-height: 1.22;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 0 0 16px;
+    color: var(--text);
+  }
+
+  h2 {
+    font-size: 26px;
+    line-height: 1.3;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+    color: var(--text);
+  }
+
+  h3 {
+    font-size: 17px;
+    line-height: 1.4;
+    font-weight: 700;
+    margin: 0 0 8px;
+    color: var(--text);
+  }
+
+  p.lead {
+    font-size: 16.5px;
+    line-height: 1.7;
+    color: var(--muted);
+    max-width: 66ch;
+    margin: 0 0 24px;
+  }
+
+  /* Section 1: Asymmetric Editorial Hero */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 44px;
+    align-items: center;
+  }
+
+  .hero-specs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 28px;
+  }
+
+  .spec-item {
+    border-top: 2px solid var(--border-soft);
+    padding-top: 12px;
+  }
+
+  .spec-k {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .spec-v {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .hero-stage {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .hero-icon-pair {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    width: 100%;
+  }
+
+  .icon-frame-primary {
+    width: 224px;
+    height: 224px;
+  }
+
+  .icon-frame-sibling {
+    width: 132px;
+    height: 132px;
+    opacity: 0.94;
+  }
+
+  .icon-caption-bar {
+    width: 100%;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-soft);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Section 2: Anatomy & Dock Scale Matrix */
+  .anatomy-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 36px;
+    align-items: start;
+    margin-top: 24px;
+  }
+
+  .anatomy-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .anatomy-row {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .layer-index {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .anatomy-row p {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .scale-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .scale-strip {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    background: var(--subtle);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-md);
+  }
+
+  .scale-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .scale-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .dock-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .dock-sim {
+    border-radius: var(--radius-md);
+    padding: 18px 16px;
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .dock-sim.light-wall {
+    background: #E2E8F0;
+    color: #0F172A;
+  }
+
+  .dock-sim.dark-wall {
+    background: #0F172A;
+    color: #F8FAFC;
+  }
+
+  .dock-tray {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    border-radius: 14px;
+  }
+
+  .dock-sim.light-wall .dock-tray {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #CBD5E1;
+  }
+
+  .dock-sim.dark-wall .dock-tray {
+    background: rgba(23, 32, 44, 0.92);
+    border: 1px solid #334155;
+  }
+
+  .dock-caption {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Section 3: Color System Table + Swatches */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  .swatch-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .swatch-chip {
+    height: 76px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .swatch-meta {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .swatch-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .swatch-role {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .copy-hex-btn {
+    margin-top: 8px;
+    min-height: 36px;
+    width: 100%;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+    background: var(--subtle);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .copy-hex-btn:hover {
+    border-color: var(--accent);
+  }
+
+  /* Section 4: SwiftUI Component Spec & v1 vs v2 Comparison Table */
+  .spec-table-wrap {
+    margin-top: 24px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  th, td {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: top;
+    font-size: 13.5px;
+  }
+
+  th {
+    background: var(--subtle);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .mono-tag {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--subtle);
+    border: 1px solid var(--border-soft);
+    color: var(--text);
+  }
+
+  .specimen-row {
+    margin-top: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .specimen-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+  }
+
+  .swift-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    margin-top: 12px;
+  }
+
+  .status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--emerald-soft);
+    border: 1px solid var(--emerald);
+    color: var(--emerald);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--emerald);
+  }
+
+  .swift-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .btn-primary-spec {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: default;
+  }
+
+  body.dark .btn-primary-spec {
+    color: #0B0F17;
+  }
+
+  .btn-secondary-spec {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: default;
+  }
+
+  /* Section 5: Deterministic Pipeline Code */
+  pre {
+    margin: 18px 0 0;
+    padding: 18px 20px;
+    border-radius: var(--radius-md);
+    background: var(--code-bg);
+    color: var(--code-text);
+    border: 1px solid var(--border-soft);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-soft);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 960px) {
+    .hero-grid,
+    .anatomy-grid,
+    .specimen-row,
+    .dock-pair {
+      grid-template-columns: 1fr;
+    }
+    .swatch-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- Zero-footprint SVG Paint Server & Reusable Vector Symbol Definitions (never display:none so url(#grad) resolves) -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <linearGradient id="ghCeramic" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="55%" stop-color="#F4F7FA"/>
+        <stop offset="100%" stop-color="#E7EEF5"/>
+      </linearGradient>
+      <linearGradient id="ghVault" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#152230"/>
+        <stop offset="55%" stop-color="#0F1924"/>
+        <stop offset="100%" stop-color="#0A1119"/>
+      </linearGradient>
+      <linearGradient id="ghTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#135D73"/>
+        <stop offset="50%" stop-color="#177892"/>
+        <stop offset="100%" stop-color="#135D73"/>
+      </linearGradient>
+      <linearGradient id="ghEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#167B5A"/>
+        <stop offset="100%" stop-color="#1D986F"/>
+      </linearGradient>
+      <linearGradient id="ghVert" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#156B84"/>
+        <stop offset="68%" stop-color="#147378"/>
+        <stop offset="100%" stop-color="#167B5A"/>
+      </linearGradient>
+      <linearGradient id="ghSeal" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#1E9B70"/>
+        <stop offset="100%" stop-color="#147052"/>
+      </linearGradient>
+    </defs>
+
+    <!-- GriveHangulGuard Canonical Master Symbol -->
+    <symbol id="icon-hangulguard" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ghCeramic)" stroke="#CBD6E2" stroke-width="5"/>
+      <rect x="200" y="200" width="624" height="624" rx="134" fill="url(#ghVault)"/>
+      <rect x="220" y="220" width="584" height="584" rx="116" fill="none" stroke="#E2E8F0" stroke-width="4.5" opacity="0.24"/>
+      <rect x="278" y="286" width="468" height="28" rx="14" fill="url(#ghTeal)"/>
+      <rect x="266" y="298" width="28" height="428" rx="14" fill="url(#ghVert)"/>
+      <rect x="730" y="298" width="28" height="428" rx="14" fill="url(#ghVert)"/>
+      <rect x="278" y="710" width="468" height="28" rx="14" fill="url(#ghEmerald)"/>
+      <circle cx="280" cy="300" r="34" fill="#177892"/><circle cx="280" cy="300" r="15" fill="#F8FAFC"/>
+      <circle cx="744" cy="300" r="34" fill="#177892"/><circle cx="744" cy="300" r="15" fill="#F8FAFC"/>
+      <circle cx="280" cy="724" r="34" fill="#188762"/><circle cx="280" cy="724" r="15" fill="#F8FAFC"/>
+      <path d="M 332,350 L 332,334 L 348,334" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" opacity="0.34"/>
+      <path d="M 676,350 L 676,334 L 660,334" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" opacity="0.34"/>
+      <rect x="406" y="340" width="60" height="30" rx="12" fill="#F8FAFC"/>
+      <rect x="344" y="386" width="184" height="32" rx="14" fill="#F8FAFC"/>
+      <circle cx="436" cy="488" r="56" fill="none" stroke="#F8FAFC" stroke-width="32"/>
+      <rect x="572" y="340" width="36" height="214" rx="14" fill="#5EEAD4"/>
+      <rect x="594" y="430" width="64" height="34" rx="14" fill="#5EEAD4"/>
+      <path d="M 396,584 L 396,646 Q 396,660 410,660 L 598,660" fill="none" stroke="#F8FAFC" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="634" y="618" width="174" height="174" rx="46" fill="#0F1924"/>
+      <rect x="648" y="632" width="146" height="146" rx="36" fill="url(#ghSeal)"/>
+      <path d="M 684,707 L 712,735 L 760,676" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- gRive Companion Sibling Reference Symbol -->
+    <symbol id="icon-grive-sibling" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ghCeramic)" stroke="#CBD6E2" stroke-width="5"/>
+      <rect x="200" y="200" width="624" height="624" rx="134" fill="url(#ghVault)"/>
+      <rect x="220" y="220" width="584" height="584" rx="116" fill="none" stroke="#E2E8F0" stroke-width="4.5" opacity="0.24"/>
+      <rect x="278" y="286" width="468" height="28" rx="14" fill="url(#ghTeal)"/>
+      <rect x="266" y="298" width="28" height="428" rx="14" fill="url(#ghVert)"/>
+      <rect x="730" y="298" width="28" height="428" rx="14" fill="url(#ghVert)"/>
+      <rect x="278" y="710" width="468" height="28" rx="14" fill="url(#ghEmerald)"/>
+      <circle cx="280" cy="300" r="34" fill="#177892"/><circle cx="280" cy="300" r="15" fill="#F8FAFC"/>
+      <circle cx="744" cy="300" r="34" fill="#177892"/><circle cx="744" cy="300" r="15" fill="#F8FAFC"/>
+      <circle cx="280" cy="724" r="34" fill="#188762"/><circle cx="280" cy="724" r="15" fill="#F8FAFC"/>
+      <rect x="352" y="366" width="320" height="32" rx="16" fill="#F8FAFC"/>
+      <rect x="352" y="476" width="320" height="32" rx="16" fill="#F8FAFC"/>
+      <rect x="352" y="586" width="260" height="32" rx="16" fill="#F8FAFC"/>
+      <rect x="634" y="618" width="174" height="174" rx="46" fill="#0F1924"/>
+      <rect x="648" y="632" width="146" height="146" rx="36" fill="url(#ghSeal)"/>
+      <path d="M 684,707 L 712,735 L 760,676" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <svg class="brand-lockup-icon" role="img" aria-label="GriveHangulGuard Symbol"><use href="#icon-hangulguard"/></svg>
+        <div>
+          <div class="brand-title">Grive 한글가드</div>
+          <div class="brand-sub">Brand Identity &amp; xsDesignSystems Kit · v2.0</div>
+        </div>
+      </div>
+      <div class="nav-controls">
+        <button id="themeToggleBtn" class="ctrl-btn" type="button" title="라이트/다크 극성 전환 (단축키 T)">극성 전환 (T)</button>
+        <button id="fsBtn" class="ctrl-btn" type="button" title="전체 화면 보기 (단축키 F)">전체 화면 (F)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- SECTION 1: HERO & ECOSYSTEM LINEAGE -->
+    <section class="section" aria-labelledby="hero-heading">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">01 · gRive Ecosystem Identity</p>
+          <h1 id="hero-heading">깨진 자모를 한 글자로,<br>gRive 계열의 정밀 한글 가드</h1>
+          <p class="lead">
+            기존의 범용 3D 금속 방패 아이콘을 걷어내고, <strong>gRive</strong> macOS 공증 드라이브와 동일한
+            세라믹 스쿼클 · 옵시디언 볼트 · 페트롤 틸/셀라돈 에메랄드 구조 프레임을 공유하는
+            자매 앱 정체성으로 통합했습니다. macOS 독(Dock)에서 나란히 놓였을 때 한눈에 같은 제품군임이 읽히며,
+            내부의 기하학적 완성형 <strong>한(NFC)</strong> 글리프가 도구의 본질을 즉시 부호화합니다.
+          </p>
+
+          <div class="hero-specs">
+            <div class="spec-item">
+              <div class="spec-k">Design Grammar</div>
+              <div class="spec-v">xsDesignSystems · 2pt / 4pt / 6pt 절제 곡률</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-k">Icon Pipeline</div>
+              <div class="spec-v">Pure SVG ➔ Chrome Headless ➔ macOS iconutil</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-k">Code Signing</div>
+              <div class="spec-v">Developer ID (XYCW3PC8W6) · 영구 TCC 식별자</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-k">Visual Integrity</div>
+              <div class="spec-v">Zero-AI (이모지·네온·보라 그라디언트 0건)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="hero-icon-pair">
+            <svg class="icon-frame-primary" role="img" aria-label="GriveHangulGuard v2.0 App Icon"><use href="#icon-hangulguard"/></svg>
+            <svg class="icon-frame-sibling" role="img" aria-label="gRive Sibling App Icon Reference"><use href="#icon-grive-sibling"/></svg>
+          </div>
+          <div class="icon-caption-bar">
+            <span>좌: GriveHangulGuard v2.0</span>
+            <span>우: gRive Drive 자매 DNA</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: ICON ANATOMY & SCALE LEGIBILITY -->
+    <section class="section" aria-labelledby="anatomy-heading">
+      <p class="eyebrow">02 · Icon Architecture &amp; Optical Scale</p>
+      <h2 id="anatomy-heading">5층 기하 구조와 16px~1024px 해상도 실측</h2>
+      <p class="lead">
+        시스템 폰트 렌더링에 의존하지 않고 순수 스위스 격자 벡터로 <strong>한(ㅎ·ㅏ·ㄴ)</strong>을 설계해,
+        16px 메뉴바·Finder 목록부터 1024px Retina 앱 정보창까지 글리프가 뭉개지지 않습니다.
+      </p>
+
+      <div class="anatomy-grid">
+        <ol class="anatomy-list">
+          <li class="anatomy-row">
+            <div class="layer-index">L1</div>
+            <div>
+              <h3>세라믹 스쿼클 외피 (Apple HIG 824×824)</h3>
+              <p>gRive 본체 아이콘과 동일한 빙하 세라믹(#F4F7FA) 외피와 미세 엣지 림으로 밝은·어두운 배경 모두에서 경계가 선명합니다.</p>
+            </div>
+          </li>
+          <li class="anatomy-row">
+            <div class="layer-index">L2</div>
+            <div>
+              <h3>옵시디언 볼트 코어 (#0F1924)</h3>
+              <p>내부 어두운 볼트 공간이 전경 한글 글리프에 APCA Lc 100 이상의 최고 대비 무대를 제공합니다.</p>
+            </div>
+          </li>
+          <li class="anatomy-row">
+            <div class="layer-index">L3</div>
+            <div>
+              <h3>이중 평면 구조 레일 (Petrol Teal ➔ Celadon Emerald)</h3>
+              <p>상단 페트롤 틸(#177892) 입구 막과 하단 셀라돈 에메랄드(#167B5A) 로컬 APFS 바닥 레일, 3개 코너 앵커 노드로 gRive 계열 문법을 계승합니다.</p>
+            </div>
+          </li>
+          <li class="anatomy-row">
+            <div class="layer-index">L4</div>
+            <div>
+              <h3>기하학적 완성형 ‘한’ (NFC 결합 부호화)</h3>
+              <p>백색 초성 <strong>ㅎ</strong>과 종성 <strong>ㄴ</strong>을 청록 중성 <strong>ㅏ</strong>(#5EEAD4)가 하나로 결속해, 분리된 NFD 자모가 단일 NFC 음절 블록으로 합쳐지는 원리를 시각화합니다.</p>
+            </div>
+          </li>
+          <li class="anatomy-row">
+            <div class="layer-index">L5</div>
+            <div>
+              <h3>우하단 검증 실 배지 (Verified NFC Seal)</h3>
+              <p>gRive의 우하단 잠금 배지와 정확히 같은 앵커에 에메랄드 검증 체크 실을 배치해 POSIX readdir() 실측 무결성을 상징합니다.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="scale-panel">
+          <div>
+            <h3>해상도별 광학 판독성 검증 (128px ➔ 16px)</h3>
+            <div class="scale-strip">
+              <div class="scale-cell">
+                <svg width="112" height="112" aria-label="128px preview"><use href="#icon-hangulguard"/></svg>
+                <span class="scale-label">128px</span>
+              </div>
+              <div class="scale-cell">
+                <svg width="64" height="64" aria-label="64px preview"><use href="#icon-hangulguard"/></svg>
+                <span class="scale-label">64px</span>
+              </div>
+              <div class="scale-cell">
+                <svg width="32" height="32" aria-label="32px preview"><use href="#icon-hangulguard"/></svg>
+                <span class="scale-label">32px</span>
+              </div>
+              <div class="scale-cell">
+                <svg width="16" height="16" aria-label="16px preview"><use href="#icon-hangulguard"/></svg>
+                <span class="scale-label">16px</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3>macOS Light / Dark Dock 자매 앱 공존 시뮬레이션</h3>
+            <div class="dock-pair">
+              <div class="dock-sim light-wall">
+                <div class="dock-tray">
+                  <svg width="56" height="56" aria-label="gRive Light Dock"><use href="#icon-grive-sibling"/></svg>
+                  <svg width="56" height="56" aria-label="HangulGuard Light Dock"><use href="#icon-hangulguard"/></svg>
+                </div>
+                <span class="dock-caption">LIGHT DESKTOP DOCK</span>
+              </div>
+              <div class="dock-sim dark-wall">
+                <div class="dock-tray">
+                  <svg width="56" height="56" aria-label="gRive Dark Dock"><use href="#icon-grive-sibling"/></svg>
+                  <svg width="56" height="56" aria-label="HangulGuard Dark Dock"><use href="#icon-hangulguard"/></svg>
+                </div>
+                <span class="dock-caption">DARK DESKTOP DOCK</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: COLOR TOKENS -->
+    <section class="section" aria-labelledby="color-heading">
+      <p class="eyebrow">03 · xsDesignSystems Semantic Color Tokens</p>
+      <h2 id="color-heading">브랜드 상징색 우선 · 3% 스팟 절제 팔레트</h2>
+      <p class="lead">
+        화면의 95% 이상은 저채도 캔버스와 표면 위계로 침착하게 유지하고,
+        <strong>페트롤 틸(주행동)</strong>과 <strong>셀라돈 에메랄드(실시간 보호·검증)</strong> 스팟을 3% 이내로 절제해 인지 피로를 없앱니다.
+      </p>
+
+      <div class="swatch-grid">
+        <div class="swatch-card">
+          <div class="swatch-chip" style="background:#134E5E;color:#FFFFFF;">
+            <span>BRAND SPOT · LIGHT</span>
+            <span>#134E5E</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="swatch-name">gRive Petrol Teal</div>
+            <div class="swatch-role">주행동 CTA · AI 감사 · 활성 테두리 (APCA Lc 90)</div>
+            <button class="copy-hex-btn" type="button" data-hex="#134E5E">Copy #134E5E</button>
+          </div>
+        </div>
+
+        <div class="swatch-card">
+          <div class="swatch-chip" style="background:#115E59;color:#FFFFFF;">
+            <span>APFS VERIFIED · LIGHT</span>
+            <span>#115E59</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="swatch-name">Celadon Emerald</div>
+            <div class="swatch-role">데몬 정상 감시 · POSIX 수복 완료 (APCA Lc 85)</div>
+            <button class="copy-hex-btn" type="button" data-hex="#115E59">Copy #115E59</button>
+          </div>
+        </div>
+
+        <div class="swatch-card">
+          <div class="swatch-chip" style="background:#0F1924;color:#F8FAFC;">
+            <span>OBSIDIAN VAULT · DARK</span>
+            <span>#0F1924</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="swatch-name">Obsidian Vault Slate</div>
+            <div class="swatch-role">아이콘 코어 · 다크 캔버스 · 코드 뷰어 배경</div>
+            <button class="copy-hex-btn" type="button" data-hex="#0F1924">Copy #0F1924</button>
+          </div>
+        </div>
+
+        <div class="swatch-card">
+          <div class="swatch-chip" style="background:#5EEAD4;color:#0F172A;">
+            <span>VOWEL BRIDGE · DARK SPOT</span>
+            <span>#5EEAD4</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="swatch-name">Glacial Celadon</div>
+            <div class="swatch-role">아이콘 중성 ‘ㅏ’ · 다크 모드 고명도 스팟</div>
+            <button class="copy-hex-btn" type="button" data-hex="#5EEAD4">Copy #5EEAD4</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: SWIFTUI COMPONENT SPEC & V1 VS V2 -->
+    <section class="section" aria-labelledby="ui-heading">
+      <p class="eyebrow">04 · SwiftUI Native App Governance</p>
+      <h2 id="ui-heading">SwiftUI 데스크톱 앱 리디자인 명세 (v1.x ➔ v2.0)</h2>
+      <p class="lead">
+        <code>app/src/main.swift</code>에 <code>GriveBrandTheme</code> 동적 라이트/다크 토큰 계층을 도입해,
+        임의 둥근 배지와 이모지 장식을 제거하고 <code>gRive</code> 본체 앱과 동일한 시각 언어로 통일했습니다.
+      </p>
+
+      <div class="spec-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>설계 축</th>
+              <th>v1.x 기존 구현 (제거 대상)</th>
+              <th>v2.0 gRive × xsDesignSystems 정본</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>모서리 곡률</strong></td>
+              <td>카드 12pt · 상태 배지 <span class="mono-tag">Capsule()</span> 14pt 혼재</td>
+              <td>배지 <span class="mono-tag">2pt</span> · 버튼/카드/행 <span class="mono-tag">4pt</span> · 셸 <span class="mono-tag">6pt</span> 절제 고정</td>
+            </tr>
+            <tr>
+              <td><strong>상태 및 제목 표기</strong></td>
+              <td>UI 문자열 내 이모지 직접 삽입 (🟢, ⚪️, ☁️, ✅, ❌)</td>
+              <td>이모지 <strong>0건</strong> (<span class="mono-tag">I_ai == 0.0</span>) · SF Symbols + 직사각 상태 도트</td>
+            </tr>
+            <tr>
+              <td><strong>색상 계층</strong></td>
+              <td>기본 <span class="mono-tag">Color.blue</span> / <span class="mono-tag">Color.indigo</span> 혼용</td>
+              <td>동적 <span class="mono-tag">GriveBrandTheme</span> (Petrol Teal · Celadon Emerald · Light/Dark 자동 극성)</td>
+            </tr>
+            <tr>
+              <td><strong>시각 위계</strong></td>
+              <td>균일 회색 카드 나열, 핵심 지표와 로그 비중 모호</td>
+              <td>캔버스(<span class="mono-tag">bg</span>) ➔ 표면(<span class="mono-tag">surface</span>) ➔ 트랙(<span class="mono-tag">subtle</span>) 3단 분리 + 고정폭 텔레메트리</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="specimen-row">
+        <div class="specimen-box">
+          <h3>실시간 보호 헤더 컴포넌트 규격</h3>
+          <div class="swift-bar">
+            <div>
+              <div style="font-weight:700;font-size:14px;">com.grive.hangulguard.daemon</div>
+              <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">Developer ID (XYCW3PC8W6) · POSIX readdir() Active</div>
+            </div>
+            <span class="status-indicator">
+              <span class="status-dot"></span>
+              <span>실시간 감시 중</span>
+            </span>
+          </div>
+          <div class="swift-actions">
+            <button class="btn-primary-spec" type="button">실시간 자가 진단</button>
+            <button class="btn-secondary-spec" type="button">일시 정지</button>
+          </div>
+        </div>
+
+        <div class="specimen-box">
+          <h3>AI 파이프라인 위생 지표 칩 규격 (2pt 곡률)</h3>
+          <p style="font-size:13px;color:var(--muted);margin:6px 0 12px;">
+            모든 감사 지표는 둥근 알약 대신 2pt 고정폭 칩으로 정렬해 숫자 비교 가독성을 높입니다.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span class="mono-tag">NFD 파일명: 0건</span>
+            <span class="mono-tag">정규식 우회: 0건</span>
+            <span class="mono-tag">본문 자모: 0자</span>
+            <span class="mono-tag">NFKC 보존: ㅋㅋㅋ / E=mc²</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: REPRODUCIBLE ASSET PIPELINE -->
+    <section class="section" aria-labelledby="build-heading">
+      <p class="eyebrow">05 · Deterministic Asset &amp; Signing Pipeline</p>
+      <h2 id="build-heading">재현 가능한 벡터 ➔ ICNS ➔ Developer ID 빌드 파이프라인</h2>
+      <p class="lead">
+        단일 SVG 원본(<code>app/Resources/AppIcon.svg</code>)에서 Chrome Headless 투명 래스터화와
+        macOS 네이티브 <code>sips</code> · <code>iconutil</code>을 거쳐 10종 해상도 아이콘을 생성하고,
+        영구 TCC 식별자가 담긴 Developer ID 서명까지 원커맨드로 재현합니다.
+      </p>
+<pre><code># 1. SVG 마스터 -&gt; 1024px 투명 PNG -&gt; 10종 iconset -&gt; AppIcon.icns 생성
+python3 -B scripts/generate_icns.py
+
+# 2. Swift POSIX 엔진 + 리디자인된 SwiftUI 앱 빌드 및 Developer ID 서명
+make all install
+
+# 3. 10-Act 허메틱 시뮬레이션 + 서명 무결성 검증
+make sim
+codesign --verify --deep --strict --verbose=2 GriveHangulGuard.app</code></pre>
+    </section>
+
+    <footer>
+      <span>GriveHangulGuard v2.0 · gRive Ecosystem · xsDesignSystems Canonical Spec</span>
+      <span>Zero-AI Visual Governance (I_ai == 0.0) · Single-File Hermetic Kit</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "grive_hangulguard_brand_theme";
+      var body = document.body;
+      var toggleBtn = document.getElementById("themeToggleBtn");
+      var fsBtn = document.getElementById("fsBtn");
+
+      function applyTheme(mode) {
+        if (mode === "dark") {
+          body.classList.add("dark");
+        } else {
+          body.classList.remove("dark");
+        }
+        try {
+          window.localStorage.setItem(STORAGE_KEY, mode);
+        } catch (e) {}
+      }
+
+      try {
+        var saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        }
+      } catch (e) {}
+
+      function toggleTheme() {
+        applyTheme(body.classList.contains("dark") ? "light" : "dark");
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen();
+          }
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      }
+
+      toggleBtn.addEventListener("click", toggleTheme);
+      fsBtn.addEventListener("click", toggleFullscreen);
+
+      document.addEventListener("keydown", function (ev) {
+        if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) return;
+        if (ev.key === "t" || ev.key === "T") toggleTheme();
+        if (ev.key === "f" || ev.key === "F") toggleFullscreen();
+      });
+
+      var copyButtons = document.querySelectorAll(".copy-hex-btn");
+      copyButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var hex = btn.getAttribute("data-hex");
+          if (navigator.clipboard && hex) {
+            navigator.clipboard.writeText(hex).then(function () {
+              var orig = btn.textContent;
+              btn.textContent = "Copied " + hex;
+              setTimeout(function () { btn.textContent = orig; }, 1200);
+            });
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

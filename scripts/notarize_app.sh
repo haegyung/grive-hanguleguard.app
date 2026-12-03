@@ -15,6 +15,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 SIGNING_IDENTITY="ACD36185D15F5900A601FFDF7D9D65AD081B5F88" # Developer ID Application: gyungman go (XYCW3PC8W6)
 KEYCHAIN_PROFILE="co-os-notary"
+APP_VERSION="${GRIVE_APP_VERSION:-2.0.0}"
 APP_BUNDLE="$PROJECT_DIR/GriveHangulGuard.app"
 BIN_FILE="$PROJECT_DIR/bin/nfc_watcher"
 DIST_DIR="$PROJECT_DIR/dist"
@@ -97,7 +98,8 @@ echo -e "  ${GREEN}✔${RESET} Apple 공증 서버 승인(Accepted) 완료!"
 # ------------------------------------------------------------------------------
 echo -e "\n${BOLD}[5/7] 🏷️  공증 티켓 부착(Staple) 및 Gatekeeper 최종 검증...${RESET}"
 xcrun stapler staple "$APP_BUNDLE"
-echo -e "  ${GREEN}✔${RESET} GriveHangulGuard.app에 Apple 공식 공증 티켓 부착 완료"
+xcrun stapler validate "$APP_BUNDLE"
+echo -e "  ${GREEN}✔${RESET} GriveHangulGuard.app에 Apple 공식 공증 티켓 부착 및 검증 완료"
 
 # Gatekeeper strict assessment
 echo -e "  -> Gatekeeper 실측 검증 중 (spctl)..."
@@ -141,15 +143,19 @@ xcrun notarytool submit "$DMG_OUTPUT" \
     --wait
 
 xcrun stapler staple "$DMG_OUTPUT"
-echo -e "  ${GREEN}✔${RESET} DMG 파일에도 Apple 공증 티켓 부착 완료"
+xcrun stapler validate "$DMG_OUTPUT"
+spctl --assess --type open --context context:primary-signature --verbose "$DMG_OUTPUT"
+echo -e "  ${GREEN}✔${RESET} DMG 파일에도 Apple 공증 티켓 부착 및 Gatekeeper 검증 완료"
 
 # ------------------------------------------------------------------------------
-# 7. 최종 배포용 ZIP 생성 및 보고서
+# 7. 최종 배포용 ZIP·체크섬 생성 및 보고서
 # ------------------------------------------------------------------------------
 echo -e "\n${BOLD}[7/7] 📋 최종 배포 아티팩트 정리...${RESET}"
-ZIP_OUTPUT="$DIST_DIR/GriveHangulGuard-v1.0.5-notarized.zip"
-rm -f "$ZIP_OUTPUT"
+ZIP_OUTPUT="$DIST_DIR/GriveHangulGuard-v${APP_VERSION}-notarized.zip"
+rm -f "$ZIP_OUTPUT" "$ZIP_FOR_NOTARY"
 ditto -c -k --keepParent "$APP_BUNDLE" "$ZIP_OUTPUT"
+
+(cd "$DIST_DIR" && shasum -a 256 "$(basename "$DMG_OUTPUT")" "$(basename "$ZIP_OUTPUT")" > SHA256SUMS.txt)
 
 DMG_SIZE=$(ls -lh "$DMG_OUTPUT" | awk '{print $5}')
 ZIP_SIZE=$(ls -lh "$ZIP_OUTPUT" | awk '{print $5}')
@@ -159,6 +165,7 @@ echo -e "${BOLD}${GREEN}        ✨ 모든 Apple 공식 코드 서명 및 공증
 echo -e "${BOLD}${GREEN}════════════════════════════════════════════════════════════════════════════${RESET}"
 echo -e " 1. ${BOLD}공증된 DMG 설치 파일:${RESET} $DMG_OUTPUT ($DMG_SIZE)"
 echo -e " 2. ${BOLD}공증된 ZIP 아카이브:${RESET} $ZIP_OUTPUT ($ZIP_SIZE)"
-echo -e " 3. ${BOLD}서명 개발자 ID:${RESET} $SIGNING_IDENTITY"
-echo -e " 4. ${BOLD}Gatekeeper 판정:${RESET} Notarized Developer ID (경고창 0회, 즉시 실행)"
+echo -e " 3. ${BOLD}SHA-256 체크섬 파일:${RESET} $DIST_DIR/SHA256SUMS.txt"
+echo -e " 4. ${BOLD}서명 개발자 ID:${RESET} $SIGNING_IDENTITY"
+echo -e " 5. ${BOLD}Gatekeeper 판정:${RESET} Notarized Developer ID (경고창 0회, 즉시 실행)"
 echo -e "${BOLD}${GREEN}════════════════════════════════════════════════════════════════════════════${RESET}\n"

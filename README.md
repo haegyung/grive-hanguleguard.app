@@ -141,7 +141,7 @@ make install
 make uninstall
 ```
 
-> 기존 공증된 v1.0.5 바이너리 릴리스는 [GitHub Releases (v1.0.5)](https://github.com/haegyung/grive-hanguleguard.app/releases/tag/v1.0.5)에서 확인할 수 있습니다. v2.0.0은 로컬 키체인에 `Developer ID Application` 인증서가 있을 경우 영구 TCC 식별자(`com.grive.hangulguard` / `com.grive.hangulguard.daemon`)로 자동 서명(미보유 환경은 Ad-hoc 폴백)하며, Apple 공증 티켓 스테이플링은 `scripts/notarize_app.sh`로 릴리스 시 수행합니다.
+> 공식 Apple Developer ID 서명·공증(Notarized)·티켓 스테이플링(Stapled)이 완료된 최신 설치 파일(`GriveHangulGuard.dmg`, `GriveHangulGuard-v2.0.0-notarized.zip`, `SHA256SUMS.txt`)은 **[GitHub Releases (v2.0.0)](https://github.com/haegyung/grive-hanguleguard.app/releases/tag/v2.0.0)**에서 바로 다운로드해 Gatekeeper 경고 없이 실행할 수 있습니다. 소스에서 직접 공증 패키지를 재생성하려면 `scripts/notarize_app.sh`를 실행합니다.
 
 ---
 

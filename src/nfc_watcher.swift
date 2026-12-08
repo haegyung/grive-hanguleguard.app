@@ -3130,13 +3130,25 @@ func runBootstrapCommand(args: [String]) {
         try? renderedPlist.write(toFile: plistTarget, atomically: true, encoding: .utf8)
         daemonAction = "staged_in_custom_home"
     } else if !skipLaunchctl {
-        if let existingPid = queryLaunchctlDaemonPID(), fm.fileExists(atPath: plistTarget) {
+        let existingPlist = ((try? String(contentsOfFile: plistTarget, encoding: .utf8)) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetPlistTrimmed = renderedPlist.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let existingPid = queryLaunchctlDaemonPID(), existingPlist == targetPlistTrimmed {
             _ = kill(existingPid, SIGTERM)
             daemonAction = "respawned_keepalive_pid_\(existingPid)"
         } else {
+            let uid = getuid()
+            let bootoutTask = Process()
+            bootoutTask.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            bootoutTask.arguments = ["bootout", "gui/\(uid)/\(launchAgentLabel)"]
+            bootoutTask.standardOutput = FileHandle.nullDevice
+            bootoutTask.standardError = FileHandle.nullDevice
+            try? bootoutTask.run()
+            bootoutTask.waitUntilExit()
+            Thread.sleep(forTimeInterval: 0.4)
+
             try? fm.createDirectory(atPath: launchAgentsDir, withIntermediateDirectories: true)
             try? renderedPlist.write(toFile: plistTarget, atomically: true, encoding: .utf8)
-            let uid = getuid()
             let bootTask = Process()
             bootTask.executableURL = URL(fileURLWithPath: "/bin/launchctl")
             bootTask.arguments = ["bootstrap", "gui/\(uid)", plistTarget]

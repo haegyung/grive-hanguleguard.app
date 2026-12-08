@@ -81,24 +81,36 @@ echo ""
 echo -e "${BOLD}[단계 2/6] ⚙️  Swift 네이티브 올인원 바이너리 준비 & 코드 서명...${RESET}"
 BIN_SOURCE="$PROJECT_DIR/src/nfc_watcher.swift"
 BIN_OUTPUT="$TARGET_BIN_DIR/nfc_watcher"
+NOTARIZED_HELPER="$PROJECT_DIR/GriveHangulGuard.app/Contents/Helpers/nfc_watcher"
+REUSED_NOTARIZED=false
 
-if command -v swiftc >/dev/null 2>&1; then
+if [[ -f "$NOTARIZED_HELPER" ]] && [[ ! "$BIN_SOURCE" -nt "$NOTARIZED_HELPER" ]] && xcrun stapler validate "$PROJECT_DIR/GriveHangulGuard.app" >/dev/null 2>&1; then
+    echo -e "  -> Apple 공식 공증(Notarized) 완료 바이너리 감지됨: CDHash 보존 설치..."
+    cp "$NOTARIZED_HELPER" "${BIN_OUTPUT}.tmp"
+    chmod +x "${BIN_OUTPUT}.tmp"
+    mv -f "${BIN_OUTPUT}.tmp" "$BIN_OUTPUT"
+    REUSED_NOTARIZED=true
+    echo -e "  ${GREEN}✔${RESET} Apple Notarized Developer ID 바이너리 무손실 복사 완료"
+elif command -v swiftc >/dev/null 2>&1; then
     echo -e "  -> swiftc 감지됨: 최신 소스코드에서 최적화(-O) 컴파일을 진행합니다..."
-    swiftc -O "$BIN_SOURCE" -o "$BIN_OUTPUT"
+    swiftc -O "$BIN_SOURCE" -o "${BIN_OUTPUT}.tmp"
+    chmod +x "${BIN_OUTPUT}.tmp"
+    mv -f "${BIN_OUTPUT}.tmp" "$BIN_OUTPUT"
     cp "$BIN_OUTPUT" "$PROJECT_DIR/bin/nfc_watcher"
 else
     if [[ -f "$PROJECT_DIR/bin/nfc_watcher" ]]; then
         echo -e "  -> swiftc 미설치: 동봉된 최적화 바이너리를 복사합니다..."
-        cp "$PROJECT_DIR/bin/nfc_watcher" "$BIN_OUTPUT"
+        cp "$PROJECT_DIR/bin/nfc_watcher" "${BIN_OUTPUT}.tmp"
+        chmod +x "${BIN_OUTPUT}.tmp"
+        mv -f "${BIN_OUTPUT}.tmp" "$BIN_OUTPUT"
     else
         echo -e "${RED}❌ 오류: swiftc 컴파일러와 사전 빌드된 바이너리를 모두 찾을 수 없습니다.${RESET}"
         exit 1
     fi
 fi
-chmod +x "$BIN_OUTPUT"
 
 # Apple Silicon TCC / Gatekeeper stability: Developer ID auto-detect (permanent TCC identity) with Ad-hoc fallback
-if command -v codesign >/dev/null 2>&1; then
+if [[ "$REUSED_NOTARIZED" != "true" ]] && command -v codesign >/dev/null 2>&1; then
     SIGN_ID="${GRIVE_CODESIGN_IDENTITY:-}"
     if [[ -z "$SIGN_ID" ]]; then
         if security find-identity -v -p codesigning 2>/dev/null | grep -q "ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; then
@@ -194,10 +206,14 @@ nfd_name = unicodedata.normalize("NFD", "$TEST_NAME")
 p_nfd = d / nfd_name
 try:
     p_nfd.write_text("Self-test validation", encoding="utf-8")
-    time.sleep(0.5)
     # APFS exists() 착시 방어: 반드시 raw os.listdir() 바이트 일치로만 판정!
-    raw_entries = os.listdir(d)
-    is_nfc_on_disk = (nfc_name in raw_entries) and (nfd_name not in raw_entries)
+    is_nfc_on_disk = False
+    for _ in range(25):
+        time.sleep(0.1)
+        raw_entries = os.listdir(d)
+        if (nfc_name in raw_entries) and (nfd_name not in raw_entries):
+            is_nfc_on_disk = True
+            break
     print("true" if is_nfc_on_disk else "false")
 finally:
     for cand in (d / nfc_name, d / nfd_name):

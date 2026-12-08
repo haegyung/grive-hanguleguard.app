@@ -15,7 +15,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 SIGNING_IDENTITY="ACD36185D15F5900A601FFDF7D9D65AD081B5F88" # Developer ID Application: gyungman go (XYCW3PC8W6)
 KEYCHAIN_PROFILE="co-os-notary"
-APP_VERSION="${GRIVE_APP_VERSION:-2.0.0}"
+APP_VERSION="${GRIVE_APP_VERSION:-2.2.0}"
 APP_BUNDLE="$PROJECT_DIR/GriveHangulGuard.app"
 BIN_FILE="$PROJECT_DIR/bin/nfc_watcher"
 DIST_DIR="$PROJECT_DIR/dist"
@@ -60,6 +60,7 @@ if [[ -f "$APP_BUNDLE/Contents/Helpers/nfc_watcher" ]]; then
     codesign --force --options runtime --timestamp \
         --identifier "com.grive.hangulguard.daemon" \
         --sign "$SIGNING_IDENTITY" "$APP_BUNDLE/Contents/Helpers/nfc_watcher"
+    cp "$APP_BUNDLE/Contents/Helpers/nfc_watcher" "$BIN_FILE"
 fi
 
 # Sign internal executable inside .app

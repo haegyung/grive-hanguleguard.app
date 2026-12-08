@@ -35,7 +35,7 @@ arXiv 제출 화면의 **Add Files / Upload Source** 단계에서 아래 `.tar.g
 
 ## 3. 복사·붙여넣기용 순수 ASCII 메타데이터 (arXiv Metadata Step)
 
-> arXiv 메타데이터 입력창은 유니코드 특수문자(`—`, `“ ”`, `×`, `→`) 붙여넣기 시 `"Bad character(s) in field"` 오류를 발생시키며 초록을 **1,920자 이내**로 제한합니다. 아래 블록들은 모두 **100% 순수 ASCII 및 MathJax 호환** (`1,678`자)으로 사전 검증되어 그대로 복사해 붙여넣으면 됩니다.
+> arXiv 메타데이터 입력창은 유니코드 특수문자(`—`, `“ ”`, `×`, `→`) 붙여넣기 시 `"Bad character(s) in field"` 오류를 발생시키며 초록을 [1,920자 이내](https://info.arxiv.org/help/prep.html#abstract-required)로 제한합니다. 아래 블록들은 모두 **100% 순수 ASCII 및 MathJax 호환** (`1,852`자)으로 사전 검증되어 그대로 복사해 붙여넣으면 됩니다.
 
 ### Title
 ```text
@@ -48,7 +48,7 @@ Gyungman Go
 ```
 *(소속/병기 표기는 논문 본문 저자란 및 각주에 `Gyungman Go (haegyung), ThePrometheus, Seoul, Republic of Korea` · `Go, Gyungman (pen name: haegyung)`로 수록되어 있습니다.)*
 
-### Abstract (1,678 characters — Pure ASCII & MathJax Ready, < 1,920 limit)
+### Abstract (1,852 characters — Pure ASCII & MathJax Ready, < 1,920 limit)
 ```text
 Core primitives of modern AI pipelines--Byte-Level BPE subword merging, prefix-hashed KV caching, dense retrieval-augmented generation (RAG), relational and vector primary keys, and prompt-injection guardrails--presuppose bitwise UTF-8 identity under Unicode Normalization Form C (NFC). On macOS, however, a pervasive user-space/kernel asymmetry persists even after migrating from HFS+ to APFS: while APFS is normalization-preserving on disk and normalization-insensitive during VFS lookup, Apple's Foundation APIs (NSString.fileSystemRepresentation, FileManager.moveItem) decompose Hangul filenames into Normalization Form D (NFD, UTF-8-MAC) before syscalls, and native archivers (ditto, zip) omit PKWARE Bit 11 (0x0800). Because VFS stat(2) masks this divergence, OS-level tests pass while raw readdir(3) streams leak NFD bytes into downstream AI stacks.
 

@@ -1015,8 +1015,7 @@ data-reference="fig:cascade">1</a>).</p>
 NFD는 정상 합성하면서도 6–9바이트 한글 NFD 음절에서는 그래핌 조회를
 생략하는 구현 괴리 <span class="citation"
 data-cites="kudo2018sentencepiece hftokenizers2116">(Kudo and Richardson
-2018; Hugging Face Tokenizers Contributors 2025)</span>를 겪기
-때문이다.</p>
+2018; Incheonkirin 2026)</span>를 겪기 때문이다.</p>
 <h4 data-number="1.0.0.1" id="본-논문의-주요-기여.">본 논문의 주요 기여.</h4>
 <p>본 연구의 학술적·시스템 공학적 기여는 다음 네 가지로 요약된다.</p>
 <ol>
@@ -1730,15 +1729,15 @@ data-reference-type="ref" data-reference="fig:trie_rag">2</a>A).</p>
 <code>U+1100..U+11FF</code> 키는 <code>0</code>개임이 확인되었다.
 그럼에도 Hugging Face Rust <code>tokenizers 0.22.2</code>에서 합성이
 실패하는 직접 원인은 upstream SentencePiece의 바이트 스트림 최장 접두
-일치(Leftmost-Longest Match)와 괴리된
-<strong><code>huggingface/tokenizers#2116</code></strong> <span
-class="citation" data-cites="hftokenizers2116">(Hugging Face Tokenizers
-Contributors 2025)</span> 구현 결함이다. 첫째, Rust
-<code>Precompiled</code>는 UTF-8 길이 <strong>6바이트 이상인 NFD
-그래핌</strong>(모든 분해형 한글 음절 해당)에서 전체 그래핌 Trie 조회를
-건너뛰고 개별 코드포인트 폴백으로 떨어져 분해 자모를 그대로 방출한다.
-둘째, 6바이트 미만 다중 결합 마크(5바이트 베트남어
-<code>a+U+0302+U+0300</code>)에서도 최단 접두
+일치(Leftmost-Longest Match)와의 동작 차이(이슈
+<strong><code>huggingface/tokenizers#2116</code></strong>, Incheonkirin,
+2026-06-17 보고 <span class="citation"
+data-cites="hftokenizers2116">(Incheonkirin 2026)</span>; upstream
+미수정 상태)에 있다. 첫째, Rust <code>Precompiled</code>는 UTF-8 길이
+<strong>6바이트 이상인 NFD 그래핌</strong>(모든 분해형 한글 음절
+해당)에서 전체 그래핌 Trie 조회를 건너뛰고 개별 코드포인트 폴백으로
+떨어져 분해 자모를 그대로 방출한다. 둘째, 6바이트 미만 다중 결합
+마크(5바이트 베트남어 <code>a+U+0302+U+0300</code>)에서도 최단 접두
 일치(<code>3B </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> â</code>)만
 수행해 후행 억음 부호(<code>U+0300</code>)를 탈락시킨다. 즉 3바이트
 서유럽 악센트(<code>é</code>)만 검증한 다국어 테스트는 한국어 실전
@@ -2256,8 +2255,8 @@ class="citation" data-cites="lee2026jamotypo">(Lee and Lee
 다루는 것과 달리, 본 논문은 <strong>NFC로 학습·색인된 모델과 인프라에
 운영체제 비대칭으로 인한 비의도적 NFD 바이트열이 혼입되는 분포 이탈 및
 <code>tokenizers#2116</code> <span class="citation"
-data-cites="hftokenizers2116">(Hugging Face Tokenizers Contributors
-2025)</span> 이진 Trie 조회 결함</strong>을 규명한다.</p>
+data-cites="hftokenizers2116">(Incheonkirin 2026)</span>에 보고된 미수정
+동작 차이</strong>를 규명한다.</p>
 <h4 data-number="6.0.0.2" id="유니코드-보안-및-프리픽스-캐싱.">유니코드 보안 및 프리픽스
 캐싱.</h4>
 <p>Boucher 외(<em>Bad Characters</em> <span class="citation"
@@ -2412,11 +2411,11 @@ Representations (ICLR)</em>. <a
 href="https://arxiv.org/abs/2111.09543">https://arxiv.org/abs/2111.09543</a>.
 </div>
 <div id="ref-hftokenizers2116" class="csl-entry" role="listitem">
-Hugging Face Tokenizers Contributors. 2025. <em><span
-class="nocase">Issue #2116: Precompiled normalizer uses grapheme-level
-shortest-prefix matching and diverges from SentencePiece on NFD
-input</span></em>. GitHub Repository
-<code>huggingface/tokenizers</code>. <a
+Incheonkirin. 2026. <em><span class="nocase">Precompiled normalizer uses
+grapheme-level shortest-prefix matching and diverges from SentencePiece
+on NFD input (Issue #2116)</span></em>. GitHub Issue
+<code>huggingface/tokenizers#2116</code> (opened 2026-06-17; behavioral
+discrepancy report, closed without upstream fix). <a
 href="https://github.com/huggingface/tokenizers/issues/2116">https://github.com/huggingface/tokenizers/issues/2116</a>.
 </div>
 <div id="ref-kim2026script" class="csl-entry" role="listitem">

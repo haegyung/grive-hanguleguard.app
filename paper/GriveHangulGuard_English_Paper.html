@@ -968,7 +968,7 @@ recompose 3-byte Latin NFD sequences cleanly while silently failing on
 6–9 byte Hangul NFD syllables due to an implementation divergence in
 grapheme lookup <span class="citation"
 data-cites="kudo2018sentencepiece hftokenizers2116">(Kudo and Richardson
-2018; Hugging Face Tokenizers Contributors 2025)</span>.</p>
+2018; Incheonkirin 2026)</span>.</p>
 <h4 data-number="1.0.0.1" id="contributions.">Contributions.</h4>
 <p>This paper makes four contributions:</p>
 <ol>
@@ -1703,11 +1703,12 @@ Vietnamese
 are physically stored in the Trie, with 0 standalone
 <code>U+1100..U+11FF</code> keys. Nevertheless, calling
 <code>normalizer.normalize_str()</code> in Hugging Face Rust
-<code>tokenizers 0.22.2</code> reveals two diverges from upstream
-SentencePiece’s leftmost-longest byte matching
-(<code>huggingface/tokenizers#2116</code> <span class="citation"
-data-cites="hftokenizers2116">(Hugging Face Tokenizers Contributors
-2025)</span>): (i) for UTF-8 graphemes of
+<code>tokenizers 0.22.2</code> exhibits two behavioral divergences from
+upstream SentencePiece’s leftmost-longest byte matching, as reported in
+issue <code>huggingface/tokenizers#2116</code> (Incheonkirin,
+2026-06-17 <span class="citation"
+data-cites="hftokenizers2116">(Incheonkirin 2026)</span>; unfixed
+upstream): (i) for UTF-8 graphemes of
 <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>
 bytes</strong> (covering every decomposed Hangul syllable), Rust
 <code>Precompiled</code> skips full-grapheme Trie lookup and falls back
@@ -2276,9 +2277,9 @@ data-cites="lee2026jamotypo">(Lee and Lee 2026)</span> study user-typed
 Korean Jamo typographical perturbations. Our work addresses an
 orthogonal systems failure: <em>unintentional OS-induced NFD
 distribution shift</em> entering models and infrastructures trained and
-indexed under NFC, compounded by the <code>tokenizers#2116</code> <span
-class="citation" data-cites="hftokenizers2116">(Hugging Face Tokenizers
-Contributors 2025)</span> binary Trie lookup defect.</p>
+indexed under NFC, compounded by the unfixed behavioral discrepancy
+reported in <code>tokenizers#2116</code> <span class="citation"
+data-cites="hftokenizers2116">(Incheonkirin 2026)</span>.</p>
 <h4 data-number="6.0.0.2"
 id="unicode-security-and-diacritic-normalization.">Unicode Security and
 Diacritic Normalization.</h4>
@@ -2457,11 +2458,11 @@ Representations (ICLR)</em>. <a
 href="https://arxiv.org/abs/2111.09543">https://arxiv.org/abs/2111.09543</a>.
 </div>
 <div id="ref-hftokenizers2116" class="csl-entry" role="listitem">
-Hugging Face Tokenizers Contributors. 2025. <em><span
-class="nocase">Issue #2116: Precompiled normalizer uses grapheme-level
-shortest-prefix matching and diverges from SentencePiece on NFD
-input</span></em>. GitHub Repository
-<code>huggingface/tokenizers</code>. <a
+Incheonkirin. 2026. <em><span class="nocase">Precompiled normalizer uses
+grapheme-level shortest-prefix matching and diverges from SentencePiece
+on NFD input (Issue #2116)</span></em>. GitHub Issue
+<code>huggingface/tokenizers#2116</code> (opened 2026-06-17; behavioral
+discrepancy report, closed without upstream fix). <a
 href="https://github.com/huggingface/tokenizers/issues/2116">https://github.com/huggingface/tokenizers/issues/2116</a>.
 </div>
 <div id="ref-kim2026script" class="csl-entry" role="listitem">

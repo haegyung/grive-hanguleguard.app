@@ -53,10 +53,10 @@ Pengcheng He, Jianfeng Gao, and Weizhu Chen.
 \newblock In \emph{International Conference on Learning Representations (ICLR)}, 2023.
 \newblock URL \url{https://arxiv.org/abs/2111.09543}.
 
-\bibitem[{Hugging Face Tokenizers Contributors}(2025)]{hftokenizers2116}
-{Hugging Face Tokenizers Contributors}.
-\newblock {Issue \#2116: Precompiled normalizer uses grapheme-level shortest-prefix matching and diverges from SentencePiece on NFD input}.
-\newblock GitHub Repository \texttt{huggingface/tokenizers}, 2025.
+\bibitem[Incheonkirin(2026)]{hftokenizers2116}
+Incheonkirin.
+\newblock {Precompiled normalizer uses grapheme-level shortest-prefix matching and diverges from SentencePiece on NFD input (Issue \#2116)}.
+\newblock GitHub Issue \texttt{huggingface/tokenizers\#2116} (opened 2026-06-17; behavioral discrepancy report, closed without upstream fix), June 2026.
 \newblock URL \url{https://github.com/huggingface/tokenizers/issues/2116}.
 
 \bibitem[Kim et~al.(2026)Kim, Park, Atalay, and Lee]{kim2026script}

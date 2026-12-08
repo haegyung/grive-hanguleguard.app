@@ -909,23 +909,23 @@ data-reference="fig:cascade">1</a>).</p>
     <div class="vpanel">
       <div class="vpanel-title">A. Darwin Foundation vs. APFS Asymmetry</div>
       <div class="cal-ok">
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
-          <span>POSIX / CLI (Canonical NFC · 2 Syllables)</span><span>6 Bytes (1.0x)</span>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:11px; font-weight:700; margin-bottom:4px;">
+          <span>POSIX / CLI (Canonical NFC · 2 Syllables)</span><span style="white-space:nowrap; flex-shrink:0;">6 Bytes (1.0x)</span>
         </div>
-        <div style="display:flex; align-items:center; gap:12px;">
-          <span style="font-size:22px; font-weight:800;">"한글"</span>
-          <span style="font-family:var(--font-mono); font-size:11.5px;">U+D55C U+AE00<br/>ED 95 9C · EA B8 80</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:19px; font-weight:800; white-space:nowrap; flex-shrink:0;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:10.8px;">U+D55C U+AE00<br/>ED 95 9C · EA B8 80</span>
         </div>
       </div>
       <div class="cal-bad">
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
-          <span>Cocoa Foundation / Finder (NFD · 6 Jamo)</span><span>18 Bytes (3.0x)</span>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:11px; font-weight:700; margin-bottom:4px;">
+          <span>Cocoa Foundation / Finder (NFD · 6 Jamo)</span><span style="white-space:nowrap; flex-shrink:0;">18 Bytes (3.0x)</span>
         </div>
-        <div style="display:flex; align-items:center; gap:12px;">
-          <span style="font-size:22px; font-weight:800;">"한글"</span>
-          <span style="font-family:var(--font-mono); font-size:11.2px;">ㅎ+ㅏ+ㄴ+ㄱ+ㅡ+ㄹ (U+1112..U+11AF)<br/>E1 84 92 E1 85 A1 E1 86 AB E1 84 80...</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:19px; font-weight:800; white-space:nowrap; flex-shrink:0;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:10.5px;">ㅎ+ㅏ+ㄴ+ㄱ+ㅡ+ㄹ (U+1112..U+11AF)<br/>E1 84 92 E1 85 A1 E1 86 AB E1 84 80...</span>
         </div>
-        <div style="font-family:var(--font-mono); font-size:10.8px; margin-top:6px;">FileManager.moveItem(toPath: nfc) succeeds yet leaves 18B NFD on disk</div>
+        <div style="font-family:var(--font-mono); font-size:10px; margin-top:5px;">FileManager.moveItem(toPath: nfc) succeeds yet leaves 18B NFD on disk</div>
       </div>
       <div class="cal-vfs">
         <div style="color:var(--xs-vfs-ok);">APFS VFS stat()/exists(NFC) == True  [Masks bug in OS tests]</div>

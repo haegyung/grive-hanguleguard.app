@@ -1,0 +1,134 @@
+\begin{thebibliography}{21}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{Apple Inc.}(2004)]{appletn1150}
+{Apple Inc.}
+\newblock {Technical Note TN1150: HFS Plus Volume Format and Technical Q\&A QA1173: Text Encodings in VFS}.
+\newblock Technical report, Apple Developer Documentation, 2004.
+\newblock Updated with Apple File System (APFS) Reference (2018--2024).
+
+\bibitem[Boucher et~al.(2022)Boucher, Shumailov, Anderson, and Papernot]{boucher2022badcharacters}
+Nicholas Boucher, Ilia Shumailov, Ross Anderson, and Nicolas Papernot.
+\newblock {Bad Characters: Imperceptible NLP Attacks}.
+\newblock In \emph{2022 IEEE Symposium on Security and Privacy (SP)}, pages 1987--2004, 2022.
+\newblock URL \url{https://arxiv.org/abs/2106.09898}.
+
+\bibitem[Cho et~al.(2025)Cho, So, Lee, and Lee]{cho2025thundertok}
+Gyeongje Cho, Yeonkyoung So, Sangmin Lee, and Jaejin Lee.
+\newblock {Less Is More: Reducing Token Counts Without Compromising Performance}.
+\newblock \emph{arXiv preprint arXiv:2506.15138}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2506.15138}.
+
+\bibitem[Davis and Whistler(2024)]{unicode16uax15}
+Mark Davis and Ken Whistler.
+\newblock {Unicode Standard Annex \#15: Unicode Normalization Forms (Unicode 16.0.0)}.
+\newblock Technical report, The Unicode Consortium, 2024.
+\newblock URL \url{https://www.unicode.org/reports/tr15/}.
+
+\bibitem[Dhar et~al.(2025)Dhar, Stambolic, and Cavigelli]{dhar2025ragpull}
+Aritra Dhar, Vasilije Stambolic, and Lukas Cavigelli.
+\newblock {RAG-Pull: Turning Retrieval into a Code-Injection Channel via Invisible Unicode Perturbations}.
+\newblock \emph{arXiv preprint arXiv:2510.11195}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2510.11195}.
+
+\bibitem[Gorman and Pinter(2025)]{gorman2025diacritics}
+Kyle Gorman and Yuval Pinter.
+\newblock {D{\o}{\~n}'t T{\`o}{\r{u}}{\v{c}}\d{h} M{\'y} D{\"i}\k{a}{\c{c}}\c{r}{\i}t{\=\i}cs}.
+\newblock In \emph{Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics (NAACL)}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2410.24140}.
+
+\bibitem[Guo and Wei(2026)]{guo2026hidden}
+Haoze Guo and Ziqi Wei.
+\newblock {Hidden-in-Plain-Text: A Benchmark for Social-Web Indirect Prompt Injection in RAG}.
+\newblock In \emph{Proceedings of the ACM Web Conference (WWW)}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2601.10923}.
+
+\bibitem[He et~al.(2023)He, Gao, and Chen]{he2023debertav3}
+Pengcheng He, Jianfeng Gao, and Weizhu Chen.
+\newblock {DeBERTaV3: Improving DeBERTa using ELECTRA-Style Pre-Training with Gradient-Disentangled Embedding Sharing}.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2023.
+\newblock URL \url{https://arxiv.org/abs/2111.09543}.
+
+\bibitem[{Hugging Face Tokenizers Contributors}(2025)]{hftokenizers2116}
+{Hugging Face Tokenizers Contributors}.
+\newblock {Issue \#2116: Precompiled normalizer uses grapheme-level shortest-prefix matching and diverges from SentencePiece on NFD input}.
+\newblock GitHub Repository \texttt{huggingface/tokenizers}, 2025.
+\newblock URL \url{https://github.com/huggingface/tokenizers/issues/2116}.
+
+\bibitem[Kim et~al.(2026)Kim, Park, Atalay, and Lee]{kim2026script}
+SungHo Kim, Juhyeong Park, Eda Atalay, and SangKeun Lee.
+\newblock {SCRIPT: A Subcharacter Compositional Representation Injection Module for Korean Pre-Trained Language Models}.
+\newblock In \emph{Findings of the Association for Computational Linguistics: ACL}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2604.12377}.
+
+\bibitem[Kudo and Richardson(2018)]{kudo2018sentencepiece}
+Taku Kudo and John Richardson.
+\newblock {SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing}.
+\newblock In \emph{Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing: System Demonstrations (EMNLP)}, pages 66--71, 2018.
+\newblock URL \url{https://arxiv.org/abs/1808.06226}.
+
+\bibitem[Kwon et~al.(2023)Kwon, Li, Zhuang, Sheng, Zheng, Yu, Gonzalez, Zhang, and Stoica]{kwon2023pagedattention}
+Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody~Hao Yu, Joseph~E. Gonzalez, Hao Zhang, and Ion Stoica.
+\newblock {Efficient Memory Management for Large Language Model Serving with PagedAttention}.
+\newblock In \emph{Proceedings of the 29th Symposium on Operating Systems Principles (SOSP)}, pages 611--626, 2023.
+\newblock URL \url{https://arxiv.org/abs/2309.06180}.
+
+\bibitem[Land and Arnett(2025)]{land2025scriptbpe}
+Sander Land and Catherine Arnett.
+\newblock {BPE Stays on SCRIPT: Structured Encoding for Robust Multilingual Pretokenization}.
+\newblock \emph{arXiv preprint arXiv:2505.24689}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2505.24689}.
+
+\bibitem[Lee et~al.(2025)Lee, Cognetta, Moon, and Okazaki]{lee2025jamo}
+Junyoung Lee, Marco Cognetta, Sangwhan Moon, and Naoaki Okazaki.
+\newblock {Jamo-Level Subword Tokenization in Low-Resource Korean Machine Translation}.
+\newblock In \emph{Proceedings of the Eighth Workshop on Technologies for Machine Translation of Low-Resource Languages (LoResMT)}, 2025.
+\newblock URL \url{https://aclanthology.org/2025.loresmt-1.8/}.
+
+\bibitem[Lee and Lee(2026)]{lee2026jamotypo}
+Seojin Lee and Hwanhee Lee.
+\newblock {Quantifying and Mitigating Korean Jamo-Level Typographical Vulnerabilities in Large Language Models}.
+\newblock In \emph{Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2608.30229}.
+
+\bibitem[Phillips(2025)]{w3ccharmodnorm}
+Addison Phillips.
+\newblock {Character Model for the World Wide Web: String Matching}.
+\newblock W3C Working Draft, World Wide Web Consortium (W3C), 2025.
+\newblock URL \url{https://www.w3.org/TR/charmod-norm/}.
+
+\bibitem[Regmi et~al.(2026)Regmi, Pudasaini, and Pun]{regmi2026vowelsigns}
+Sajal Regmi, Siddhartha Pudasaini, and Chetan~Phakami Pun.
+\newblock {Vowel Signs Are Not Letters: A Pre-tokenization Ceiling on Multilingual Tokenizer Fertility}.
+\newblock \emph{arXiv preprint arXiv:2608.26449}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2608.26449}.
+
+\bibitem[Reimers and Gurevych(2020)]{reimers2020multilingual}
+Nils Reimers and Iryna Gurevych.
+\newblock {Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation}.
+\newblock In \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 4512--4525, 2020.
+\newblock URL \url{https://arxiv.org/abs/2004.09813}.
+
+\bibitem[Sennrich et~al.(2016)Sennrich, Haddow, and Birch]{sennrich2016bpe}
+Rico Sennrich, Barry Haddow, and Alexandra Birch.
+\newblock {Neural Machine Translation of Rare Words with Subword Units}.
+\newblock In \emph{Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (ACL)}, pages 1715--1725, 2016.
+\newblock URL \url{https://arxiv.org/abs/1508.07909}.
+
+\bibitem[{The Unicode Consortium}(2024)]{unicode16core}
+{The Unicode Consortium}.
+\newblock \emph{{The Unicode Standard, Version 16.0.0, Section 3.12: Conjoining Jamo Behavior}}.
+\newblock The Unicode Consortium, Mountain View, CA, 2024.
+\newblock URL \url{https://www.unicode.org/versions/Unicode16.0.0/}.
+
+\bibitem[Zheng et~al.(2024)Zheng, Yin, Xie, Sun, Huang, Yu, Cao, Kozyrakis, Stoica, Gonzalez, Barrett, and Sheng]{zheng2024sglang}
+Lianmin Zheng, Liangsheng Yin, Zhiqiang Xie, Chuyue Sun, Jeff Huang, Cody~Hao Yu, Shiyi Cao, Christos Kozyrakis, Ion Stoica, Joseph~E. Gonzalez, Clark Barrett, and Ying Sheng.
+\newblock {SGLang: Efficient Execution of Structured Language Model Programs}.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+\newblock URL \url{https://arxiv.org/abs/2312.07104}.
+
+\end{thebibliography}

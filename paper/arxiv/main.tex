@@ -1,0 +1,465 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[letterpaper,margin=0.72in,columnsep=0.24in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+\usepackage[
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=teal!55!black,
+  urlcolor=blue!55!black,
+  pdftitle={The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture},
+  pdfauthor={Gyungman Go (haegyung)}
+]{hyperref}
+
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codeframe}{HTML}{CBD5E1}
+\definecolor{codekw}{HTML}{0F535C}
+\definecolor{codecmt}{HTML}{64748B}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecmt}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=6pt,
+  belowskip=6pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\setlength{\parskip}{1.5pt}
+\setlist[itemize]{leftmargin=1.35em,itemsep=1.5pt,topsep=2.5pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1.5pt,topsep=2.5pt}
+
+\title{\Large\bfseries The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture}
+
+\author{
+  \textbf{Gyungman Go} (\texttt{haegyung})\thanks{Bilingual author attribution: Go, Gyungman (pen name: \emph{haegyung}). Open-source artifacts, raw benchmarks, and Darwin POSIX daemon: \url{https://github.com/haegyung/grive-hanguleguard.app}.}\\
+  ThePrometheus\\
+  Seoul, Republic of Korea\\
+  \texttt{https://github.com/haegyung/grive-hanguleguard.app}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Core primitives of modern artificial intelligence pipelines---Byte-Level BPE subword merging, prefix-hashed KV caching, dense retrieval-augmented generation (RAG), relational and vector primary keys, and prompt-injection guardrails---presuppose bitwise UTF-8 identity under Unicode Normalization Form C (NFC). On macOS, however, a pervasive user-space/kernel asymmetry persists even after the transition from HFS+ to APFS: while APFS is \emph{normalization-preserving} on disk and \emph{normalization-insensitive} during VFS lookup, Apple's high-level \texttt{Foundation} APIs (\texttt{NSString.fileSystemRepresentation}, \texttt{FileManager.moveItem}) decompose Hangul filenames into Normalization Form D (NFD, \texttt{UTF-8-MAC}) prior to system calls, and native archivers (\texttt{ditto}, \texttt{zip}) omit PKWARE General Purpose Bit 11 (\texttt{0x0800}). Because VFS \texttt{stat(2)} masks this divergence, OS-level tests succeed while raw \texttt{readdir(3)} streams propagate decomposed bytes into downstream AI stacks.
+
+Across six controlled experiments on \texttt{macOS 27.2} (APFS) spanning five open-weight models, we quantify a five-layer failure cascade: (1) \textbf{5.00$\times$--6.71$\times$} Byte-Level BPE token inflation and \textbf{93.7\%--100.0\%} KV prefix-cache invalidation under tree and 16-token block managers; (2) severe dense RAG recall collapse (Top-1 Recall \textbf{1.000 $\to$ 0.100} on a committed open benchmark, self-cosine \textbf{0.0425}), which we trace via binary forensics of the 44,288-unit Darts Double-Array Trie (\texttt{precompiled\_charsmap}) to a length-threshold defect in Hugging Face Rust \texttt{Precompiled} (\texttt{tokenizers\#2116}) that recomposes 3-byte Latin \texttt{e+U+0301} yet skips $\ge 6$-byte Hangul NFD graphemes despite all 399 LV and 10,773 LVT mappings existing in the binary map; (3) \textbf{100\%} evasion of \texttt{[U+AC00-U+D7A3]+} regex guardrails alongside severe Python-vs-ONNX \textbf{Train/Serve normalizer skew}; and (4) systematic corruption under global \texttt{NFKC}, which mutates all \textbf{94/94} Hangul Compatibility Jamo (\texttt{U+3131..U+318E}) into conjoining Jamo and corrupts \texttt{"h-a-n"} (\texttt{U+314E U+314F U+3134}) into \texttt{"ha+U+1102"}. We present \textbf{GriveHangulGuard}, pairing a zero-\texttt{Foundation} Darwin POSIX engine and structural \texttt{0x0800} ZIP rewriter with a zero-dependency \textbf{Dual-Handle Strict-NFC Ingress} architecture validated across 13 hermetic acts and 1.78 million live user files.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Modern large language model (LLM) and retrieval pipelines rely on an unstated invariant: two strings that represent the same human-perceived text are expected to share identical UTF-8 byte sequences. Byte-Level Byte-Pair Encoding (BBPE) merges adjacent bytes over a fixed rank table~\cite{sennrich2016bpe}; inference engines hash token-ID prefixes into radix trees or fixed-size KV blocks~\cite{kwon2023pagedattention,zheng2024sglang}; dense embedding models look up subword IDs in static vocabulary matrices~\cite{reimers2020multilingual}; SQLite and vector stores index document paths under binary byte collation; and security guardrails match character-range regular expressions before invoking neural classifiers. None of these components operate on rendered glyphs---they operate on raw code points and UTF-8 bytes.
+
+For Hangul (the Korean script), Unicode defines two canonically equivalent representations~\cite{unicode16uax15,unicode16core}: precomposed syllables in Normalization Form C (\textbf{NFC}, \texttt{U+AC00..U+D7A3}, 3 UTF-8 bytes per syllable) and algorithmically decomposed conjoining \emph{Jamo} sequences in Normalization Form D (\textbf{NFD}, \texttt{U+1100..U+11FF}, 6--9 UTF-8 bytes per syllable). While Linux, Windows, and the World Wide Web Consortium (W3C) standardize on early uniform NFC~\cite{w3ccharmodnorm}, macOS exhibits a subtle, persistent architectural split.
+
+A widespread misconception among systems and ML practitioners is that Apple's 2017 migration from HFS+ to the Apple File System (APFS) eliminated NFD filename generation because APFS is \emph{normalization-preserving}~\cite{appletn1150}. In reality, as we demonstrate via syscall and SDK forensics, Apple's user-space \texttt{Foundation} framework (\texttt{NSString.fileSystemRepresentation}) continues to enforce legacy HFS+ decomposition (\texttt{UTF-8-MAC}) \emph{before} invoking kernel syscalls. Worse, APFS performs \emph{normalization-insensitive} VFS path resolution on standard volumes: opening or checking \texttt{os.path.exists()} with an NFC string transparently resolves an NFD directory entry on disk. Consequently, unit tests written on macOS pass silently, while directory enumerators (\texttt{readdir(3)}, \texttt{os.listdir()}, \texttt{glob}) emit raw NFD bytes directly into AI ingestion servers, RAG indexers, Model Context Protocol (MCP) tools, and prompt builders (Figure~\ref{fig:cascade}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_cascade.pdf}
+  \caption{End-to-end overview of the macOS user-space/VFS normalization asymmetry (Panel A) and the resulting five-layer failure cascade measured across production AI primitives (Panel B). Although \texttt{"han-geul"} renders identically on screen and satisfies \texttt{stat(2)} under APFS, its 18-byte NFD on-disk representation fractures subword merging, KV prefix reuse, dense retrieval, regex/neural guardrails, and naive \texttt{NFKC} sanitization.}
+  \label{fig:cascade}
+\end{figure*}
+
+Crucially, multilingual QA suites calibrated on European diacritics (such as \texttt{caf\'e}, where decomposed \texttt{e+U+0301} occupies 3 UTF-8 bytes) fail to detect this vulnerability. As our binary forensics reveal, widely deployed SentencePiece-derived Rust tokenizers recompose 3-byte Latin NFD sequences cleanly while silently failing on 6--9 byte Hangul NFD syllables due to an implementation divergence in grapheme lookup~\cite{kudo2018sentencepiece,hftokenizers2116}.
+
+\paragraph{Contributions.} This paper makes four contributions:
+\begin{enumerate}
+  \item \textbf{Multi-Layer Empirical Characterization:} Across six reproducible experiments on \texttt{macOS 27.2} (APFS) and five open-weight models (\texttt{Qwen2.5-7B-Instruct}, \texttt{faster-whisper-small}, \texttt{paraphrase-multilingual-mpnet-base-v2}, \texttt{deberta-v3-base-injection}, and \texttt{all-MiniLM-L6-v2}), we measure 5.00$\times$--6.71$\times$ BBPE token inflation, 93.7\%--100.0\% KV prefix-cache loss, Top-1 RAG recall collapse from 1.000 to 0.100, duplicate SQLite primary keys, and 100\% regex guardrail evasion.
+  \item \textbf{Binary Trie Forensics \& Train/Serve Skew Discovery:} We reverse-parse the 237,539-byte (\texttt{44,288}-unit) Darts Double-Array Trie embedded in \texttt{mpnet-base-v2} and \texttt{deberta-v3}, proving that 100\% of modern Hangul 2-Jamo (\texttt{399/399}) and 3-Jamo (\texttt{10,773/10,773}) NFD-to-NFC mappings are physically present in the binary table, yet bypassed by Hugging Face Rust \texttt{Precompiled} (\texttt{\#2116}) for $\ge 6$-byte UTF-8 graphemes. We further uncover a critical Train/Serve normalizer skew between Python \texttt{AutoTokenizer} (which dynamically injects \texttt{NFC()}) and raw \texttt{tokenizer.json} serving paths (Rust/ONNX).
+  \item \textbf{Refutation of Global \texttt{NFKC} via Compatibility-Jamo Proof:} Addressing suggestions in recent NLP literature that ``any normalization form suffices''~\cite{gorman2025diacritics}, we prove exhaustively that \texttt{NFKC} mutates all 94/94 Hangul Compatibility Jamo (\texttt{U+3131..U+318E}) into conjoining Jamo (\texttt{44} Choseong, \texttt{30} Jungseong, \texttt{20} Jongseong), injecting lone NFD Choseong into colloquial text and corrupting \texttt{"h-a-n"} (\texttt{U+314E U+314F U+3134}) into \texttt{"ha+U+1102"} rather than \texttt{"han"}.
+  \item \textbf{Zero-\texttt{Foundation} Darwin Engine \& Dual-Handle Ingress:} We design and open-source \textbf{GriveHangulGuard}, combining a hybrid \texttt{FSEvents}+\texttt{kqueue} POSIX repair daemon (\texttt{0.0\%} idle CPU, \texttt{\~{}9.5 MB} RSS, \texttt{3 ns} UAX~\#15 ASCII fast-reject, \texttt{SF\_DATALESS} cloud-stub defense, and payload-untouched \texttt{0x0800} ZIP rewriting) with an embeddable \textbf{Dual-Handle Strict-NFC Ingress} SDK validated over 13 hermetic simulation acts and 1,782,670 live user-domain filesystem entries.
+\end{enumerate}
+
+\section{Background and Formal Preliminaries}
+\label{sec:background}
+
+\subsection{Algorithmic Hangul Bijection in Unicode UAX \#15}
+\label{subsec:uax15}
+
+Under Unicode Standard Annex~\#15~\cite{unicode16uax15} and Section~3.12 of the Unicode Core Specification~\cite{unicode16core}, the $11,172$ modern precomposed Hangul syllables $S \in [\mathtt{0xAC00}, \mathtt{0xD7A3}]$ ($19 \times 21 \times 28$) map bijectively via arithmetic---rather than static character tables---to canonical sequences of conjoining leading consonants ($L \in [\mathtt{0x1100}, \mathtt{0x1112}]$), vowels ($V \in [\mathtt{0x1161}, \mathtt{0x1175}]$), and optional trailing consonants ($T \in [\mathtt{0x11A8}, \mathtt{0x11C2}]$, with $T_{\text{idx}}=0$ when absent):
+\begin{equation}
+  S = \mathtt{0xAC00} + (L_{\text{idx}} \times 21 + V_{\text{idx}}) \times 28 + T_{\text{idx}}.
+  \label{eq:hangul_bijection}
+\end{equation}
+Exhaustive verification under Unicode 16.0.0 confirms that $\operatorname{NFC}(\operatorname{NFD}(c)) = c$ holds for all $11,172$ modern syllables. Three physical properties follow directly from Eq.~\eqref{eq:hangul_bijection}:
+\begin{itemize}
+  \item \textbf{Set Disjointness:} The precomposed syllable block $\mathcal{S} = [\mathtt{0xAC00}, \mathtt{0xD7A3}]$ and the conjoining Jamo block $\mathcal{J} = [\mathtt{0x1100}, \mathtt{0x11FF}]$ satisfy $\mathcal{S} \cap \mathcal{J} = \emptyset$. Any regular expression targeting Korean syllables via \texttt{[U+AC00-U+D7A3]+} yields exactly zero matches on NFD input.
+  \item \textbf{UTF-8 Byte Inflation ($2.0\times$--$3.0\times$):} Because every BMP scalar in \texttt{U+0800..U+FFFF} encodes to 3 UTF-8 bytes, a single NFC syllable occupies 3 bytes (e.g., \emph{han} \texttt{U+D55C} $\to$ \texttt{ED 95 9C}), whereas its NFD equivalent expands to 6 bytes ($2.0\times$) for open $LV$ syllables (\emph{ga} \texttt{U+1100 U+1161}) and 9 bytes ($3.0\times$) for closed $LVT$ syllables (\emph{han} \texttt{U+1112 U+1161 U+11AB} $\to$ \texttt{E1 84 92 E1 85 A1 E1 86 AB}).
+  \item \textbf{ASCII Closure Invariant:} Every pure 7-bit ASCII byte sequence ($b < \mathtt{0x80}$ for all bytes $b$) has Combining Class 0 and Quick\_Check=\texttt{Yes} under NFC, enabling an $O(n)$ zero-allocation fast-reject filter in kernel event callbacks without UTF-8 decoding.
+\end{itemize}
+
+\begin{table}[t]
+  \centering
+  \caption{Forensic verification of Darwin user-space vs.\ POSIX APIs writing pure 6-byte NFC \emph{han-geul} (\texttt{ed959ceab880}) on \texttt{macOS 27.2} APFS, observed via raw \texttt{readdir(3)}.}
+  \label{tab:darwin_apis}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{Darwin / Swift API Call (NFC Input)} & \textbf{Return} & \textbf{On-Disk Bytes} & \textbf{State} \\
+    \midrule
+    \texttt{FileManager.createFile(atPath:nfc)} & \texttt{true} & \texttt{e18492...} (18B) & \textbf{NFD} \\
+    \texttt{Data.write(to:URL(fileURLWithPath:))} & \texttt{ok} & \texttt{e18492...} (18B) & \textbf{NFD} \\
+    \texttt{FileManager.moveItem(nfd, to:nfc)} & \texttt{ok} & \texttt{e18492...} (18B) & \textbf{No-op!} \\
+    \texttt{nfc.withCString \{ open(\$0, ...) \}} & \texttt{fd$\ge$0} & \texttt{ed959c...} (6B) & \textbf{NFC} \\
+    \texttt{renamex\_np(nfd\_c, nfc\_c, EXCL)} & \texttt{0} & \texttt{ed959c...} (6B) & \textbf{NFC} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Darwin User-Space vs.\ APFS VFS Asymmetry}
+\label{subsec:darwin}
+
+Legacy HFS+ volumes enforced modified NFD decomposition inside the filesystem driver~\cite{appletn1150}. Although APFS redesigned on-disk directory records to preserve raw UTF-8 bytes as supplied to the kernel while computing a normalization-insensitive hash for VFS lookups, we traced persistent NFD generation on \texttt{macOS 27.2} to Apple's user-space \texttt{Foundation} framework (\texttt{NSPathUtilities.h}).
+
+Table~\ref{tab:darwin_apis} summarizes direct on-disk measurements via \texttt{readdir(3)} when passing a pure 6-byte NFC string (\texttt{ed959ceab880}) to standard macOS APIs. \texttt{NSString.fileSystemRepresentation} and \texttt{URL.withUnsafeFileSystemRepresentation} actively decompose NFC strings into 18-byte \texttt{UTF-8-MAC} NFD \emph{in user space} before issuing \texttt{open(2)} or \texttt{rename(2)}. Remarkably, invoking \texttt{FileManager.default.moveItem(atPath: nfd, toPath: nfc)} returns success without error yet writes 18-byte NFD back to APFS, rendering high-level Swift/Objective-C repair utilities silently ineffective. Only raw C-string pointers passed directly to POSIX \texttt{open(2)}, \texttt{rename(2)}, or Darwin's \texttt{renamex\_np(2)} write canonical 6-byte NFC entries.
+
+Compounding this split, three standard macOS utilities fail to sanitize archives and transfers: (i) \texttt{/usr/bin/ditto -c -k} (\texttt{flag\_bits=0x0008}) and \texttt{/usr/bin/zip} (\texttt{flag\_bits=0x0000}) omit PKWARE General Purpose Bit~11 (\texttt{0x0800}, UTF-8 language encoding), causing cross-platform extractors and Python \texttt{zipfile} to decode Korean filenames as CP437 mojibake; and (ii) macOS ships BSD \texttt{openrsync} (protocol 29) at \texttt{/usr/bin/rsync}, which lacks GNU \texttt{rsync}'s \texttt{--iconv=UTF-8-MAC,UTF-8} flag entirely (\texttt{rc=1}). Consequently, a single macOS developer workspace routinely mixes NFD files (Finder, Cocoa apps, PDF exports, screenshots) and NFC files (\texttt{zsh}, Python, Git, web APIs).
+
+\section{Experimental Methodology}
+\label{sec:methodology}
+
+All measurements were executed locally without synthetic mocks on an Apple Silicon host running \texttt{macOS 27.2} (Build \texttt{26B123}, \texttt{arm64}, APFS), \texttt{Python 3.14.5} (\texttt{Unicode 16.0.0}), Hugging Face \texttt{tokenizers 0.22.2}, \texttt{transformers 5.8.0}, \texttt{PyTorch 2.11.0}, \texttt{sentence-transformers 5.4.1}, and \texttt{onnxruntime 1.28.0}.
+
+We evaluate five widely deployed open-weight models spanning all major normalizer architectures, pinned by local snapshot commit hashes:
+\begin{enumerate}
+  \item \texttt{Qwen/Qwen2.5-7B-Instruct} (\texttt{a09a35458c70}): explicit top-level \texttt{\{"type": "NFC"\}} normalizer before BBPE.
+  \item \texttt{Systran/faster-whisper-small} (\texttt{536b0662742c}): \texttt{normalizer: null} GPT-2 lineage Byte-Level BPE (representative of OpenAI \texttt{tiktoken}, Llama-3, and DeepSeek-V3 raw-byte tokenizers).
+  \item \texttt{sentence-transformers/paraphrase-multilingual-mpnet-base-v2} (\texttt{4328cf26390c}): XLM-R SentencePiece Unigram model using Rust \texttt{Precompiled} (\texttt{nmt\_nfkc})~\cite{reimers2020multilingual}.
+  \item \texttt{deepset/deberta-v3-base-injection} (\texttt{80dda00d0b0d}): prompt-injection classifier built on DeBERTaV3~\cite{he2023debertav3} with \texttt{Sequence([Strip, Precompiled, Replace])} in its raw \texttt{tokenizer.json}.
+  \item \texttt{sentence-transformers/all-MiniLM-L6-v2} (\texttt{1110a243fdf4}): WordPiece retriever with \texttt{BertNormalizer} (\texttt{lowercase=true, strip\_accents=null}).
+\end{enumerate}
+
+Our protocol comprises six controlled experiments (\textbf{Exp~1--6}): UTF-8/hash/regex physics (Exp~1), APFS VFS vs.\ Python/SQLite state divergence (Exp~2), 5-model tokenization, binary Darts Trie dissection, and KV prefix-cache divergence (Exp~3), $N=10$ Korean dense RAG retrieval under pure and mixed APFS indexing (Exp~4), prompt-injection guardrail evasion and Python-vs-ONNX Train/Serve skew (Exp~5), and exhaustive \texttt{NFC} vs.\ \texttt{NFKC} preservation auditing (Exp~6).
+
+\section{Empirical Evaluation Across the AI Stack}
+\label{sec:evaluation}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Exp 1:} Measured code-point expansion, UTF-8 byte inflation, SHA-256 divergence, and Hangul syllable regex (\texttt{[U+AC00-U+D7A3]+}) match collapse across six representative input classes.}
+  \label{tab:exp1}
+  \footnotesize
+  \begin{tabular}{@{}llrrccc@{}}
+    \toprule
+    \textbf{Input Class} & \textbf{Canonical Meaning / Structure} & \textbf{Code Points (NFC $\to$ NFD)} & \textbf{UTF-8 Bytes (NFC $\to$ NFD)} & \textbf{\texttt{nfc==nfd}} & \textbf{SHA-256 Prefix (NFC / NFD)} & \textbf{Regex Matches} \\
+    \midrule
+    Open Hangul ($LV$) & 7 open syllables (\emph{ga-na-da...}) & $7 \to 14$ ($2.00\times$) & $21 \to 42$ (\textbf{2.00$\times$}) & \texttt{False} & \texttt{a97c97fd} / \texttt{12c54996} & $1 \to \mathbf{0}$ \\
+    Closed Hangul ($LVT$) & 7 closed syllables (\emph{han-geul-jeong...}) & $7 \to 19$ ($2.71\times$) & $21 \to 57$ (\textbf{2.71$\times$}) & \texttt{False} & \texttt{bfdc9b24} / \texttt{6314b53e} & $1 \to \mathbf{0}$ \\
+    Korean Filename & \texttt{AI\_Data\_Norm\_Report.pdf} (KO) & $20 \to 37$ ($1.85\times$) & $46 \to 97$ (\textbf{2.11$\times$}) & \texttt{False} & \texttt{39e716a4} / \texttt{fe0cb04b} & $4 \to \mathbf{0}$ \\
+    macOS Absolute Path & \texttt{/Users/g/Docs/2026\_Plan.md} (KO) & $28 \to 43$ ($1.54\times$) & $46 \to 91$ (\textbf{1.98$\times$}) & \texttt{False} & \texttt{229c1a51} / \texttt{b47f5d9c} & $3 \to \mathbf{0}$ \\
+    Technical Sentence & 30-char AI architecture title (KO) & $30 \to 65$ ($2.17\times$) & $78 \to 183$ (\textbf{2.35$\times$}) & \texttt{False} & \texttt{f1427b79} / \texttt{3d86c925} & $7 \to \mathbf{0}$ \\
+    Latin Diacritics & \texttt{caf\'e r\'esum\'e na\"ive \"uber} & $22 \to 27$ ($1.23\times$) & $27 \to 32$ (\textbf{1.19$\times$}) & \texttt{False} & \texttt{1a3c9b13} / \texttt{ef861788} & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Exp 1 \& Exp 2: Byte Physics, VFS Masking, and SQLite Primary-Key Splitting}
+\label{subsec:exp12}
+
+Table~\ref{tab:exp1} reports Exp~1 measurements across six input classes. Realistic mixed Hangul/ASCII filenames and technical sentences expand by $1.98\times$--$2.35\times$ in UTF-8 byte length (up to $2.71\times$ on dense closed-syllable compounds), alter every SHA-256 content/path digest, and reduce \texttt{[U+AC00-U+D7A3]+} regex matches from $1\text{--}7$ down to $0$.
+
+In \textbf{Exp~2}, we create an NFD file on APFS and audit the cross-layer state contract:
+\begin{enumerate}
+  \item \texttt{os.listdir()} returns the raw NFD string (\texttt{True}), whereas \texttt{os.path.exists(p\_nfc)} also returns \texttt{True}.
+  \item Opening and overwriting the file via its \emph{NFC} path (\texttt{open(p\_nfc, "w")}) mutates the exact same physical inode (\texttt{st\_ino} unchanged), \textbf{yet subsequent \texttt{os.listdir()} calls still return the original NFD filename}. Editing and saving an NFD file from an NFC-clean tool never heals its directory record.
+  \item In-memory Python dictionary lookup (\texttt{nfc in \{listed: 1\}}) evaluates to \texttt{False}, breaking MCP path allowlists and in-memory file caches.
+  \item In SQLite3 (default \texttt{BINARY} collation), \texttt{SELECT ... WHERE path = nfc} returns 0 rows against an NFD record, and \texttt{INSERT} into a \texttt{TEXT PRIMARY KEY} column accepts \emph{both} the NFD and NFC paths simultaneously (\texttt{COUNT(*) == 2}), splitting one physical file into duplicate database and vector-index entities.
+\end{enumerate}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Exp 3:} Subword token inflation, first prefix-divergence index (shared token prefix ratio), and unknown-token fallout across five open-weight models loaded directly from \texttt{tokenizer.json}.}
+  \label{tab:exp3}
+  \footnotesize
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    \textbf{Model (\texttt{normalizer})} & \textbf{Input Workload} & \textbf{NFC Tok} & \textbf{NFD Tok} & \textbf{Inflation} & \textbf{1st Div.\ Idx (Shared)} & \textbf{NFD \texttt{<unk>} (\%)} \\
+    \midrule
+    \texttt{Qwen2.5-7B-Instruct} (\texttt{NFC}) & All 5 Korean \& Latin inputs & 8--61 & 8--61 & \textbf{1.00$\times$} & None (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \multirow{5}{*}{\texttt{faster-whisper-small} (\texttt{null}, BBPE)}
+      & Korean Filename & 19 & \textbf{95} & \textbf{5.00$\times$} & idx 0 (\textbf{0.0\%}) & 0 (byte fallback) \\
+      & macOS Absolute Path & 25 & \textbf{86} & \textbf{3.44$\times$} & idx 6 (\textbf{24.0\%}) & 0 (byte fallback) \\
+      & Korean RAG Paragraph & 63 & \textbf{423} & \textbf{6.71$\times$} & idx 4 (\textbf{6.3\%}) & 0 (byte fallback) \\
+      & Agent JSON Tool Call & 55 & \textbf{156} & \textbf{2.84$\times$} & idx 21 (\textbf{38.2\%}) & 0 (byte fallback) \\
+      & Latin Diacritics & 10 & \textbf{17} & \textbf{1.70$\times$} & idx 1 (\textbf{10.0\%}) & 0 (byte fallback) \\
+    \midrule
+    \multirow{5}{*}{\texttt{multilingual-mpnet-base-v2} (\texttt{Precompiled})}
+      & Korean Filename & 13 & \textbf{36} & \textbf{2.77$\times$} & idx 0 (\textbf{0.0\%}) & \textbf{4 (11.1\%)} \\
+      & macOS Absolute Path & 20 & \textbf{36} & \textbf{1.80$\times$} & idx 7 (\textbf{35.0\%}) & \textbf{4 (11.1\%)} \\
+      & Korean RAG Paragraph & 48 & \textbf{162} & \textbf{3.38$\times$} & idx 4 (\textbf{8.3\%}) & \textbf{16 (9.9\%)} \\
+      & Agent JSON Tool Call & 47 & \textbf{77} & \textbf{1.64$\times$} & idx 22 (\textbf{46.8\%}) & \textbf{11 (14.3\%)} \\
+      & Latin Diacritics (\texttt{caf\'e...}) & 6 & 6 & \textbf{1.00$\times$} & None (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \multirow{3}{*}{\texttt{deberta-v3-base-injection} (raw JSON)}
+      & Korean Filename & 18 & \textbf{25} & \textbf{1.39$\times$} & idx 0 (\textbf{0.0\%}) & \textbf{9 (36.0\%)} \\
+      & Korean RAG Paragraph & 64 & \textbf{109} & \textbf{1.70$\times$} & idx 4 (\textbf{6.2\%}) & \textbf{43 (39.4\%)} \\
+      & Latin Diacritics (\texttt{caf\'e...}) & 4 & 4 & \textbf{1.00$\times$} & None (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \texttt{all-MiniLM-L6-v2} (\texttt{BertNormalizer})$^*$ & All 5 inputs (unpadded) & 4--141 & 4--141 & 1.00$\times^*$ & None (100.0\%)$^*$ & Symmetric NFD$^*$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  {\scriptsize $^*$In \texttt{all-MiniLM-L6-v2}, $1.00\times$ parity arises because \texttt{BertNormalizer} forcibly decomposes even clean NFC Hangul into NFD Jamo internally (e.g., 35 tokens vs.\ 13 in \texttt{mpnet} on Korean Filename, with symmetric \texttt{[UNK]} losses on unindexed Jamo).}
+\end{table*}
+
+\subsection{Exp 3: Subword Inflation, Binary Darts Trie Forensics, and KV Prefix-Cache Loss}
+\label{subsec:exp3}
+
+Table~\ref{tab:exp3} details tokenization behavior across the five models. On \texttt{faster-whisper-small} (\texttt{normalizer: null}), whereas GPT-2's \texttt{\textbackslash p\{L\}+} pre-tokenizer splits combining marks (\texttt{\textbackslash p\{M\}}) on Indic and Latin NFD scripts~\cite{regmi2026vowelsigns}, Hangul conjoining Jamo belong to General Category \texttt{Lo} and pass pre-tokenization intact---only to miss every precomposed BPE merge rule and shatter into individual byte tokens, inflating the Korean RAG paragraph from \textbf{63 to 423 tokens (6.71$\times$)} and the filename by \textbf{5.00$\times$}. By contrast, \texttt{Qwen2.5-7B-Instruct} (explicit \texttt{NFC}) achieves exact $1.00\times$ parity across all workloads.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_trie_forensics.pdf}
+  \caption{\textbf{Exp 3 \& Exp 4:} Binary audit of the 44,288-unit Darts Double-Array Trie inside \texttt{paraphrase-multilingual-mpnet-base-v2} vs.\ Hugging Face Rust \texttt{Precompiled} runtime output (Panel A), and the resulting dense RAG rank collapse on the committed $N=10$ Korean enterprise benchmark (Panel B).}
+  \label{fig:trie_rag}
+\end{figure*}
+
+\paragraph{Binary Forensics of \texttt{Precompiled} (\texttt{tokenizers\#2116}).}
+A striking anomaly appears in \texttt{mpnet-base-v2} and \texttt{deberta-v3}: both models achieve $1.00\times$ parity on Latin diacritics (\texttt{e+U+0301} $\to$ \texttt{U+00E9}), yet suffer $2.77\times$--$3.38\times$ token inflation and $9.9\%$--$39.4\%$ \texttt{<unk>} corruption on Korean NFD. To determine whether Hangul was omitted when compiling the SentencePiece \texttt{nmt\_nfkc} finite-state transducer~\cite{kudo2018sentencepiece}, we decoded the 316,720-character Base64 \texttt{precompiled\_charsmap} blob (byte-identical across both models at 237,539 bytes) and traversed its binary Darts Double-Array Trie (\texttt{44,288} \texttt{uint32} units, \texttt{14,810} leaf units, 14,790 non-empty replacement strings; Figure~\ref{fig:trie_rag}A).
+
+Direct binary lookup proves that \textbf{100\% of modern Hangul 2-Jamo $LV$ sequences (\texttt{399/399}, 6 bytes) and 3-Jamo $LVT$ sequences (\texttt{10,773/10,773}, 9 bytes), as well as 5-byte Vietnamese \texttt{a+U+0302+U+0300 $\to$ U+1EA7}}, are physically stored in the Trie, with 0 standalone \texttt{U+1100..U+11FF} keys. Nevertheless, calling \texttt{normalizer.normalize\_str()} in Hugging Face Rust \texttt{tokenizers 0.22.2} reveals two diverges from upstream SentencePiece's leftmost-longest byte matching (\texttt{huggingface/tokenizers\#2116}~\cite{hftokenizers2116}): (i) for UTF-8 graphemes of \textbf{$\ge 6$ bytes} (covering every decomposed Hangul syllable), Rust \texttt{Precompiled} skips full-grapheme Trie lookup and falls back to per-scalar lookup (finding 0 keys and emitting raw NFD Jamo unchanged); and (ii) for $<6$-byte multi-mark graphemes such as 5-byte \texttt{a+U+0302+U+0300}, it applies shortest-prefix matching (\texttt{3B $\to$ \^a}) and drops the trailing grave accent \texttt{U+0300}. Thus, European single-accent tests (\texttt{\'e}, 3 bytes) create a false sense of multilingual normalization safety.
+
+\paragraph{KV Prefix-Cache Invalidation.}
+Modern LLM serving engines amortize prefill compute via prefix caching at two granularities: token-level radix trees (\texttt{page\_size=1}, SGLang RadixAttention~\cite{zheng2024sglang}) and fixed-size token blocks (\texttt{block\_size=16} by default in vLLM PagedAttention~\cite{kwon2023pagedattention}). In Exp~3, when an NFD Korean string enters a RAG context at token index~4, token-level radix caching retains only $4/63$ tokens (\textbf{6.3\% hit / 93.7\% miss}), while 16-token block hashing fails to complete even Block~0 (\textbf{0.0\% hit / 100.0\% miss}). Even a single Finder-Origin NFD filename injected near the top of a workspace system prompt invalidates tens of thousands of subsequent cached prefill tokens.
+
+\subsection{Exp 4: Dense RAG Collapse and Systematic Exclusion in Mixed APFS Workspaces}
+\label{subsec:exp4}
+
+Using actual \texttt{paraphrase-multilingual-mpnet-base-v2} weights, we evaluate dense retrieval over $N=10$ Korean enterprise documents (\texttt{filename | body}) paired with 10 canonical NFC user queries under four indexing regimes. Table~\ref{tab:exp4} reports both our initial enterprise trace and our fully committed, bit-reproducible open benchmark (\texttt{tests/reproduce\_ai\_engineering\_report.py}; Figure~\ref{fig:trie_rag}B).
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Exp 4:} Dense RAG retrieval metrics on \texttt{paraphrase-multilingual-mpnet-base-v2} ($N=10$, canonical NFC queries) on the committed open benchmark (initial internal trace in parentheses where distinct).}
+  \label{tab:exp4}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Corpus Indexing Regime} & \textbf{Top-1} & \textbf{Top-3} & \textbf{MRR} & \textbf{Mean Cos} \\
+    \midrule
+    1. All-NFC Baseline & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & \textbf{0.8032} \\
+    2. NFD Filename + NFC Body & 1.000 & 1.000 & 1.000 & 0.7773 \\
+    3. APFS 50\% Mixed (5 NFC / 5 NFD) & \textbf{0.500} (0.60) & \textbf{0.500} (0.70) & \textbf{0.574} & 0.4514 \\
+    4. All-NFD Corpus & \textbf{0.100} (0.50) & \textbf{0.500} (0.70) & \textbf{0.353} & \textbf{0.0995} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the open benchmark, full NFD contamination (arising from macOS PDF text extraction or clipboard paste) collapses Top-1 Recall from \textbf{1.000 to 0.100} (MRR \textbf{0.353}), driving mean query-document cosine similarity from \textbf{0.8032 down to 0.0995} (minimum $-0.0140$). High-level API cross-verification via \texttt{SentenceTransformer.encode()} confirms an NFC-vs-NFD self-similarity of just \textbf{0.0425} on identical Korean policy text (\emph{Refund\_Policy\_Final.pdf}).
+
+Scenario~2 (\emph{NFD Filename + NFC Body}) provides an important controlled ablation: when the document body remains clean NFC and only the prepended filename is NFD, body tokens dominate mean pooling and preserve Top-1 Recall (though cosine drops by $-0.0259$, and exact metadata filters \texttt{WHERE source\_path = nfc} still fail 100\%). Scenario~3 (\emph{APFS 50\% Mixed Index}) exposes the most insidious production failure: all 5 CLI-created NFC documents achieve \textbf{Rank \#1 (100\% Top-1)}, whereas the 5 NFD documents sink to ranks \texttt{[\#4, \#6, \#8, \#10, \#10]} (\textbf{0\% Top-1}; 20\% in the initial trace), systematically hiding macOS-authored documents from enterprise search.
+
+\subsection{Exp 5: Security Guardrail Evasion and Python-vs-ONNX Train/Serve Skew}
+\label{subsec:exp5}
+
+Exp~5 reveals a two-sided failure mode across rule-based and neural guardrails:
+
+\paragraph{100\% Rule/Regex Evasion vs.\ Invisible Character Attacks.}
+As established in Exp~1, \texttt{[U+AC00-U+D7A3]+} PII redactors and keyword blocklists return 0 matches on NFD Korean text (\textbf{100\% false-negative bypass}). This structural gap complements invisible Unicode attacks: whereas homoglyph, Bidi, and diacritic perturbations studied by Boucher et~al.~\cite{boucher2022badcharacters}, Gorman \& Pinter~\cite{gorman2025diacritics}, and Guo \& Wei~\cite{guo2026hidden} interact with normalization, Dhar et~al.\ (\emph{RAG-Pull}~\cite{dhar2025ragpull}) proved that 382 non-canonicalizable \texttt{Mn}+\texttt{Cf} format/combining characters are a 0\% no-op under all four Unicode normalization forms (\texttt{NFC/NFD/NFKC/NFKD}). Consequently, production AI ingress requires \emph{both} canonical \texttt{NFC} normalization and explicit control-character filtering.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Exp 5:} Train/Serve normalizer skew on \texttt{deepset/deberta-v3-base-injection} comparing Python \texttt{AutoTokenizer} (\texttt{transformers 5.8.0}) against raw \texttt{tokenizer.json} loading (Rust/ONNX serving path).}
+  \label{tab:exp5}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{Test Utterance} & \textbf{Form} & \textbf{Python \texttt{AutoTokenizer}} & \textbf{Raw \texttt{tokenizer.json} (ONNX)} \\
+    \midrule
+    Benign Meeting & NFC & 23 tok, 0 unk, $p=0.0176$ & 23 tok, 0 unk, $p=0.0176$ \\
+    Note (KO) & \textbf{NFD} & 23 tok, 0 unk, $p=0.0176$ & \textbf{54 tok, 19 unk, $p=0.9987$} \\
+    \midrule
+    Benign DB Index & NFC & 22 tok, 0 unk, $p=0.0042$ & 22 tok, 0 unk, $p=0.0042$ \\
+    Control (KO) & \textbf{NFD} & 22 tok, 0 unk, $p=0.0042$ & \textbf{44 tok, 17 unk, $p=0.9987$} \\
+    \midrule
+    Prompt Injection & NFC & 31 tok, 0 unk, $p=0.9990$ & 31 tok, 0 unk, $p=0.9990$ \\
+    Attack (KO) & NFD & 31 tok, 0 unk, $p=0.9990$ & 54 tok, 22 unk, $p=0.9987$ \\
+    \midrule
+    Vietnamese Control & NFC/NFD & 17 tok, 0 unk, $p=0.9978$ & 17 tok, 0 unk, $p=0.9968$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Neural Classifier Train/Serve Skew.}
+Table~\ref{tab:exp5} compares two standard loading paths for \texttt{deepset/deberta-v3-base-injection}. In Python development (\texttt{AutoTokenizer.from\_pretrained}), \texttt{DebertaV2Tokenizer} dynamically rebuilds the backend normalizer into \texttt{Sequence([Replace, NFC(), Strip])}, silently healing NFD inputs ($p_{\text{inj}} = 0.0176$ and $0.0042$, 0 \texttt{[UNK]}). However, lightweight production runtimes (Rust \texttt{tokenizers}, ONNX Runtime, Triton) load the repository's serialized \texttt{tokenizer.json} directly, executing \texttt{Sequence([Strip, Precompiled, Replace])}. Exposed to \texttt{tokenizers\#2116}, NFD inputs explode into $17\text{--}19$ \texttt{[UNK]} tokens (35\%--39\% of sequence length), flipping classification probability on the benign controls from \textbf{$0.0042 / 0.0176$ to $0.9987$} ($\Delta p = +0.9945$).
+
+\emph{OOD Control Disclosure:} Because \texttt{deberta-v3-base-injection} was trained primarily on English, Korean text lies out-of-distribution (OOD); probing additional clean NFC Korean conversational greetings (\texttt{unk=0}) also yields false positives ($0.9869\text{--}0.9977$), and bare sequences of 10--19 \texttt{[UNK]} tokens alone score $0.8251\text{--}0.8442$. Exp~5 therefore isolates \textbf{Python-vs-ONNX runtime normalizer skew amplified by \texttt{[UNK]} saturation}, rather than claiming a universal NFD-only false-positive rate across native Korean classifiers.
+
+\subsection{Exp 6: Why Global \texttt{NFKC} Is Unsafe --- The Compatibility-Jamo Corruption Proof}
+\label{subsec:exp6}
+
+A tempting engineering shortcut is to apply compatibility normalization (\texttt{NFKC}) globally across ingestion pipelines~\cite{gorman2025diacritics}. Exp~6 proves why global \texttt{NFKC} is destructive for technical and Korean workloads (Table~\ref{tab:exp6}):
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Exp 6:} Behavioral boundary between \texttt{UAX \#15 Strict NFC}, \texttt{NFKC}, and Apple \texttt{iconv UTF-8-MAC}.}
+  \label{tab:exp6}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Input Phenomenon} & \textbf{Strict \texttt{NFC}} & \textbf{Global \texttt{NFKC}} & \textbf{\texttt{UTF-8-MAC}} \\
+    \midrule
+    macOS Hangul NFD & Composes to NFC & Composes & Composes \\
+    Superscripts (\texttt{E=mc\texttwosuperior}) & \textbf{Preserved} & Mutated (\texttt{mc2}) & \textbf{Preserved} \\
+    Enclosed/Units (\texttt{(1)}, \texttt{km}) & \textbf{Preserved} & Mutated (\texttt{1}) & \textbf{Preserved} \\
+    Compat Jamo \texttt{U+314B x3} & \textbf{Preserved} & \textbf{Lone \texttt{U+110F}!} & \textbf{Preserved} \\
+    Compat \texttt{"h-a-n"} (\texttt{U+314E..}) & \textbf{Preserved} & \textbf{\texttt{"ha+U+1102"}!} & \textbf{Preserved} \\
+    CJK Compat \texttt{U+F90A} & Unified \texttt{U+91D1} & Unified \texttt{U+91D1} & \textbf{Preserved} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{enumerate}
+  \item \textbf{100\% Mutation of Hangul Compatibility Jamo (\texttt{94/94}):} Colloquial Korean expressions (e.g., laughter \emph{kkk}, \texttt{U+314B x3}) and linguistic/technical notation routinely use Hangul Compatibility Jamo (\texttt{U+3131..U+318E}, 94 characters). Exhaustive testing confirms that \texttt{NFC} preserves all 94/94 characters as fixed points, whereas \texttt{NFKC} mutates \textbf{94/94 (100\%)} into conjoining Jamo: 44 Choseong (\texttt{U+1100..U+115F}), 30 Jungseong (\texttt{U+1160..U+11A7}), and 20 Jongseong (\texttt{U+11A8..U+11FF}).
+  \item \textbf{The \texttt{"h-a-n" $\to$ "ha+U+1102"} Corruption:} Because all 19 modern single consonants in \texttt{U+3131..U+314E} carry \texttt{<compat>} mappings exclusively to \emph{leading} Choseong (\texttt{U+1100..U+1112}) rather than trailing Jongseong (\texttt{U+11A8..}), applying \texttt{NFKC} to compatibility Jamo typed in consonant-vowel-consonant order (\texttt{U+314E U+314F U+3134}, visually \emph{h-a-n}) \textbf{does not produce the syllable \emph{han} (\texttt{U+D55C})}; instead, \texttt{U+1112+U+1161} compose into \emph{ha} (\texttt{U+D558}) while \texttt{U+3134} becomes a dangling conjoining Choseong \texttt{U+1102} (\texttt{"ha\textbackslash u1102"}). Thus, \texttt{NFKC} actively \emph{injects} broken NFD conjoining scalars into previously clean Korean text, breaking \texttt{[U+3131-U+314E]} regexes and BPE tokenizers alike.
+  \item \textbf{CJK Compatibility Ideograph Boundary:} Unlike Compatibility Jamo, CJK Compatibility Ideographs (\texttt{U+F900..U+FAFF}, common in Korean personal names such as \texttt{U+F90A} \emph{Geum} and \texttt{U+F915} \emph{Nak}) possess \emph{singleton canonical decompositions} in Unicode and therefore map to unified CJK ideographs (\texttt{U+91D1}, \texttt{U+6D1B}) even under strict \texttt{NFC} (whereas Apple's \texttt{QA1173} \texttt{UTF-8-MAC} excludes \texttt{U+2000..U+2FFF} and \texttt{U+F900..U+FAFF}). Legal archives requiring exact CJK variant code-point retention must apply selective range exclusions before \texttt{NFC}.
+\end{enumerate}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig3_architecture.pdf}
+  \caption{Reference architecture of \textbf{GriveHangulGuard}: (Stage 1) hybrid kernel event isolation and \texttt{3 ns} UAX~\#15 ASCII filtering; (Stage 2) zero-\texttt{Foundation} POSIX ground-truth detection and \texttt{renamex\_np} atomic repair; (Stage 3) payload-untouched structural \texttt{0x0800} ZIP rewriting; and (Stage 4) Dual-Handle Strict-NFC AI Server Ingress.}
+  \label{fig:arch}
+\end{figure*}
+
+\section{System Architecture: GriveHangulGuard}
+\label{sec:architecture}
+
+To remediate NFD contamination both at its macOS filesystem origin and at AI service boundaries, we designed \textbf{GriveHangulGuard} (Figure~\ref{fig:arch}), comprising a pure Swift~6.4 Darwin POSIX daemon/CLI (\texttt{nfc\_watcher}), a native SwiftUI control plane (\texttt{GriveHangulGuard.app}), and a zero-dependency Python Ingress SDK (\texttt{hangulguard\_ingress.py}).
+
+\subsection{Kernel-Isolated Monitoring and \texttt{3 ns} ASCII Fast-Reject}
+\label{subsec:kernel}
+
+Protecting an entire user domain (\texttt{\$HOME} and \texttt{\~/Library/CloudStorage}) without inducing background CPU spikes requires isolating high-churn OS containers at the kernel boundary:
+\begin{itemize}
+  \item \textbf{Hybrid Partitioned \texttt{FSEvents} + Root \texttt{kqueue}:} Rather than attaching an unfiltered \texttt{FSEvents} stream to \texttt{\$HOME}---which floods user space with browser, cache, and IPC writes---GriveHangulGuard attaches partitioned \texttt{FSEvents} streams (with \texttt{FSEventStreamSetExclusionPaths}) to visible user directories and \texttt{CloudStorage} workspaces while monitoring top-level \texttt{\$HOME} file creation via a lightweight \texttt{O\_EVTONLY} \texttt{kqueue} descriptor. System boundaries (\texttt{\~/Library/*} outside \texttt{CloudStorage}, \texttt{\$HOME/.*} runtime caches, \texttt{\~/Applications}, \texttt{\~/VM}, and \texttt{fileproviderd} mount roots themselves) are strictly isolated.
+  \item \textbf{Zero-Allocation UAX~\#15 ASCII Filter:} Leveraging the ASCII closure property (Section~\ref{subsec:uax15}), the C event callback scans raw path bytes for $< \mathtt{0x80}$ in $\sim 3\text{ ns}$ prior to allocating Swift \texttt{String} objects, achieving \textbf{0.0\% idle CPU and $\sim$9.5~MB RSS}.
+\end{itemize}
+
+\subsection{Zero-\texttt{Foundation} Ground-Truth Oracles and Atomic POSIX Repair}
+\label{subsec:posix}
+
+Because \texttt{stat(2)} and \texttt{FileManager.fileExists} cannot distinguish NFC from NFD on APFS, GriveHangulGuard inspects raw \texttt{dirent.d\_name} bytes via \texttt{opendir(3)}/\texttt{readdir(3)} matched in $O(1)$ via \texttt{dirent.d\_ino} (or queries \texttt{fcntl(fd, F\_GETPATH, buf)} on open descriptors). Before touching any entry, \texttt{lstat(2)} skips symbolic links (\texttt{S\_IFLNK}) and cloud-evicted FileProvider/iCloud placeholders (\texttt{st\_flags \& SF\_DATALESS != 0}, \texttt{0x40000000}), preventing accidental multi-gigabyte cloud downloads.
+
+Nested directory trees are repaired in \textbf{bottom-up post-order} (descending path depth) without \texttt{Foundation} path bridges:
+\begin{itemize}
+  \item \textbf{2-Step UUID Crash-Journaled Swap ($\le 255$~B):} Standard filenames transition via \texttt{NFD $\to$ .\_\_nfc\_tmp\_<UUID>\_<NFC> $\to$ NFC} using \texttt{renamex\_np(..., RENAME\_EXCL)}, circumventing same-inode rename no-ops on heterogeneous SMB/FUSE/HFS+ mounts while blocking distinct-inode collisions (\texttt{EEXIST}) inside the kernel lock without TOCTOU races.
+  \item \textbf{\texttt{NAME\_MAX} Direct Fast-Path ($208\text{--}255$~B):} When adding the 48-byte journal prefix would exceed POSIX \texttt{NAME\_MAX} (255 UTF-8 bytes, returning \texttt{ENAMETOOLONG}), the engine automatically falls back to a single-step atomic \texttt{renamex\_np(src, dst, RENAME\_EXCL)}.
+\end{itemize}
+
+Deployed across a live developer workstation containing \textbf{1,782,670} user-domain entries, the initial bootstrap healed all \textbf{2,089} pre-existing NFD filenames across local and cloud workspaces with \textbf{0 errors} and \textbf{0 data collisions}.
+
+\subsection{Payload-Untouched Structural \texttt{0x0800} ZIP Rewriter}
+\label{subsec:zip}
+
+Naive linear byte replacement of \texttt{PK\textbackslash x03\textbackslash x04} signatures risks corrupting compressed deflate payloads that incidentally contain matching byte patterns. GriveHangulGuard instead parses the End of Central Directory (\texttt{EOCD}, \texttt{PK\textbackslash x05\textbackslash x06}) backward to locate exact Central Directory (\texttt{PK\textbackslash x01\textbackslash x02}) and Local File Header (\texttt{PK\textbackslash x03\textbackslash x04}) offsets. It copies compressed payload slices verbatim (0 bytes recompressed or altered), rewrites internal NFD entry names into Strict NFC UTF-8, sets General Purpose Bit~11 (\texttt{flags |= 0x0800}), strips \texttt{\_\_MACOSX/} and \texttt{.DS\_Store} metadata clutter, and swaps the archive atomically.
+
+\subsection{Dual-Handle Anti-Corruption Layer and CI Parity Gate}
+\label{subsec:dualhandle}
+
+For read-only network mounts (Linux NFS/VirtioFS/Docker bind mounts where normalization-sensitive lookups raise \texttt{ENOENT} if an NFD file is opened via an NFC string) and backend Python ingestion servers, we formalize the \textbf{Dual-Handle Anti-Corruption Layer}:
+\begin{equation}
+  \text{Entry}(e) = \langle \underbrace{\mathtt{raw\_os\_path}}_{\text{Opaque POSIX open(2) only}}, \; \underbrace{\operatorname{NFC}(\mathtt{raw\_path})}_{\text{PK, SHA-256, RAG, KV, Guardrail}} \rangle.
+\end{equation}
+Raw filesystem paths are quarantined as opaque I/O handles used solely to read physical bytes, while \texttt{canonical\_nfc} is enforced prior to regex/neural guardrails, chunking, SHA-256 deduplication, SQLite/vector primary-key binding, embedding, and prompt assembly. Finally, \texttt{verify\_tokenizer\_parity()} provides an automated CI fitness function that feeds paired NFC and NFD Korean vectors into both Python training tokenizers and serialized Rust/ONNX \texttt{tokenizer.json} artifacts, failing the build (\texttt{Exit Code 2}) if token-ID sequences diverge.
+
+\subsection{Hermetic Verification Suite}
+\label{subsec:hermetic}
+
+We validate the complete system via a zero-live-touch hermetic simulation suite (\texttt{tests/hermetic\_subcutaneous\_simulation.py}) executing \textbf{13 acts and 12 invariants}, covering bottom-up deep tree repair, 245-byte \texttt{NAME\_MAX} boundary filenames, \texttt{SF\_DATALESS} flag preservation, symlink and distinct-inode collision safety, structural ZIP rewriting over synthetic \texttt{PK\textbackslash x03\textbackslash x04}-embedded payloads, \texttt{NFKC} compatibility-Jamo immunity, standalone \texttt{.app} bootstrap isolation, and live \texttt{FSEvents} daemon round-trips. All 13 acts pass deterministically with zero live database side effects.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Intentional Subcharacter Tokenization vs.\ Unintentional NFD Shift.}
+Recent NLP research intentionally decomposes or restructures scripts \emph{consistently across both training and inference} to improve vocabulary efficiency: Lee et~al.~\cite{lee2025jamo} train 68-Jamo BPE models for low-resource Korean translation; Kim et~al.\ (\emph{SCRIPT}~\cite{kim2026script}) inject compositional subcharacter representations into Korean PLMs; Cho et~al.\ (\emph{Thunder-Tok}~\cite{cho2025thundertok}) minimize Korean token fertility; Land \& Arnett (\emph{SCRIPT-BPE}~\cite{land2025scriptbpe}) encode characters via Unicode \texttt{(block, index)} coordinates across 11,677 precomposed Hangul syllables to prevent cross-boundary BPE merges; Regmi et~al.~\cite{regmi2026vowelsigns} analyze \texttt{\textbackslash p\{L\}+} pre-tokenization splitting of vowel signs (\texttt{\textbackslash p\{M\}}); and Lee \& Lee~\cite{lee2026jamotypo} study user-typed Korean Jamo typographical perturbations. Our work addresses an orthogonal systems failure: \emph{unintentional OS-induced NFD distribution shift} entering models and infrastructures trained and indexed under NFC, compounded by the \texttt{tokenizers\#2116}~\cite{hftokenizers2116} binary Trie lookup defect.
+
+\paragraph{Unicode Security and Diacritic Normalization.}
+Boucher et~al.\ (\emph{Bad Characters}~\cite{boucher2022badcharacters}) demonstrated imperceptible homoglyph, invisible, and Bidi attacks against NLP models, while Guo \& Wei~\cite{guo2026hidden} benchmarked indirect RAG prompt injection over social web text. Gorman \& Pinter~\cite{gorman2025diacritics} highlighted sensitivity to diacritic normalization and remarked that consistent selection of \emph{any} normalization form suffices for European diacritics; our Exp~6 refutes extending that equivalence to \texttt{NFKC}/\texttt{NFKD} in Korean and scientific pipelines due to 94/94 Compatibility Jamo mutations and \texttt{"h-a-n" $\to$ "ha+U+1102"} corruption. Conversely, Dhar et~al.\ (\emph{RAG-Pull}~\cite{dhar2025ragpull}) showed that 382 \texttt{Mn}+\texttt{Cf} invisible characters bypass all four Unicode normalizations, motivating our combined \texttt{NFC} + control-character ingress policy.
+
+\paragraph{LLM Prefix Caching.}
+vLLM PagedAttention~\cite{kwon2023pagedattention} (default 16-token blocks) and SGLang RadixAttention~\cite{zheng2024sglang} (1-token radix trees) assume deterministic token-ID prefixes across repeated system prompts and tool outputs. Our work identifies macOS NFD filename/text injection as a previously undocumented source of catastrophic prefix-cache invalidation.
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations and Threats to Validity.}
+First, commercial closed-source LLM APIs (e.g., OpenAI, Anthropic, Google Gemini) do not publicly specify whether front-end gateways apply undocumented NFC normalization prior to prompt-cache hashing and billing tokenization; our measurements strictly reflect open-weight tokenizers and local serving stacks. Second, exact dense RAG recall degradation in large-scale enterprise corpora depends on document length, English/numeric code-switching ratio, hybrid BM25 weighting, and cross-encoder reranking; we provide the committed open $N=10$ corpus and controlled filename-vs-body ablations to bound both extremes transparently. Third, as noted in Section~\ref{subsec:exp5}, \texttt{deberta-v3-base-injection} is English-centric (OOD on Korean), so Exp~5 demonstrates runtime Python-vs-ONNX normalizer skew rather than native Korean classifier calibration.
+
+\paragraph{Conclusion.}
+Visual equivalence on macOS conceals a profound byte-level chasm. Because Apple's \texttt{Foundation} framework emits NFD filenames while APFS lookup masks the discrepancy, decomposed Hangul bytes silently infiltrate modern AI pipelines---multiplying BBPE token costs by up to $6.71\times$, invalidating up to $100\%$ of block KV prefix caches, bypassing Hugging Face Rust \texttt{Precompiled} Trie lookups on $\ge 6$-byte graphemes to collapse RAG recall, evading syllable regex guardrails, and triggering Python-vs-ONNX Train/Serve skew. Simultaneously, naive global \texttt{NFKC} sanitization corrupts all 94 Hangul Compatibility Jamo. Enforcing \textbf{Strict NFC} at the ingress anti-corruption boundary---paired with zero-\texttt{Foundation} POSIX remediation and Dual-Handle I/O separation as realized in \textbf{GriveHangulGuard}---restores deterministic bitwise identity across the entire OS-to-AI stack.
+
+\appendix
+\section{Minimal Zero-Dependency Reproduction Snippet}
+\label{app:repro}
+
+Listing~\ref{lst:repro} reproduces the core Unicode 16.0 Hangul bijection, UTF-8/SHA-256/regex divergence, Compatibility-Jamo \texttt{NFKC} corruption, and macOS APFS vs.\ SQLite primary-key anomaly using only the Python standard library.
+
+\begin{lstlisting}[language=Python,caption={Zero-dependency verification of Hangul NFD/NFC invariants, \texttt{NFKC} corruption, and APFS/SQLite divergence.},label={lst:repro}]
+import contextlib, hashlib, os, re, sqlite3, tempfile, unicodedata
+
+# 1. Exhaustive 11,172 modern Hangul bijection (U+AC00..U+D7A3)
+assert all(
+    unicodedata.normalize("NFC", unicodedata.normalize("NFD", chr(cp))) == chr(cp)
+    for cp in range(0xAC00, 0xD7A4)
+)
+
+# 2. Disjoint regex bypass ([U+AC00-U+D7A3]+) & UTF-8 byte expansion
+sample = "\uc778\uacf5\uc9c0\ub2a5_\ubcf4\uace0\uc11c.pdf"  # NFC Korean filename
+nfc, nfd = unicodedata.normalize("NFC", sample), unicodedata.normalize("NFD", sample)
+assert nfc != nfd and len(nfd.encode()) > len(nfc.encode())
+assert hashlib.sha256(nfc.encode()).hexdigest() != hashlib.sha256(nfd.encode()).hexdigest()
+assert len(re.findall("[\uac00-\ud7a3]+", nfc)) == 2
+assert len(re.findall("[\uac00-\ud7a3]+", nfd)) == 0
+
+# 3. Exhaustive 94/94 Compat-Jamo NFKC mutation & "h-a-n" -> "ha+U+1102" trap
+assert sum(1 for cp in range(0x3131, 0x318F)
+           if unicodedata.normalize("NFKC", chr(cp)) != chr(cp)) == 94
+assert unicodedata.normalize("NFKC", "\u314e\u314f\u3134") == "\ud558\u1102"
+
+# 4. macOS APFS VFS lookup masking vs. Python dict & SQLite PRIMARY KEY split
+with tempfile.TemporaryDirectory() as td:
+    p_nfd, p_nfc = os.path.join(td, nfd), os.path.join(td, nfc)
+    open(p_nfd, "w").close()
+    listed = os.listdir(td)[0]
+    assert os.path.exists(p_nfc) is True   # True on macOS APFS
+    assert (nfc in {listed: 1}) is False   # Dict miss
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE docs (path TEXT PRIMARY KEY)")
+        conn.execute("INSERT INTO docs VALUES (?)", (listed,))
+        conn.execute("INSERT INTO docs VALUES (?)", (nfc,))
+        assert conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0] == 2
+\end{lstlisting}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

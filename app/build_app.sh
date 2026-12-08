@@ -20,12 +20,30 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$CONTENTS_DIR/Helpers"
 
 # 1.5 Build/Sync embedded nfc_watcher helper binary (self-contained fallback)
 if [[ ! -f "$PROJECT_DIR/bin/nfc_watcher" ]] || [[ "$PROJECT_DIR/src/nfc_watcher.swift" -nt "$PROJECT_DIR/bin/nfc_watcher" ]]; then
-    echo "  -> Swift 코어 엔진(nfc_watcher v2.0.0) 컴파일 중..."
+    echo "  -> Swift 코어 엔진(nfc_watcher v2.2.0) 컴파일 중..."
     mkdir -p "$PROJECT_DIR/bin"
     swiftc -O "$PROJECT_DIR/src/nfc_watcher.swift" -o "$PROJECT_DIR/bin/nfc_watcher"
 fi
 cp "$PROJECT_DIR/bin/nfc_watcher" "$CONTENTS_DIR/Helpers/nfc_watcher"
 chmod +x "$CONTENTS_DIR/Helpers/nfc_watcher"
+
+# 1.6 Embed Python SDK, LaunchAgent template, and QuickAction templates as pure data resources
+if [[ -f "$PROJECT_DIR/src/hangulguard_ingress.py" ]]; then
+    cp "$PROJECT_DIR/src/hangulguard_ingress.py" "$RESOURCES_DIR/hangulguard_ingress.py"
+fi
+if [[ -f "$PROJECT_DIR/launchd/com.grive.hangulguard.plist.template" ]]; then
+    cp "$PROJECT_DIR/launchd/com.grive.hangulguard.plist.template" "$RESOURCES_DIR/com.grive.hangulguard.plist.template"
+fi
+if [[ -d "$PROJECT_DIR/services" ]]; then
+    mkdir -p "$RESOURCES_DIR/QuickActions"
+    for wf in "$PROJECT_DIR"/services/*.workflow; do
+        [[ -d "$wf" ]] || continue
+        wf_base="$(basename "$wf" .workflow)"
+        mkdir -p "$RESOURCES_DIR/QuickActions/$wf_base"
+        [[ -f "$wf/Contents/Info.plist" ]] && cp "$wf/Contents/Info.plist" "$RESOURCES_DIR/QuickActions/$wf_base/workflow_info.xml"
+        [[ -f "$wf/Contents/document.wflow" ]] && cp "$wf/Contents/document.wflow" "$RESOURCES_DIR/QuickActions/$wf_base/document.wflow.xml"
+    done
+fi
 
 # 2. Compile SwiftUI App Binary
 echo "  -> SwiftUI 네이티브 바이너리 컴파일 중..."
@@ -68,9 +86,9 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.1.0</string>
+	<string>2.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>8</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>NSHighResolutionCapable</key>

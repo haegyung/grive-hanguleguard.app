@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app/Resources/AppIcon.svg" alt="GriveHangulGuard v2.1 App Icon" width="128" height="128" />
+  <img src="app/Resources/AppIcon.svg" alt="GriveHangulGuard v2.2 App Icon" width="128" height="128" />
 </p>
 
-<h1 align="center">Grive한글가드 (GriveHangulGuard) v2.1</h1>
+<h1 align="center">Grive한글가드 (GriveHangulGuard) v2.2</h1>
 
 <p align="center">
   <strong>macOS APFS 한글 자모 분리(<code>ㅂㅗㄱㅗㅅㅓ</code>) 방지 · AI 파이프라인(토크나이저·KV 캐시·RAG·보안) NFC 입구 정화 올인원 솔루션</strong><br/>
@@ -33,15 +33,20 @@
 
 ---
 
-## 🎯 v2.1 핵심 개선 및 엔지니어링 원리
+## 🎯 v2.2 핵심 개선 및 엔지니어링 원리
 
 ```mermaid
 flowchart LR
-    A["맥 사용자 전체 영역\n($HOME + ~/Library/CloudStorage 내부)"] --> B["Grive한글가드 v2.1\nPOSIX opendir/readdir + 이중 FSEvents\n(OS·캐시·마운트 루트 커널 격리)"]
-    B -->|"1. 2-Step Atomic Swap\n(SF_DATALESS·심볼릭·충돌 방어)"| C["순수 NFC 파일명\n(APFS 카탈로그 바이트 검증)"]
+    S["앱 첫 실행 / install.sh\n(권한 승인 & 자동 부트스트래퍼)"] -->|"check-permissions\n+ bootstrap"| A["맥 사용자 전체 영역\n($HOME + ~/Library/CloudStorage 내부)"]
+    A --> B["Grive한글가드 v2.2\nPOSIX opendir/readdir + 분할 FSEvents + kqueue\n(OS·캐시·마운트 루트 커널 격리)"]
+    B -->|"1. 초기 전수 수복 & 실시간 수복\n(SF_DATALESS·심볼릭·NAME_MAX 방어)"| C["순수 NFC 파일명\n(APFS 카탈로그 바이트 검증)"]
     B -->|"2. 구조적 ZIP 재작성\n(EOCD→CD→LFH)"| D["클린 NFC ZIP\n(내부 파일명 NFC + 0x0800 + 찌꺼기 소거)"]
     B -->|"3. AI 입구 정화\n(ai-audit · normalize-text · manifest)"| E["AI 파이프라인 투입 안전\n(RAG·KV 캐시·SQLite·보안·Git)"]
 ```
+
+### 0-A. 설치 직후 권한 승인 · 원클릭 부트스트래핑 · 초기 전수 NFC 정규화 (`bootstrap` & 첫 실행 마법사)
+* **독립 `.app` 첫 실행 자동 온보딩 시트**: `GriveHangulGuard.app`을 `/Applications`에 설치하고 처음 열면 **권한 승인 및 부트스트래핑 마법사**가 자동 실행되어 ① 전체 디스크 접근 권한(FDA)·보호 폴더 권한을 2초 주기로 실시간 감지하고, ② 원클릭으로 CLI 7종·Finder 빠른 동작 2종·Git `core.precomposeUnicode=true`·Zsh `COMBINING_CHARS`·`LaunchAgent` 상주 데몬을 자동 등록한 뒤, ③ **설치 직후 기존 전체 사용자 영역(`$HOME` + `~/Library/CloudStorage` 내부)의 분리된 한글 파일명을 즉시 전수 NFC로 정규화**하고 향후 생성 파일의 상시 실시간 보호까지 한 번에 완료합니다.
+* **터미널 원클릭 설치(`make install` / `./install.sh` / `nfc_watcher bootstrap`)**: CLI 설치 시에도 동일하게 권한 점검 ➔ 부트스트래핑 ➔ 기존 전체 영역 초기 전수 NFC 수복 ➔ 상주 데몬 `POSIX readdir()` 자가 진단까지 자동 수행합니다.
 
 ### 0. 사용자 전체 영역 기본 보호 (`$HOME` + `~/Library/CloudStorage` 내부) & OS 안전 경계 자동 격리
 * **v2.1 기본 감시·스캔 범위 확장**: 기존 `Desktop/Downloads/Documents` 3개 폴더 한정을 넘어, **사용자 홈 전체(`$HOME`)와 모든 클라우드·워크스페이스 스토리지(`~/Library/CloudStorage/*` 내부)**를 기본값으로 상시 보호합니다(`nfc_watcher config reset-default`).
@@ -75,7 +80,7 @@ flowchart LR
 
 ---
 
-## 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.1) & 브랜드 아이덴티티
+## 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.2) & 브랜드 아이덴티티
 
 * **gRive × xsDesignSystems 브랜드 통합 ([브랜드 아이덴티티 키트](docs/brand_identity_kit.html))**: `gRive` macOS 공증 드라이브와 동일한 세라믹 스쿼클·옵시디언 볼트·페트롤 틸/셀라돈 에메랄드 구조 프레임을 공유하고, 순수 스위스 격자 벡터로 설계한 완성형 **`한`(NFC)** 글리프와 우하단 검증 실 배지로 앱 아이콘(`app/Resources/AppIcon.svg` ➔ Chrome Headless ➔ `AppIcon.icns`)을 재구축했습니다.
 * **라이트/다크 자동 적응 SwiftUI (`GriveBrandTheme`)**: 절제 곡률(`2pt / 4pt / 6pt`), 무이모지(`I_ai == 0.0`), 고대비 APCA 토큰으로 전면 리디자인했습니다.
@@ -93,6 +98,10 @@ open GriveHangulGuard.app
 ## 💻 CLI 사용법 (BusyBox 멀티콜 지원)
 
 ```bash
+# 0. 설치 직후 권한 승인 상태 진단 및 원클릭 전체 영역 부트스트래핑 (초기 전수 NFC 정규화 포함)
+./bin/nfc_watcher check-permissions
+./bin/nfc_watcher bootstrap
+
 # 1. AI 파이프라인 위생 감사 (파일명 + 본문 + Git precompose + CI 엄격 게이트)
 ./bin/nfc_watcher ai-audit --content .
 ./bin/nfc_watcher ai-audit --content --json --strict ./docs
@@ -135,15 +144,15 @@ from src.hangulguard_ingress import (
 
 ## 🚀 빌드 · 테스트 · 설치
 
-### 로컬 빌드 · 아이콘 생성 · 11-Act 허메틱 테스트 (Zero Live Touch)
+### 로컬 빌드 · 아이콘 생성 · 12-Act 허메틱 테스트 (Zero Live Touch)
 ```bash
 # 순수 SVG 마스터 -> Chrome Headless -> 10종 iconset -> AppIcon.icns 재생성
 make icon
 
-# Swift v2.1 바이너리 + GriveHangulGuard.app 번들 빌드 및 자동 Developer ID(또는 Ad-hoc) 서명
+# Swift v2.2 바이너리 + GriveHangulGuard.app 번들 빌드 및 자동 Developer ID(또는 Ad-hoc) 서명
 make all
 
-# 11-Act 밀폐형 시뮬레이션 테스트 (12/12 Acts · 11/11 Invariants · OS 경계 보호 + Python 3.14 ResourceWarning 게이트)
+# 12-Act 밀폐형 시뮬레이션 테스트 (13/13 Acts · 12/12 Invariants · 독립 .app 부트스트랩 + OS 경계 보호 + Python 3.14 ResourceWarning 게이트)
 make sim
 
 # AI 공학 리포트 표준·APFS·NFKC 및 로컬 캐시 모델(Exp 1–6) 재현 검증
@@ -173,7 +182,7 @@ make uninstall
 
 ```text
 grive-hanguleguard.app/
-├── README.md                                  # v2.1 프로젝트 문서
+├── README.md                                  # v2.2 프로젝트 문서
 ├── CITATION.cff                               # GitHub 학술 인용 메타데이터 (BibTeX / APA 자동 생성)
 ├── Makefile                                   # icon / build / app / sim / verify-report / audit / test / install
 ├── install.sh / uninstall.sh                  # Developer ID 서명 및 POSIX 자가 진단 설치·제거기
@@ -186,7 +195,7 @@ grive-hanguleguard.app/
 │   │   └── AppIcon.iconset/
 │   └── src/main.swift                         # gRive × xsDesignSystems SwiftUI GUI
 ├── bin/
-│   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.1.0)
+│   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.2.0)
 ├── src/
 │   ├── nfc_watcher.swift                      # POSIX 데몬 + 구조적 ZIP + AI 감사/정화/매니페스트 엔진
 │   └── hangulguard_ingress.py                 # Zero-Dependency Python AI Ingress SDK & CLI (manifest/nfc-stdin/fix/zip)
@@ -196,7 +205,7 @@ grive-hanguleguard.app/
 │   ├── brand_identity_kit.html                # /visual-authoring 브랜드 아이덴티티 & 디자인 시스템 키트
 │   └── storytelling_film.html                 # 8편 스토리텔링·기억 각인 인터랙티브 필름
 ├── tests/
-│   ├── hermetic_subcutaneous_simulation.py    # 11-Act (12/12 Acts) Zero-Live-Touch 허메틱 시뮬레이션
+│   ├── hermetic_subcutaneous_simulation.py    # 12-Act (13/13 Acts) Zero-Live-Touch 허메틱 시뮬레이션
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·로컬 5모델 완전 재현 스위트
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)

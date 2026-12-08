@@ -12,6 +12,30 @@
 		<data>
 		0oxqlmuGUt0LVJrwGas19dvzgzM=
 		</data>
+		<key>Resources/QuickActions/윈도우 호환 압축 (ZIP)/document.wflow.xml</key>
+		<data>
+		zLhaYOkcNSzAiUZDugBscIOaAcU=
+		</data>
+		<key>Resources/QuickActions/윈도우 호환 압축 (ZIP)/workflow_info.xml</key>
+		<data>
+		m7qNQ7oAnRAej5Jnvod85zCoBxk=
+		</data>
+		<key>Resources/QuickActions/한글 자모 결합 (NFC 변환)/document.wflow.xml</key>
+		<data>
+		Uh2jbRdxGGR/bCIO0fZrl9MOIyw=
+		</data>
+		<key>Resources/QuickActions/한글 자모 결합 (NFC 변환)/workflow_info.xml</key>
+		<data>
+		C8lHrr7oyd6pJj3PTPH+/VfEKMc=
+		</data>
+		<key>Resources/com.grive.hangulguard.plist.template</key>
+		<data>
+		rCF843D9VWThQt18wkngpqR9V9o=
+		</data>
+		<key>Resources/hangulguard_ingress.py</key>
+		<data>
+		+SuUHxvu9q3YbBDHdw9gZi8SKdc=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -19,7 +43,7 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			RCecb1kPLnJuiItHO4B69kv9JIE=
+			SsYx25BZltTkg6RmtvCziMosJJ4=
 			</data>
 			<key>requirement</key>
 			<string>identifier "com.grive.hangulguard.daemon" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = XYCW3PC8W6</string>
@@ -36,6 +60,48 @@
 			<key>hash2</key>
 			<data>
 			mc8M4Uod2bfXkh2xBOqi3i5F61fAtQBU+xM++YGJK3Y=
+			</data>
+		</dict>
+		<key>Resources/QuickActions/윈도우 호환 압축 (ZIP)/document.wflow.xml</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			EFw2BLibbBzAZZ10ekielwglBIWokVuH9pamj59FWPo=
+			</data>
+		</dict>
+		<key>Resources/QuickActions/윈도우 호환 압축 (ZIP)/workflow_info.xml</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			p2rO+60OyQJQkNcn7yZQBLDd5X8JgFO9Em6QcPiJ9D8=
+			</data>
+		</dict>
+		<key>Resources/QuickActions/한글 자모 결합 (NFC 변환)/document.wflow.xml</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			PImKHYsaDQHuYHA8iS6XssXPVfU1n92GMsffH2id3ac=
+			</data>
+		</dict>
+		<key>Resources/QuickActions/한글 자모 결합 (NFC 변환)/workflow_info.xml</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			45rDO84YCrwaww4D9nv7IPsYfeRMvMxMEAmBnZamW5w=
+			</data>
+		</dict>
+		<key>Resources/com.grive.hangulguard.plist.template</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			fUWfmKu+eR+jmclYnHU4cWpbzciKjNusxiDLgJzNKRw=
+			</data>
+		</dict>
+		<key>Resources/hangulguard_ingress.py</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			+FkeNNFDT5Zb8GXsvGI4RJ2Mf4Zc7TtkyTE1BExzzJc=
 			</data>
 		</dict>
 	</dict>

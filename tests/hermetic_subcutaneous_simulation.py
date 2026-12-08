@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-Hermetic Subcutaneous Simulation v2.1: GriveHangulGuard (Grive한글가드)
+Hermetic Subcutaneous Simulation v2.2: GriveHangulGuard (Grive한글가드)
 ================================================================================
-Zero Live Touch 밀폐형 피하 파이프라인 시뮬레이션 하네스 (11 Acts)
-- 실제 프로덕션 바이너리(bin/nfc_watcher v2.1.0) 직접 구동
+Zero Live Touch 밀폐형 피하 파이프라인 시뮬레이션 하네스 (12 Acts)
+- 실제 프로덕션 바이너리(bin/nfc_watcher v2.2.0) 및 독립 GriveHangulGuard.app 번들 직접 구동
 - GRIVE_HANGUL_GUARD_HOME_DIR / STATE_DIR / CONFIG_DIR 완전 격리 (라이브 SQLite DB 오염 0회)
 - APFS exists() 착시 배제: 모든 디스크 검증에 POSIX raw os.listdir() 바이트 단언
 - 구조적 ZIP NFC 재작성 + PK\x03\x04 페이로드 무결성 + AI 감사 + NFKC 함정 면역 전수 검증
@@ -704,8 +704,89 @@ def act_11_user_wide_os_boundary_guard(binary_path):
     ledger.record_invariant("I_user_wide_scope_and_os_boundary_guard", True)
 
 
+# ------------------------------------------------------------------------------
+# ACT 12: Standalone .app Post-Install Permission Probe & One-Shot Bootstrap
+# ------------------------------------------------------------------------------
+def act_12_post_install_permission_and_bootstrap(project_root: Path):
+    print_header("ACT 12: 설치 직후 권한 진단(check-permissions) & 독립 .app 원클릭 부트스트래핑 단언")
+    app_bundle = project_root / "GriveHangulGuard.app"
+    bundled_helper = app_bundle / "Contents" / "Helpers" / "nfc_watcher"
+    assert bundled_helper.exists(), f"번들 내장 헬퍼가 없습니다: {bundled_helper}"
+
+    boot_home = ledger.sandbox_dir / "act12_fresh_user_home"
+    boot_cfg = boot_home / ".config" / "finder-tools"
+    boot_state = boot_home / ".local" / "state" / "finder-tools"
+    (boot_home / "Desktop").mkdir(parents=True)
+    (boot_home / "Documents").mkdir(parents=True)
+    (boot_home / "Downloads").mkdir(parents=True)
+    cs_mount = boot_home / "Library" / "CloudStorage" / "gRive-Workspace"
+    cs_mount.mkdir(parents=True)
+
+    # Pre-existing NFD files before installation across Desktop & CloudStorage
+    desk_nfd = unicodedata.normalize("NFD", "설치전_바탕화면_기획안.docx")
+    desk_nfc = unicodedata.normalize("NFC", "설치전_바탕화면_기획안.docx")
+    cs_nfd = unicodedata.normalize("NFD", "설치전_클라우드_보고서.md")
+    cs_nfc = unicodedata.normalize("NFC", "설치전_클라우드_보고서.md")
+    (boot_home / "Desktop" / desk_nfd).write_text("pre-install desktop", encoding="utf-8")
+    (cs_mount / cs_nfd).write_text("pre-install cloud", encoding="utf-8")
+
+    env_boot = {
+        "GRIVE_HANGUL_GUARD_HOME_DIR": str(boot_home),
+        "GRIVE_HANGUL_GUARD_CONFIG_DIR": str(boot_cfg),
+        "GRIVE_HANGUL_GUARD_STATE_DIR": str(boot_state),
+    }
+
+    # 1. Pre-bootstrap check-permissions MUST report bootstrapped == False
+    pre_perm = run_cmd([str(bundled_helper), "check-permissions", "--json"], extra_env=env_boot)
+    assert pre_perm.returncode == 0, pre_perm.stderr
+    pre_json = json.loads(pre_perm.stdout)
+    assert pre_json["bootstrapped"] is False
+    assert pre_json["all_user_folders_accessible"] is True
+
+    # 2. Execute standalone .app bootstrap (ZERO repo dependency — uses Contents/Resources templates!)
+    res_boot = run_cmd(
+        [str(bundled_helper), "bootstrap", "--bundle-root", str(app_bundle), "--skip-launchctl", "--json"],
+        extra_env=env_boot,
+    )
+    assert res_boot.returncode == 0, f"bootstrap failed: {res_boot.stderr}\n{res_boot.stdout}"
+    receipt = json.loads(res_boot.stdout)
+    assert receipt["initial_scan_completed"] is True
+    assert receipt["initial_scan_fixed"] == 2
+    assert receipt["initial_scan_failed"] == 0
+    assert receipt["quick_actions_installed"] == 2
+    assert receipt["git_core_precompose_unicode"] == "true"
+    assert receipt["zshrc_combining_chars"] is True
+
+    # 3. Verify all bootstrapped artifacts inside fresh user home
+    assert (boot_home / ".local/bin/finder-tools/nfc_watcher").exists()
+    assert (boot_home / ".local/bin/finder-tools/hangulguard_ingress.py").exists()
+    for link_name in ("winzip", "fix-korean-jamo", "nfc-watcher", "grive-scan", "grive-ai-audit", "grive-nfc-text", "hangulguard-ingress"):
+        assert (boot_home / ".local/bin" / link_name).is_symlink(), f"Missing CLI symlink: {link_name}"
+
+    plist_file = boot_home / "Library/LaunchAgents/com.grive.hangulguard.plist"
+    assert plist_file.exists() and str(boot_home) in plist_file.read_text(encoding="utf-8")
+    services = list((boot_home / "Library/Services").glob("*.workflow"))
+    assert len(services) == 2
+
+    # 4. Verify pre-existing NFD files across Desktop & CloudStorage were normalized immediately on install!
+    assert desk_nfc in raw_disk_names(boot_home / "Desktop") and desk_nfd not in raw_disk_names(boot_home / "Desktop")
+    assert cs_nfc in raw_disk_names(cs_mount) and cs_nfd not in raw_disk_names(cs_mount)
+
+    # 5. Post-bootstrap check-permissions MUST report bootstrapped == True & binary_installed == True
+    post_perm = run_cmd([str(bundled_helper), "check-permissions", "--json"], extra_env=env_boot)
+    assert post_perm.returncode == 0
+    post_json = json.loads(post_perm.stdout)
+    assert post_json["bootstrapped"] is True and post_json["binary_installed"] is True
+
+    print("  ✔ [권한 진단] check-permissions --json 설치 전후 상태 전이(bootstrapped False ➔ True) 확인")
+    print("  ✔ [독립 .app 부트스트랩] CLI 7종 · 빠른 동작 2종 · LaunchAgent · Git precompose · Zsh COMBINING_CHARS 자동 세팅")
+    print("  ✔ [즉시 전수 정규화] 설치 직후 기존 바탕화면·CloudStorage NFD 파일 2/2건 순수 NFC 자동 수복 확인")
+    ledger.record_act("ACT_12", "Standalone App Permission Probe & Full-Domain Bootstrap", True)
+    ledger.record_invariant("I_post_install_permission_and_full_bootstrap", True)
+
+
 def emit_audit_receipt():
-    print_header("FINAL: 11-ACT HERMETIC AUDIT RECEIPT")
+    print_header("FINAL: 12-ACT HERMETIC AUDIT RECEIPT")
     total_acts = len(ledger.acts_executed)
     passed_acts = sum(1 for a in ledger.acts_executed if a["success"])
     total_inv = len(ledger.invariants_verified)
@@ -719,10 +800,10 @@ def emit_audit_receipt():
     gc.collect()
     print(f"""
 {BOLD}{MAGENTA}╔════════════════════════════════════════════════════════════════════════════╗
-║          HERMETIC SUBCUTANEOUS SIMULATION v2.1 AUDIT RECEIPT               ║
+║          HERMETIC SUBCUTANEOUS SIMULATION v2.2 AUDIT RECEIPT               ║
 ╚════════════════════════════════════════════════════════════════════════════╝{RESET}
 • Execution Mode      : {GREEN}Subcutaneous In-Process (100% Zero Live Touch incl. SQLite){RESET}
-• Target Binary       : {CYAN}bin/nfc_watcher v2.1.0 (Pure Swift 6.4 Mach-O arm64){RESET}
+• Target Binary       : {CYAN}bin/nfc_watcher v2.2.0 (Pure Swift 6.4 Mach-O arm64){RESET}
 • Total Acts Chain    : {BOLD}{passed_acts}/{total_acts} Acts PASSED{RESET}
 • Invariant Gates     : {BOLD}{passed_inv}/{total_inv} Invariants PASSED (100% Verified){RESET}
 • Execution Time      : {elapsed:.3f}s
@@ -751,6 +832,7 @@ def main():
     act_9_selftest_and_sqlite_ledger(str(binary_path))
     act_10_live_fsevents_daemon(str(binary_path))
     act_11_user_wide_os_boundary_guard(str(binary_path))
+    act_12_post_install_permission_and_bootstrap(project_root)
     emit_audit_receipt()
 
 

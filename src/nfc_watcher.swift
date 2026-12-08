@@ -5,20 +5,26 @@ import SQLite3
 import CryptoKit
 
 // ==============================================================================
-// GriveHangulGuard v2.1.0 — macOS Native AI-Era Unicode Hygiene & Ingress Engine
+// GriveHangulGuard v2.2.0 — macOS Native AI-Era Unicode Hygiene & Ingress Engine
 // - Zero-dependency pure Swift 6.4 binary (POSIX opendir/readdir/lstat/rename)
 // - Immune to APFS exists() optical illusion (verifies raw catalog UTF-8 bytes)
 // - CloudStorage SF_DATALESS (0x40000000) pre-filter + Symlink & Collision guards
 // - True Structural ZIP Rewriter (EOCD -> CD -> LFH): NFD->NFC inside ZIP + 0x0800 + junk strip
 // - Strict NFC-only invariant (NEVER NFKC — preserves 'ㅋㅋㅋ' U+314B & 'E=mc²' U+00B2)
-// - AI Engineering Subcommands: ai-audit, normalize-text, manifest, self-test
-// - Multi-call CLI: daemon, scan, fix, zip, patch-zip, ai-audit, normalize-text, manifest, self-test, history, failures, config
+// - AI Engineering Subcommands: ai-audit, normalize-text, manifest, self-test, check-permissions, bootstrap
+// - Multi-call CLI: daemon, bootstrap, check-permissions, scan, fix, zip, patch-zip, ai-audit, normalize-text, manifest, self-test, history, failures, config
 // ==============================================================================
 
-let ENGINE_VERSION = "2.1.0"
+let ENGINE_VERSION = "2.2.0"
 let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 let fm = FileManager.default
+let isCustomHomeOverride: Bool = {
+    if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_HOME_DIR"], !custom.isEmpty {
+        return true
+    }
+    return false
+}()
 let homeURL: URL = {
     if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_HOME_DIR"], !custom.isEmpty {
         return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
@@ -56,8 +62,11 @@ let configDirURL: URL = {
 let logDir = stateDirURL
 let logFileURL = logDir.appendingPathComponent("nfc_watcher.log")
 let dbFileURL = logDir.appendingPathComponent("hangul_guard.db")
+let daemonHealthFileURL = logDir.appendingPathComponent("daemon_health.json")
 let configDir = configDirURL
 let configFileURL = configDir.appendingPathComponent("watcher_config.json")
+let bootstrapStateFileURL = configDir.appendingPathComponent("bootstrap_state.json")
+let launchAgentLabel = "com.grive.hangulguard"
 
 let suppressNotifications: Bool = {
     let v = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_NO_NOTIFY"]?.lowercased() ?? ""
@@ -1333,9 +1342,11 @@ func runFixCommand(args: [String]) {
 
 // MARK: - Subcommand: Scan (Deep Recursive Full Normalizer with Audit DB)
 
-func runScanCommand(args: [String]) {
+@discardableResult
+func runScanCommand(args: [String]) -> (scanned: Int, fixed: Int, failed: Int, datalessSkipped: Int) {
     var isDryRun = false
     var isGuiProgress = false
+    var isQuiet = false
     var targetPaths = [String]()
 
     for arg in args {
@@ -1343,6 +1354,8 @@ func runScanCommand(args: [String]) {
             isDryRun = true
         } else if arg == "--gui-progress" {
             isGuiProgress = true
+        } else if arg == "--quiet" || arg == "-q" {
+            isQuiet = true
         } else {
             targetPaths.append(arg)
         }
@@ -1352,7 +1365,7 @@ func runScanCommand(args: [String]) {
         targetPaths = loadMonitoredPaths()
     }
 
-    if !isGuiProgress {
+    if !isGuiProgress && !isQuiet {
         print("============================================================")
         print("  🔍 Grive한글가드 v\(ENGINE_VERSION): POSIX 전수 스캔 & 감사 장부 기록")
         if isDryRun {
@@ -1374,14 +1387,14 @@ func runScanCommand(args: [String]) {
             if isGuiProgress {
                 print("[STREAM:ERROR:경로가 존재하지 않습니다: \(path)]")
                 fflush(stdout)
-            } else {
+            } else if !isQuiet {
                 print("❌ 경로가 존재하지 않습니다: \(path)")
             }
             continue
         }
 
         let sessionId = AuditDatabase.shared.startSession(targetPath: path, isDryRun: isDryRun)
-        if !isGuiProgress {
+        if !isGuiProgress && !isQuiet {
             print("\n📂 대상 디렉터리: \(path) (세션: \(sessionId.prefix(8)))")
         }
 
@@ -1395,7 +1408,7 @@ func runScanCommand(args: [String]) {
                     print("[STREAM:COLLECT:\(count):\(currPath)]")
                     fflush(stdout)
                 }
-            } else if count % 500 == 0 {
+            } else if !isQuiet && count % 500 == 0 {
                 print("\r  📂 \(count)개 파일 탐색 중...", terminator: "")
                 fflush(stdout)
             }
@@ -1440,7 +1453,7 @@ func runScanCommand(args: [String]) {
                     if isGuiProgress {
                         print("[STREAM:CONVERTED:\(name):\(nfc):\(p)]")
                         fflush(stdout)
-                    } else {
+                    } else if !isQuiet {
                         print("\r  🔍 [발견] '\(name)' ➔ '\(nfc)'")
                     }
                 } else {
@@ -1452,7 +1465,7 @@ func runScanCommand(args: [String]) {
                         if isGuiProgress {
                             print("[STREAM:CONVERTED:\(name):\(nfc):\(p)]")
                             fflush(stdout)
-                        } else {
+                        } else if !isQuiet {
                             print("\r  ✅ [수복] '\(name)' ➔ '\(nfc)'")
                         }
                     case .failed(let reason):
@@ -1461,7 +1474,7 @@ func runScanCommand(args: [String]) {
                         if isGuiProgress {
                             print("[STREAM:FAILED:\(name):\(reason):\(p)]")
                             fflush(stdout)
-                        } else {
+                        } else if !isQuiet {
                             print("\r  ❌ [실패] '\(name)' (\(reason))")
                         }
                     default:
@@ -1469,7 +1482,7 @@ func runScanCommand(args: [String]) {
                     }
                 }
             }
-            if !isGuiProgress && idx % 200 == 0 {
+            if !isGuiProgress && !isQuiet && idx % 200 == 0 {
                 print("\r  🔍 \(totalScanned)/\(collected.count)개 항목 검사 중 (수복: \(totalFixed)건, 실패: \(totalFailed)건)...", terminator: "")
                 fflush(stdout)
             }
@@ -1489,7 +1502,7 @@ func runScanCommand(args: [String]) {
     if isGuiProgress {
         print("[STREAM:DONE:\(duration):\(totalScanned):\(totalFixed):\(totalFailed)]")
         fflush(stdout)
-    } else {
+    } else if !isQuiet {
         print("\n============================================================")
         print("  🎉 스캔 완료 (\(duration)초) | 검사: \(totalScanned)개 | ✅ 수복: \(totalFixed)개 | ❌ 실패: \(totalFailed)개 | ☁️ Dataless 건너뜀: \(totalDatalessSkipped)개")
         if totalFailed > 0 {
@@ -1498,13 +1511,14 @@ func runScanCommand(args: [String]) {
         print("============================================================")
     }
 
-    if !isDryRun && !isGuiProgress {
+    if !isDryRun && !isGuiProgress && !isQuiet {
         showNotification(
             title: "기존 파일 자모 전수 수복 완료",
             subtitle: "성공: \(totalFixed)건 / 실패: \(totalFailed)건",
             message: "검사 항목: \(totalScanned)개 (소요시간: \(duration)초)"
         )
     }
+    return (totalScanned, totalFixed, totalFailed, totalDatalessSkipped)
 }
 
 // MARK: - NEW Subcommand: AI Pipeline Audit (ai-audit)
@@ -2534,6 +2548,7 @@ func runDaemonCommand() {
     }
 
     log("FSEventStream(s) successfully bound immediately.")
+    writeDaemonHealthSnapshot(monitoredPaths: pathsToWatch)
     let customNarrowTargets = pathsToWatch
         .map { stripTrailingSlash($0) }
         .filter { $0 != cleanHomePath && $0 != homeCloudStoragePath }
@@ -2642,6 +2657,563 @@ func runConfigCommand(args: [String]) {
     print("사용법: nfc_watcher config [reset-default | set auto_clean_zip true|false | add-path <dir> | remove-path <dir> | fix-git]")
 }
 
+// MARK: - Subcommands: TCC Permissions Probe & Post-Install Auto-Bootstrap
+
+func probeDirAccessState(_ path: String) -> String {
+    guard posixLstat(path) != nil else { return "not_present" }
+    if let dir = path.withCString({ opendir($0) }) {
+        closedir(dir)
+        return "granted"
+    }
+    let code = errno
+    if code == EPERM || code == EACCES {
+        return "denied"
+    }
+    return "error_\(code)"
+}
+
+func probeFullDiskAccessState() -> (granted: Bool, sentinel: String) {
+    let dirSentinels = [
+        "\(homeLibraryPath)/Safari",
+        "\(homeLibraryPath)/Mail",
+        "\(homeLibraryPath)/Messages"
+    ]
+    var checkedAny = false
+    var firstDenied = ""
+
+    for s in dirSentinels {
+        guard posixLstat(s) != nil else { continue }
+        checkedAny = true
+        let st = probeDirAccessState(s)
+        if st == "granted" {
+            return (true, s)
+        }
+        if firstDenied.isEmpty { firstDenied = s }
+    }
+
+    if !isCustomHomeOverride {
+        let sysTcc = "/Library/Application Support/com.apple.TCC/TCC.db"
+        if posixLstat(sysTcc) != nil {
+            checkedAny = true
+            let fd = sysTcc.withCString { open($0, O_RDONLY) }
+            if fd >= 0 {
+                close(fd)
+                return (true, sysTcc)
+            }
+            if firstDenied.isEmpty { firstDenied = sysTcc }
+        }
+    }
+
+    if checkedAny {
+        return (false, firstDenied)
+    }
+
+    // Fallback when sentinels do not exist on disk (e.g., fresh account or isolated sandbox)
+    let userFolders = [
+        "\(cleanHomePath)/Desktop",
+        "\(cleanHomePath)/Documents",
+        "\(cleanHomePath)/Downloads",
+        homeCloudStoragePath
+    ]
+    for f in userFolders {
+        if probeDirAccessState(f) == "denied" {
+            return (false, f)
+        }
+    }
+    return (true, "user_folders_fallback")
+}
+
+func probeProtectedFoldersAccess() -> [String: String] {
+    return [
+        "desktop": probeDirAccessState("\(cleanHomePath)/Desktop"),
+        "documents": probeDirAccessState("\(cleanHomePath)/Documents"),
+        "downloads": probeDirAccessState("\(cleanHomePath)/Downloads"),
+        "cloud_storage": probeDirAccessState(homeCloudStoragePath)
+    ]
+}
+
+func writeDaemonHealthSnapshot(monitoredPaths: [String]) {
+    let fda = probeFullDiskAccessState()
+    let folders = probeProtectedFoldersAccess()
+    let allAccessible = !folders.values.contains("denied")
+    let payload: [String: Any] = [
+        "schema": "grive-hangul-guard.daemon-health.v2",
+        "daemon_pid": Int(getpid()),
+        "engine_version": ENGINE_VERSION,
+        "fda_granted": fda.granted,
+        "fda_sentinel": fda.sentinel,
+        "folders": folders,
+        "all_user_folders_accessible": allAccessible,
+        "monitored_paths": monitoredPaths,
+        "checked_at": isoNow()
+    ]
+    if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
+        try? fm.createDirectory(at: logDir, withIntermediateDirectories: true)
+        try? data.write(to: daemonHealthFileURL)
+    }
+}
+
+func queryLaunchctlDaemonPID() -> Int32? {
+    if isCustomHomeOverride { return nil }
+    let task = Process()
+    let pipe = Pipe()
+    task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    task.arguments = ["list"]
+    task.standardOutput = pipe
+    task.standardError = FileHandle.nullDevice
+    do {
+        try task.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        if let out = String(data: data, encoding: .utf8) {
+            for line in out.split(separator: "\n") {
+                if line.contains(launchAgentLabel) {
+                    let cols = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                    if let first = cols.first, first != "-", let pid = Int32(first), pid > 0 {
+                        return pid
+                    }
+                }
+            }
+        }
+    } catch {}
+    return nil
+}
+
+func checkZshrcCombiningChars() -> Bool {
+    let zshrcPath = "\(cleanHomePath)/.zshrc"
+    guard let txt = try? String(contentsOfFile: zshrcPath, encoding: .utf8) else { return false }
+    return txt.contains("COMBINING_CHARS")
+}
+
+func queryGitPrecomposeForCurrentHome() -> String {
+    let task = Process()
+    let pipe = Pipe()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    task.arguments = ["config", "--global", "--get", "core.precomposeUnicode"]
+    var env = ProcessInfo.processInfo.environment
+    env["HOME"] = cleanHomePath
+    task.environment = env
+    task.standardOutput = pipe
+    task.standardError = FileHandle.nullDevice
+    do {
+        try task.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        if let out = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           !out.isEmpty {
+            return out
+        }
+    } catch {}
+    return "unset"
+}
+
+func collectPermissionsAndBootstrapSnapshot() -> [String: Any] {
+    let fda = probeFullDiskAccessState()
+    let folders = probeProtectedFoldersAccess()
+    let allFoldersOk = !folders.values.contains("denied")
+    let livePid = queryLaunchctlDaemonPID()
+    let daemonRunning = (livePid != nil)
+
+    var daemonHealth = [String: Any]()
+    var daemonFdaGranted = fda.granted
+    if fm.fileExists(atPath: daemonHealthFileURL.path),
+       let data = try? Data(contentsOf: daemonHealthFileURL),
+       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        daemonHealth = json
+        if daemonRunning, let dFda = json["fda_granted"] as? Bool {
+            daemonFdaGranted = dFda
+        }
+    }
+
+    var bootstrapDict = [String: Any]()
+    var isBootstrapped = false
+    if fm.fileExists(atPath: bootstrapStateFileURL.path),
+       let data = try? Data(contentsOf: bootstrapStateFileURL),
+       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        bootstrapDict = json
+        isBootstrapped = (json["initial_scan_completed"] as? Bool) ?? true
+    }
+
+    let targetBin = "\(cleanHomePath)/.local/bin/finder-tools/nfc_watcher"
+    let binaryInstalled = fm.isExecutableFile(atPath: targetBin)
+
+    return [
+        "schema": "grive-hangul-guard.permissions.v2",
+        "engine_version": ENGINE_VERSION,
+        "timestamp": isoNow(),
+        "caller_fda_granted": fda.granted,
+        "caller_fda_sentinel": fda.sentinel,
+        "daemon_fda_granted": daemonFdaGranted,
+        "folders": folders,
+        "all_user_folders_accessible": allFoldersOk,
+        "binary_installed": binaryInstalled,
+        "daemon_running": daemonRunning,
+        "daemon_pid": Int(livePid ?? 0),
+        "daemon_health": daemonHealth,
+        "bootstrapped": isBootstrapped,
+        "bootstrap_state": bootstrapDict,
+        "git_core_precompose_unicode": queryGitPrecomposeForCurrentHome(),
+        "zshrc_combining_chars": checkZshrcCombiningChars(),
+        "watch_paths": loadMonitoredPaths()
+    ]
+}
+
+func runCheckPermissionsCommand(args: [String]) {
+    let jsonOut = args.contains("--json")
+    let snap = collectPermissionsAndBootstrapSnapshot()
+    if jsonOut {
+        if let data = try? JSONSerialization.data(withJSONObject: snap, options: [.prettyPrinted, .sortedKeys]),
+           let str = String(data: data, encoding: .utf8) {
+            print(str)
+        }
+        return
+    }
+    let fda = snap["caller_fda_granted"] as? Bool ?? false
+    let dFda = snap["daemon_fda_granted"] as? Bool ?? false
+    let allFolders = snap["all_user_folders_accessible"] as? Bool ?? false
+    let dRun = snap["daemon_running"] as? Bool ?? false
+    let dPid = snap["daemon_pid"] as? Int ?? 0
+    let boot = snap["bootstrapped"] as? Bool ?? false
+    let gitP = snap["git_core_precompose_unicode"] as? String ?? "unset"
+    let zshC = snap["zshrc_combining_chars"] as? Bool ?? false
+    print("════════════════════════════════════════════════════════════════════════════")
+    print("  🔐 Grive한글가드 v\(ENGINE_VERSION) — 권한 승인 및 부트스트랩 상태 진단")
+    print("════════════════════════════════════════════════════════════════════════════")
+    print("  • 전체 디스크 접근(FDA) : \(fda ? "✅ 승인됨" : "⚠️ 미승인 (시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한)")")
+    print("  • 상주 데몬 FDA 상태    : \(dFda ? "✅ 승인됨" : "⚠️ 미확인/미승인")")
+    print("  • 사용자 보호 폴더 접근 : \(allFolders ? "✅ 전체 허용 (Desktop/Documents/Downloads/CloudStorage)" : "⚠️ 일부 폴더 권한 필요")")
+    print("  • 상주 데몬 가동 상태   : \(dRun ? "✅ 가동 중 (PID \(dPid))" : "⚠️ 미가동")")
+    print("  • 초기 부트스트랩 완료  : \(boot ? "✅ 완료" : "⚠️ 미완료 ('nfc_watcher bootstrap' 실행 권장)")")
+    print("  • Git precomposeUnicode : \(gitP) | zsh COMBINING_CHARS: \(zshC)")
+    print("  • 감시 영역             : \(snap["watch_paths"] ?? [])")
+    print("════════════════════════════════════════════════════════════════════════════")
+}
+
+let embeddedLaunchAgentPlistTemplate = """
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>Label</key>
+\t<string>com.grive.hangulguard</string>
+\t<key>ProgramArguments</key>
+\t<array>
+\t\t<string>{{HOME}}/.local/bin/finder-tools/nfc_watcher</string>
+\t</array>
+\t<key>RunAtLoad</key>
+\t<true/>
+\t<key>KeepAlive</key>
+\t<true/>
+\t<key>ProcessType</key>
+\t<string>Interactive</string>
+\t<key>LowPriorityIO</key>
+\t<false/>
+\t<key>StandardOutPath</key>
+\t<string>{{HOME}}/.local/state/finder-tools/launchd_out.log</string>
+\t<key>StandardErrorPath</key>
+\t<string>{{HOME}}/.local/state/finder-tools/launchd_err.log</string>
+</dict>
+</plist>
+"""
+
+func resolveCurrentExecutablePath() -> String {
+    var size = UInt32(MAXPATHLEN)
+    var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    if _NSGetExecutablePath(&buf, &size) == 0 {
+        let raw = String(cString: buf)
+        return URL(fileURLWithPath: raw).resolvingSymlinksInPath().path
+    }
+    return URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().path
+}
+
+func runGitGlobalConfig(key: String, value: String) {
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    task.arguments = ["config", "--global", key, value]
+    var env = ProcessInfo.processInfo.environment
+    env["HOME"] = cleanHomePath
+    task.environment = env
+    task.standardOutput = FileHandle.nullDevice
+    task.standardError = FileHandle.nullDevice
+    try? task.run()
+    task.waitUntilExit()
+}
+
+func runBootstrapCommand(args: [String]) {
+    var skipLaunchctl = false
+    var skipInitialScan = false
+    var guiProgress = false
+    var jsonOut = false
+    var bundleRoot: String? = nil
+
+    var idx = 0
+    while idx < args.count {
+        let arg = args[idx]
+        if arg == "--skip-launchctl" {
+            skipLaunchctl = true
+        } else if arg == "--skip-initial-scan" {
+            skipInitialScan = true
+        } else if arg == "--gui-progress" {
+            guiProgress = true
+        } else if arg == "--json" {
+            jsonOut = true
+        } else if arg == "--bundle-root" && idx + 1 < args.count {
+            bundleRoot = (args[idx + 1] as NSString).expandingTildeInPath
+            idx += 1
+        }
+        idx += 1
+    }
+
+    let emitStep: (Int, String) -> Void = { step, msg in
+        if guiProgress {
+            print("[STREAM:BOOTSTRAP_STEP:\(step):\(msg)]")
+            fflush(stdout)
+        } else if !jsonOut {
+            print("  [\(step)/5] \(msg)")
+        }
+    }
+
+    if !guiProgress && !jsonOut {
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  🚀 Grive한글가드 v\(ENGINE_VERSION) — 전체 사용자 영역 자동 부트스트래핑 & 초기 NFC 정규화")
+        print("════════════════════════════════════════════════════════════════════════════")
+    }
+
+    let selfExec = resolveCurrentExecutablePath()
+    let execDir = (selfExec as NSString).deletingLastPathComponent
+    // Infer bundleRoot if running from Contents/Helpers/nfc_watcher or <repo>/bin/nfc_watcher
+    let inferredRoot: String = {
+        if let br = bundleRoot, !br.isEmpty { return stripTrailingSlash(br) }
+        if execDir.hasSuffix("/Contents/Helpers") {
+            return ((execDir as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
+        }
+        return (execDir as NSString).deletingLastPathComponent
+    }()
+
+    // [1/5] Install binaries & CLI symlinks
+    emitStep(1, "네이티브 엔진·Python SDK 및 터미널 CLI 심볼릭 링크(7종) 설치 중...")
+    let targetBinDir = "\(cleanHomePath)/.local/bin/finder-tools"
+    let localBinDir = "\(cleanHomePath)/.local/bin"
+    let servicesTargetDir = "\(homeLibraryPath)/Services"
+    for d in [targetBinDir, localBinDir, logDir.path, configDir.path, servicesTargetDir] {
+        try? fm.createDirectory(atPath: d, withIntermediateDirectories: true)
+    }
+
+    let installedWatcher = "\(targetBinDir)/nfc_watcher"
+    if URL(fileURLWithPath: selfExec).resolvingSymlinksInPath().path != URL(fileURLWithPath: installedWatcher).resolvingSymlinksInPath().path {
+        let tmpBin = "\(targetBinDir)/.__nfc_tmp_bootstrap_bin"
+        try? fm.removeItem(atPath: tmpBin)
+        try? fm.copyItem(atPath: selfExec, toPath: tmpBin)
+        _ = tmpBin.withCString { chmod($0, mode_t(0o755)) }
+        _ = tmpBin.withCString { src in installedWatcher.withCString { dst in rename(src, dst) } }
+    }
+
+    let ingressCandidates = [
+        "\(inferredRoot)/Contents/Resources/hangulguard_ingress.py",
+        "\(inferredRoot)/src/hangulguard_ingress.py",
+        "\(execDir)/hangulguard_ingress.py"
+    ]
+    let installedIngress = "\(targetBinDir)/hangulguard_ingress.py"
+    for cand in ingressCandidates {
+        if fm.fileExists(atPath: cand) {
+            if URL(fileURLWithPath: cand).resolvingSymlinksInPath().path != URL(fileURLWithPath: installedIngress).resolvingSymlinksInPath().path {
+                try? fm.removeItem(atPath: installedIngress)
+                try? fm.copyItem(atPath: cand, toPath: installedIngress)
+                _ = installedIngress.withCString { chmod($0, mode_t(0o755)) }
+            }
+            break
+        }
+    }
+
+    let cliLinks = ["winzip", "fix-korean-jamo", "nfc-watcher", "grive-scan", "grive-ai-audit", "grive-nfc-text"]
+    for linkName in cliLinks {
+        let linkPath = "\(localBinDir)/\(linkName)"
+        _ = linkPath.withCString { unlink($0) }
+        try? fm.createSymbolicLink(atPath: linkPath, withDestinationPath: installedWatcher)
+    }
+    if fm.fileExists(atPath: installedIngress) {
+        let ingressLink = "\(localBinDir)/hangulguard-ingress"
+        _ = ingressLink.withCString { unlink($0) }
+        try? fm.createSymbolicLink(atPath: ingressLink, withDestinationPath: installedIngress)
+    }
+
+    // [2/5] Install Finder Quick Actions (.workflow)
+    emitStep(2, "Finder 우클릭 빠른 동작(한글 자모 결합 / 윈도우 호환 압축) 등록 중...")
+    var quickActionsInstalled = 0
+    let repoServicesDir = "\(inferredRoot)/services"
+    let bundledQuickActionsDir = "\(inferredRoot)/Contents/Resources/QuickActions"
+    if let items = try? fm.contentsOfDirectory(atPath: repoServicesDir) {
+        for item in items where item.hasSuffix(".workflow") {
+            let srcWf = "\(repoServicesDir)/\(item)"
+            let dstWf = "\(servicesTargetDir)/\(item)"
+            try? fm.removeItem(atPath: dstWf)
+            if (try? fm.copyItem(atPath: srcWf, toPath: dstWf)) != nil {
+                let wflowDoc = "\(dstWf)/Contents/document.wflow"
+                if let xml = try? String(contentsOfFile: wflowDoc, encoding: .utf8) {
+                    let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+                    try? rendered.write(toFile: wflowDoc, atomically: true, encoding: .utf8)
+                }
+                quickActionsInstalled += 1
+            }
+        }
+    } else if let items = try? fm.contentsOfDirectory(atPath: bundledQuickActionsDir) {
+        for item in items where !item.hasPrefix(".") {
+            let srcDir = "\(bundledQuickActionsDir)/\(item)"
+            let infoXml = "\(srcDir)/workflow_info.xml"
+            let docXml = "\(srcDir)/document.wflow.xml"
+            guard fm.fileExists(atPath: infoXml) && fm.fileExists(atPath: docXml) else { continue }
+            let dstContents = "\(servicesTargetDir)/\(item).workflow/Contents"
+            try? fm.removeItem(atPath: "\(servicesTargetDir)/\(item).workflow")
+            try? fm.createDirectory(atPath: dstContents, withIntermediateDirectories: true)
+            try? fm.copyItem(atPath: infoXml, toPath: "\(dstContents)/Info.plist")
+            if let xml = try? String(contentsOfFile: docXml, encoding: .utf8) {
+                let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+                try? rendered.write(toFile: "\(dstContents)/document.wflow", atomically: true, encoding: .utf8)
+            }
+            quickActionsInstalled += 1
+        }
+    }
+    if !isCustomHomeOverride && quickActionsInstalled > 0 {
+        let pbs = Process()
+        pbs.executableURL = URL(fileURLWithPath: "/System/Library/CoreServices/pbs")
+        pbs.arguments = ["-update"]
+        pbs.standardOutput = FileHandle.nullDevice
+        pbs.standardError = FileHandle.nullDevice
+        try? pbs.run()
+        pbs.waitUntilExit()
+    }
+
+    // [3/5] Configure User-Wide Default Scope ($HOME + ~/Library/CloudStorage), Git, and Zsh
+    emitStep(3, "전체 사용자 영역 기본값($HOME + CloudStorage), Git NFC, Zsh 터미널 표준 설정 중...")
+    let defaultPaths = defaultWatchPaths()
+    saveConfig(WatcherConfig(watchPaths: defaultPaths, autoCleanZip: true))
+    runGitGlobalConfig(key: "core.precomposeUnicode", value: "true")
+    runGitGlobalConfig(key: "core.quotepath", value: "false")
+
+    let zshrcPath = "\(cleanHomePath)/.zshrc"
+    var zshContent = (try? String(contentsOfFile: zshrcPath, encoding: .utf8)) ?? ""
+    var zshMutated = false
+    if !zshContent.contains("COMBINING_CHARS") {
+        if !zshContent.isEmpty && !zshContent.hasSuffix("\n") { zshContent += "\n" }
+        zshContent += "\n# GriveHangulGuard macOS Hangul NFD terminal rendering hygiene\nsetopt COMBINING_CHARS\n"
+        zshMutated = true
+    }
+    if !zshContent.contains(".local/bin") {
+        if !zshContent.hasSuffix("\n") { zshContent += "\n" }
+        zshContent += "export PATH=\"$HOME/.local/bin:$PATH\"\n"
+        zshMutated = true
+    }
+    if zshMutated {
+        try? zshContent.write(toFile: zshrcPath, atomically: true, encoding: .utf8)
+    }
+
+    // [4/5] Bootstrap or Respawn LaunchAgent Daemon for Future Real-Time NFC Protection
+    emitStep(4, "향후 생성 파일 상시 NFC 보호를 위한 실시간 데몬 부트스트래핑 중...")
+    var daemonAction = "skipped"
+    let plistTemplateCandidates = [
+        "\(inferredRoot)/Contents/Resources/com.grive.hangulguard.plist.template",
+        "\(inferredRoot)/launchd/com.grive.hangulguard.plist.template"
+    ]
+    var rawPlistTemplate = embeddedLaunchAgentPlistTemplate
+    for cand in plistTemplateCandidates {
+        if let txt = try? String(contentsOfFile: cand, encoding: .utf8), !txt.isEmpty {
+            rawPlistTemplate = txt
+            break
+        }
+    }
+    let renderedPlist = rawPlistTemplate.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+    let launchAgentsDir = "\(homeLibraryPath)/LaunchAgents"
+    let plistTarget = "\(launchAgentsDir)/\(launchAgentLabel).plist"
+
+    if isCustomHomeOverride {
+        try? fm.createDirectory(atPath: launchAgentsDir, withIntermediateDirectories: true)
+        try? renderedPlist.write(toFile: plistTarget, atomically: true, encoding: .utf8)
+        daemonAction = "staged_in_custom_home"
+    } else if !skipLaunchctl {
+        if let existingPid = queryLaunchctlDaemonPID(), fm.fileExists(atPath: plistTarget) {
+            _ = kill(existingPid, SIGTERM)
+            daemonAction = "respawned_keepalive_pid_\(existingPid)"
+        } else {
+            try? fm.createDirectory(atPath: launchAgentsDir, withIntermediateDirectories: true)
+            try? renderedPlist.write(toFile: plistTarget, atomically: true, encoding: .utf8)
+            let uid = getuid()
+            let bootTask = Process()
+            bootTask.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            bootTask.arguments = ["bootstrap", "gui/\(uid)", plistTarget]
+            bootTask.standardOutput = FileHandle.nullDevice
+            bootTask.standardError = FileHandle.nullDevice
+            try? bootTask.run()
+            bootTask.waitUntilExit()
+            if bootTask.terminationStatus != 0 {
+                let loadTask = Process()
+                loadTask.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+                loadTask.arguments = ["load", "-w", plistTarget]
+                loadTask.standardOutput = FileHandle.nullDevice
+                loadTask.standardError = FileHandle.nullDevice
+                try? loadTask.run()
+                loadTask.waitUntilExit()
+            }
+            daemonAction = "bootstrapped_launchd"
+        }
+    }
+
+    // [5/5] Immediate Retroactive Full-Domain NFC Normalization
+    var scanSummary = (scanned: 0, fixed: 0, failed: 0, datalessSkipped: 0)
+    if !skipInitialScan {
+        emitStep(5, "설치 직후 기존 전체 사용자 영역($HOME + CloudStorage 내부) 전수 NFC 정규화 진행 중...")
+        var scanArgs = [String]()
+        if guiProgress {
+            scanArgs.append("--gui-progress")
+        } else if jsonOut {
+            scanArgs.append("--quiet")
+        }
+        scanSummary = runScanCommand(args: scanArgs)
+    } else {
+        emitStep(5, "초기 전수 스캔 생략됨 (--skip-initial-scan)")
+    }
+
+    let permSnap = collectPermissionsAndBootstrapSnapshot()
+    let receipt: [String: Any] = [
+        "schema": "grive-hangul-guard.bootstrap.v2",
+        "bootstrapped_version": ENGINE_VERSION,
+        "completed_at": isoNow(),
+        "watch_paths": defaultPaths,
+        "auto_clean_zip": true,
+        "quick_actions_installed": quickActionsInstalled,
+        "daemon_action": daemonAction,
+        "initial_scan_completed": !skipInitialScan,
+        "initial_scan_entries": scanSummary.scanned,
+        "initial_scan_fixed": scanSummary.fixed,
+        "initial_scan_failed": scanSummary.failed,
+        "initial_scan_dataless_skipped": scanSummary.datalessSkipped,
+        "fda_granted": permSnap["caller_fda_granted"] as? Bool ?? false,
+        "all_user_folders_accessible": permSnap["all_user_folders_accessible"] as? Bool ?? false,
+        "git_core_precompose_unicode": permSnap["git_core_precompose_unicode"] as? String ?? "unset",
+        "zshrc_combining_chars": permSnap["zshrc_combining_chars"] as? Bool ?? false
+    ]
+    if let rData = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]) {
+        try? fm.createDirectory(at: configDir, withIntermediateDirectories: true)
+        try? rData.write(to: bootstrapStateFileURL)
+    }
+
+    if guiProgress {
+        print("[STREAM:BOOTSTRAP_COMPLETE:\(scanSummary.scanned):\(scanSummary.fixed):\(scanSummary.failed)]")
+        fflush(stdout)
+    } else if jsonOut {
+        if let rData = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
+           let str = String(data: rData, encoding: .utf8) {
+            print(str)
+        }
+    } else {
+        print("════════════════════════════════════════════════════════════════════════════")
+        print("  ✅ 부트스트랩 및 전체 영역 NFC 정규화 세팅 완료!")
+        print("     • 감시 경로 : \(defaultPaths)")
+        print("     • 초기 수복 : 검사 \(scanSummary.scanned)개 중 NFD \(scanSummary.fixed)건 수복 (실패 \(scanSummary.failed)건)")
+        print("     • 상시 보호 : 향후 생성되는 모든 파일·ZIP이 실시간 Strict NFC로 유지됩니다.")
+        print("════════════════════════════════════════════════════════════════════════════")
+    }
+}
+
 // MARK: - Entry Point Router (Multi-call Binary Support)
 
 func main() {
@@ -2681,6 +3253,10 @@ func main() {
     switch subcommand {
     case "daemon":
         runDaemonCommand()
+    case "bootstrap", "--bootstrap":
+        runBootstrapCommand(args: remainingArgs)
+    case "check-permissions", "--check-permissions", "permissions":
+        runCheckPermissionsCommand(args: remainingArgs)
     case "fix", "--fix":
         runFixCommand(args: remainingArgs)
     case "scan", "--scan":
@@ -2712,7 +3288,9 @@ func main() {
         print("""
         GriveHangulGuard v\(ENGINE_VERSION) — macOS AI-Era Unicode Hygiene & Ingress Engine
         Usage:
-          nfc_watcher [daemon]                       Run real-time FSEvents NFC normalizer
+          nfc_watcher [daemon]                       Run real-time FSEvents + kqueue NFC normalizer
+          nfc_watcher bootstrap [options]            One-shot system bootstrap + full-domain NFC normalization
+          nfc_watcher check-permissions [--json]     Verify Full Disk Access, protected folders & bootstrap state
           nfc_watcher scan [paths...] [--dry-run]    Deep POSIX bottom-up scan & recovery (SF_DATALESS safe)
           nfc_watcher ai-audit [paths...] [--content] [--json] [--strict]
                                                      Audit filenames, RAG/prompt text, NFKC traps & Git precompose

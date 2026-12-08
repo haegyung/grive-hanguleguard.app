@@ -18,12 +18,19 @@ CYAN="\033[0;36m"
 RED="\033[0;31m"
 RESET="\033[0m"
 
+SKIP_INITIAL_SCAN=false
+for arg in "$@"; do
+    if [[ "$arg" == "--skip-initial-scan" ]]; then
+        SKIP_INITIAL_SCAN=true
+    fi
+done
+
 clear 2>/dev/null || true
 
 echo -e "${CYAN}${BOLD}"
 echo "╔════════════════════════════════════════════════════════════════════════════╗"
-echo "║             🍏 Grive한글가드 (GriveHangulGuard) 올인원 설치기              ║"
-echo "║             macOS 한글 자모 분리 방지 및 실시간 수복 관리자                ║"
+echo "║          🍏 Grive한글가드 (GriveHangulGuard v2.2) 올인원 부트스트래퍼      ║"
+echo "║     설치 직후 권한 승인 · 전체 영역 초기 NFC 정규화 · 상시 실시간 보호     ║"
 echo "╚════════════════════════════════════════════════════════════════════════════╝"
 echo -e "${RESET}"
 
@@ -42,10 +49,10 @@ echo ""
 
 # Permission Briefing
 echo -e "${YELLOW}${BOLD}📋 [사전 안내] 설치 중 필요한 시스템 권한 및 등록 항목:${RESET}"
-echo -e " 1. ${BOLD}백그라운드 항목 등록:${RESET} 맥 로그인 시 실시간 감시 데몬이 자동 실행됩니다."
-echo -e "    (macOS 13+에서는 'Grive한글가드 백그라운드 항목 추가됨' 시스템 알림이 뜰 수 있습니다)"
-echo -e " 2. ${BOLD}폴더 감시 접근:${RESET} 사용자 전체 영역(\$HOME + ~/Library/CloudStorage 내부)의 한글 파일명을 감지합니다 (~/Library 시스템·숨김 캐시·마운트 루트 자동 보호)."
-echo -e " 3. ${BOLD}Finder 빠른 동작:${RESET} 마우스 우클릭 메뉴에 단축 도구가 등록됩니다."
+echo -e " 1. ${BOLD}전체 디스크 접근 권한 (권장):${RESET} 사용자 전체 영역(\$HOME + ~/Library/CloudStorage) 및 외장 드라이브를 팝업 없이 보호합니다."
+echo -e " 2. ${BOLD}백그라운드 항목 등록:${RESET} 맥 로그인 시 실시간 감시 데몬이 자동 실행됩니다."
+echo -e " 3. ${BOLD}설치 직후 전체 영역 전수 수복:${RESET} 이미 분리된 기존 한글 파일명을 즉시 완성형(NFC)으로 일괄 결합하고 향후 생성 파일도 상시 보호합니다."
+echo -e " 4. ${BOLD}Finder 빠른 동작 & Git/Zsh 표준:${RESET} 우클릭 단축 도구와 Git precomposeUnicode · Zsh COMBINING_CHARS가 자동 설정됩니다."
 echo ""
 echo -e "${CYAN}----------------------------------------------------------------------------${RESET}"
 sleep 1
@@ -115,81 +122,52 @@ fi
 echo ""
 
 # ------------------------------------------------------------------------------
-# [Step 3/6] CLI 심볼릭 링크 등록 (BusyBox Multi-call)
+# [Step 3/6] macOS GUI 앱(/Applications) 설치 및 TCC 권한 승인 확인
 # ------------------------------------------------------------------------------
-echo -e "${BOLD}[단계 3/6] 🔗 터미널 CLI 명령어 연결 중 (~/.local/bin)...${RESET}"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/winzip"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/fix-korean-jamo"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/nfc-watcher"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-scan"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-ai-audit"
-ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-nfc-text"
-if [[ -f "$PROJECT_DIR/src/hangulguard_ingress.py" ]]; then
-    cp "$PROJECT_DIR/src/hangulguard_ingress.py" "$TARGET_BIN_DIR/hangulguard_ingress.py"
-    chmod +x "$TARGET_BIN_DIR/hangulguard_ingress.py"
-    ln -sf "$TARGET_BIN_DIR/hangulguard_ingress.py" "$LOCAL_BIN/hangulguard-ingress"
+echo -e "${BOLD}[단계 3/6] 🔐 GUI 앱 설치 및 macOS 권한 승인 확인...${RESET}"
+if [[ -d "$PROJECT_DIR/GriveHangulGuard.app" ]] && [[ -w "/Applications" ]]; then
+    rm -rf "/Applications/GriveHangulGuard.app"
+    /usr/bin/ditto "$PROJECT_DIR/GriveHangulGuard.app" "/Applications/GriveHangulGuard.app"
+    echo -e "  ${GREEN}✔${RESET} /Applications/GriveHangulGuard.app 설치 완료"
 fi
-echo -e "  ${GREEN}✔${RESET} 명령어 심볼릭 링크 생성 완료:"
-echo -e "     • ${CYAN}winzip${RESET}            : 윈도우·AI 호환 클린 ZIP 압축 (NFC + 0x0800)"
-echo -e "     • ${CYAN}fix-korean-jamo${RESET}   : 한글 자모 일괄 복구"
-echo -e "     • ${CYAN}nfc-watcher${RESET}       : 실시간 데몬·ZIP 패치·자가 진단·매니페스트"
-echo -e "     • ${CYAN}grive-scan${RESET}        : 기존 파일/외장하드 POSIX 전수 수복 (SF_DATALESS 안전)"
-echo -e "     • ${CYAN}grive-ai-audit${RESET}    : AI 파이프라인(RAG·정규식·NFKC·Git) NFD 위생 감사"
-echo -e "     • ${CYAN}grive-nfc-text${RESET}    : 본문 텍스트 엄격 NFC 정화 (ㅋㅋㅋ·E=mc² 보존)"
-echo -e "     • ${CYAN}hangulguard-ingress${RESET}: Python AI/RAG Dual-Handle Ingress SDK & CLI"
-echo ""
 
-# ------------------------------------------------------------------------------
-# [Step 4/6] Finder 우클릭 빠른 동작 (Quick Action) 등록
-# ------------------------------------------------------------------------------
-echo -e "${BOLD}[단계 4/6] 🖱️  Finder 우클릭 빠른 동작(Quick Action) 설치 중...${RESET}"
-for wf in "$PROJECT_DIR"/services/*.workflow; do
-    wf_name="$(basename "$wf")"
-    target_wf="$SERVICES_DIR/$wf_name"
-    
-    rm -rf "$target_wf"
-    cp -R "$wf" "$target_wf"
-    
-    # Replace {{HOME}} placeholder in document.wflow
-    wflow_file="$target_wf/Contents/document.wflow"
-    if [[ -f "$wflow_file" ]]; then
-        sed -i '' "s|{{HOME}}|$HOME|g" "$wflow_file"
+PERM_JSON="$("$BIN_OUTPUT" check-permissions --json 2>/dev/null || echo '{}')"
+FDA_OK="$(printf '%s' "$PERM_JSON" | python3 -B -c 'import json,sys; d=json.load(sys.stdin); print("true" if d.get("caller_fda_granted") else "false")' 2>/dev/null || echo 'false')"
+FOLDERS_OK="$(printf '%s' "$PERM_JSON" | python3 -B -c 'import json,sys; d=json.load(sys.stdin); print("true" if d.get("all_user_folders_accessible") else "false")' 2>/dev/null || echo 'false')"
+
+if [[ "$FDA_OK" != "true" || "$FOLDERS_OK" != "true" ]]; then
+    echo -e "  ${YELLOW}⚠️  전체 영역 초기 전수 수복 및 상시 감시를 위해 '전체 디스크 접근 권한' 승인을 권장합니다.${RESET}"
+    echo -e "     데몬 경로: ${CYAN}${BIN_OUTPUT}${RESET}"
+    if [[ -t 0 ]]; then
+        open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles" 2>/dev/null || true
+        open -R "$BIN_OUTPUT" 2>/dev/null || true
+        echo -e "  ${BOLD}👉 열린 시스템 설정 창에서 'Grive한글가드'와 'nfc_watcher'를 허용한 뒤 [Enter]를 눌러 계속하세요 (건너뛰려면 그냥 Enter):${RESET}"
+        read -r _ || true
     fi
-    echo -e "  ${GREEN}✔${RESET} '$wf_name' 설치 완료"
-done
-
-# Refresh macOS Services Cache
-/System/Library/CoreServices/pbs -update 2>/dev/null || true
-echo -e "  ${GREEN}✔${RESET} macOS 빠른 동작 서비스 캐시 갱신 완료"
+else
+    echo -e "  ${GREEN}✔${RESET} 전체 디스크 접근(FDA) 및 보호 폴더 권한 승인 확인 완료"
+fi
 echo ""
 
 # ------------------------------------------------------------------------------
-# [Step 5/6] launchd 상주 서비스 자동 부트스트래핑
+# [Step 4/6] 통합 부트스트래핑 & 설치 직후 전체 사용자 영역 전수 NFC 정규화
 # ------------------------------------------------------------------------------
-echo -e "${BOLD}[단계 5/6] 🔄 시스템 상주 서비스(LaunchAgent) 등록 및 자동 부트스트래핑...${RESET}"
-
-# Apply v2.1 user-wide default watch scope ($HOME + ~/Library/CloudStorage)
-"$BIN_OUTPUT" config reset-default >/dev/null 2>&1 || true
-
-# Stop existing service if running
-launchctl bootout "gui/$CURRENT_UID/$PLIST_LABEL" 2>/dev/null || launchctl unload "$PLIST_TARGET" 2>/dev/null || true
-sleep 0.5
-
-# Generate plist from template
-sed "s|{{HOME}}|$HOME|g" "$PROJECT_DIR/launchd/$PLIST_LABEL.plist.template" > "$PLIST_TARGET"
-
-# Bootstrap into modern macOS user domain, with fallback to legacy load
-if launchctl bootstrap "gui/$CURRENT_UID" "$PLIST_TARGET" 2>/dev/null; then
-    echo -e "  ${GREEN}✔${RESET} 현대식 launchctl bootstrap 성공 (Domain: gui/$CURRENT_UID)"
-else
-    launchctl load -w "$PLIST_TARGET" 2>/dev/null || true
-    echo -e "  ${GREEN}✔${RESET} launchctl load 성공"
+echo -e "${BOLD}[단계 4/6] 🚀 시스템 부트스트래핑 및 전체 영역(\$HOME + CloudStorage) 초기 NFC 정규화...${RESET}"
+BOOTSTRAP_ARGS=("bootstrap" "--bundle-root" "$PROJECT_DIR")
+if [[ "$SKIP_INITIAL_SCAN" == "true" ]]; then
+    BOOTSTRAP_ARGS+=("--skip-initial-scan")
 fi
+"$BIN_OUTPUT" "${BOOTSTRAP_ARGS[@]}"
+echo ""
 
+# ------------------------------------------------------------------------------
+# [Step 5/6] 상주 데몬 상태 확인
+# ------------------------------------------------------------------------------
+echo -e "${BOLD}[단계 5/6] 🔄 실시간 상주 데몬(LaunchAgent) 가동 확인...${RESET}"
 sleep 1
 if launchctl list | grep -q "$PLIST_LABEL"; then
     DAEMON_PID="$(launchctl list | grep "$PLIST_LABEL" | awk '{print $1}')"
-    echo -e "  ${GREEN}✔${RESET} 데몬 상주 시작 (PID: ${BOLD}${DAEMON_PID}${RESET}, RAM: ~10MB, CPU: 0.0%)"
+    echo -e "  ${GREEN}✔${RESET} 데몬 상주 가동 확인 (PID: ${BOLD}${DAEMON_PID}${RESET}, 사용자 전체 영역 감시 활성)"
 else
     echo -e "  ${YELLOW}⚠️ 데몬 등록 상태 확인 필요 (수동 점검: launchctl list | grep $PLIST_LABEL)${RESET}"
 fi

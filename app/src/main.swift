@@ -90,11 +90,24 @@ class AppStateManager: ObservableObject {
     // Auto-Clean ZIP Option
     @Published var autoCleanZip: Bool = true
     
-    // AI Readiness Guard State (v2.0)
+    // AI Readiness Guard State (v2.2)
     @Published var isAuditingAI: Bool = false
     @Published var aiAuditSummary: AIAuditSummary? = nil
     @Published var aiActionMessage: String? = nil
     @Published var gitPrecomposeStatus: String = "확인 중..."
+
+    // First-Run Onboarding, TCC Permissions & Bootstrap Wizard State (v2.2)
+    @Published var showBootstrapWizard: Bool = false
+    @Published var isBootstrapped: Bool = false
+    @Published var fdaGranted: Bool = false
+    @Published var daemonFdaGranted: Bool = false
+    @Published var allFoldersAccessible: Bool = false
+    @Published var zshCombiningChars: Bool = false
+    @Published var isBootstrapping: Bool = false
+    @Published var bootstrapStepNumber: Int = 0
+    @Published var bootstrapStepMessage: String = "대기 중"
+    @Published var bootstrapFinishedMessage: String? = nil
+    private var didEvaluateInitialOnboarding: Bool = false
     
     private var currentScanProcess: Process?
     
@@ -113,12 +126,31 @@ class AppStateManager: ObservableObject {
             self?.refreshAuditDB()
             self?.refreshConfig()
             self?.refreshGitPrecomposeStatus()
+            self?.refreshPermissionsAndBootstrap(autoOpenIfNeeded: true)
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.refreshState()
+            guard let self = self else { return }
+            self.refreshState()
+            if self.showBootstrapWizard && !self.isBootstrapping {
+                self.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
+            }
         }
     }
     
+    func resolveBundledFirstWatcherPath() -> String {
+        let bundled = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Helpers/nfc_watcher").path
+        if FileManager.default.isExecutableFile(atPath: bundled) {
+            return bundled
+        }
+        let devBin = Bundle.main.bundleURL.deletingLastPathComponent()
+            .appendingPathComponent("bin/nfc_watcher").path
+        if FileManager.default.isExecutableFile(atPath: devBin) {
+            return devBin
+        }
+        return resolveWatcherBinaryPath()
+    }
+
     func resolveWatcherBinaryPath() -> String {
         let installed = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/bin/finder-tools/nfc_watcher").path
@@ -699,6 +731,21 @@ class AppStateManager: ObservableObject {
                         self.liveConvertedItems.removeLast()
                     }
                 }
+            case "BOOTSTRAP_STEP":
+                if parts.count >= 3 {
+                    let stepNo = Int(parts[1]) ?? 0
+                    let msg = parts.dropFirst(2).joined(separator: ":")
+                    self.bootstrapStepNumber = stepNo
+                    self.bootstrapStepMessage = msg
+                    self.scanPhaseText = "[\(stepNo)/5] \(msg)"
+                }
+            case "BOOTSTRAP_COMPLETE":
+                if parts.count >= 4 {
+                    let tot = parts[1]
+                    let fixed = parts[2]
+                    let failed = parts[3]
+                    self.bootstrapFinishedMessage = "전체 사용자 영역 부트스트랩 및 초기 NFC 정규화 완료 (검사: \(tot)개 · 수복: \(fixed)건 · 실패: \(failed)건)"
+                }
             case "DONE":
                 if parts.count >= 5 {
                     let dur = parts[1]
@@ -710,6 +757,134 @@ class AppStateManager: ObservableObject {
                 }
             default:
                 break
+            }
+        }
+    }
+
+    func refreshPermissionsAndBootstrap(autoOpenIfNeeded: Bool) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let bin = self.resolveBundledFirstWatcherPath()
+            let task = Process()
+            let pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: bin)
+            task.arguments = ["check-permissions", "--json"]
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+            do {
+                try task.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    let fda = json["caller_fda_granted"] as? Bool ?? false
+                    let dFda = json["daemon_fda_granted"] as? Bool ?? fda
+                    let foldersOk = json["all_user_folders_accessible"] as? Bool ?? false
+                    let boot = json["bootstrapped"] as? Bool ?? false
+                    let dRun = json["daemon_running"] as? Bool ?? false
+                    let gitP = json["git_core_precompose_unicode"] as? String ?? "unset"
+                    let zshC = json["zshrc_combining_chars"] as? Bool ?? false
+                    DispatchQueue.main.async {
+                        self.fdaGranted = fda
+                        self.daemonFdaGranted = dFda
+                        self.allFoldersAccessible = foldersOk
+                        self.isBootstrapped = boot
+                        self.gitPrecomposeStatus = gitP
+                        self.zshCombiningChars = zshC
+                        if autoOpenIfNeeded && !self.didEvaluateInitialOnboarding {
+                            self.didEvaluateInitialOnboarding = true
+                            if !boot || !dRun || !foldersOk {
+                                self.showBootstrapWizard = true
+                            }
+                        }
+                    }
+                }
+            } catch {}
+        }
+    }
+
+    func requestProtectedFoldersConsent() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            for rel in ["Desktop", "Documents", "Downloads", "Library/CloudStorage"] {
+                let p = "\(home)/\(rel)"
+                if let d = p.withCString({ opendir($0) }) {
+                    closedir(d)
+                }
+            }
+            self.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
+        }
+    }
+
+    func revealDaemonBinaryInFinder() {
+        let installed = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/bin/finder-tools/nfc_watcher").path
+        let target = FileManager.default.fileExists(atPath: installed) ? installed : resolveBundledFirstWatcherPath()
+        NSWorkspace.shared.selectFile(target, inFileViewerRootedAtPath: "")
+    }
+
+    func runOneClickBootstrap() {
+        isBootstrapping = true
+        isScanning = true
+        bootstrapFinishedMessage = nil
+        testResult = nil
+        bootstrapStepNumber = 1
+        bootstrapStepMessage = "전체 사용자 영역 부트스트래핑을 시작합니다..."
+        scanPhaseText = "[1/5] 시스템 구성 요소 준비 중..."
+        scanCurrent = 0
+        scanTotal = 0
+        scanFixedCount = 0
+        scanFailCount = 0
+        scanCurrentPath = ""
+        liveConvertedItems = []
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let binaryPath = self.resolveBundledFirstWatcherPath()
+            let bundleRoot = Bundle.main.bundleURL.path
+
+            let task = Process()
+            let pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: binaryPath)
+            task.arguments = ["bootstrap", "--bundle-root", bundleRoot, "--gui-progress"]
+            task.standardOutput = pipe
+            task.standardError = pipe
+            self.currentScanProcess = task
+
+            var lineBuffer = ""
+            pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+                let data = handle.availableData
+                guard !data.isEmpty, let self = self else { return }
+                if let chunk = String(data: data, encoding: .utf8) {
+                    lineBuffer += chunk
+                    while let newlineRange = lineBuffer.range(of: "\n") {
+                        let rawLine = String(lineBuffer[..<newlineRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                        lineBuffer.removeSubrange(..<newlineRange.upperBound)
+                        self.parseStreamLine(rawLine)
+                    }
+                }
+            }
+
+            do {
+                try task.run()
+                task.waitUntilExit()
+            } catch {
+                DispatchQueue.main.async {
+                    self.bootstrapFinishedMessage = "부트스트랩 오류: \(error.localizedDescription)"
+                }
+            }
+
+            pipe.fileHandleForReading.readabilityHandler = nil
+
+            DispatchQueue.main.async {
+                self.isBootstrapping = false
+                self.isScanning = false
+                self.currentScanProcess = nil
+                self.refreshState()
+                self.refreshConfig()
+                self.refreshAuditDB()
+                self.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
+                self.runSelfTest()
             }
         }
     }
@@ -918,7 +1093,7 @@ struct ContentView: View {
                             .font(.system(size: 19, weight: .bold))
                             .foregroundColor(GriveBrandTheme.inkTitle)
                         XSBadge(
-                            text: "v2.1",
+                            text: "v2.2",
                             fg: GriveBrandTheme.brandTeal,
                             bg: GriveBrandTheme.brandTealSoft
                         )
@@ -933,6 +1108,16 @@ struct ContentView: View {
                         .foregroundColor(GriveBrandTheme.inkMuted)
                 }
                 Spacer()
+
+                Button(action: {
+                    state.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
+                    state.showBootstrapWizard = true
+                }) {
+                    Label("권한 · 초기 부트스트랩", systemImage: "sparkles.rectangle.stack")
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .controlSize(.small)
+                .buttonStyle(.bordered)
                 
                 // Restrained Status Indicator (4pt radius, zero Capsule)
                 HStack(spacing: 7) {
@@ -1599,6 +1784,254 @@ struct ContentView: View {
         }
         .background(GriveBrandTheme.canvas)
         .frame(minWidth: 700, idealWidth: 740, minHeight: 740, idealHeight: 780)
+        .sheet(isPresented: $state.showBootstrapWizard) {
+            OnboardingBootstrapWizardView(state: state)
+        }
+    }
+}
+
+// MARK: - First-Run Permission Grant & Full-Domain Bootstrap Wizard (v2.2)
+
+struct OnboardingBootstrapWizardView: View {
+    @ObservedObject var state: AppStateManager
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(GriveBrandTheme.brandTeal)
+                .frame(height: 3)
+
+            HStack(spacing: 12) {
+                AppHeaderIcon()
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("설치 직후 권한 승인 및 전체 영역 NFC 부트스트래핑")
+                            .font(.system(size: 16.5, weight: .bold))
+                            .foregroundColor(GriveBrandTheme.inkTitle)
+                        XSBadge(
+                            text: "AUTO SETUP",
+                            fg: GriveBrandTheme.onBrandTeal,
+                            bg: GriveBrandTheme.brandTeal,
+                            border: GriveBrandTheme.brandTeal
+                        )
+                    }
+                    Text("1) 시스템 권한 승인 ➔ 2) 전체 영역($HOME + CloudStorage) 기존 파일 전수 NFC 정규화 ➔ 3) 향후 상시 실시간 NFC 보호")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(GriveBrandTheme.inkMuted)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .background(GriveBrandTheme.surface)
+
+            Rectangle().fill(GriveBrandTheme.border).frame(height: 1)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Stage 1: TCC Permission Grant
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("1단계. macOS 시스템 권한 승인 (2초 주기 실시간 자동 감지)", systemImage: "lock.shield")
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(GriveBrandTheme.inkTitle)
+                            Spacer()
+                            Button("권한 상태 다시 확인") {
+                                state.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
+                            }
+                            .controlSize(.mini)
+                        }
+
+                        // FDA Row
+                        HStack(spacing: 10) {
+                            Image(systemName: (state.fdaGranted && state.daemonFdaGranted) ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundColor((state.fdaGranted && state.daemonFdaGranted) ? GriveBrandTheme.emerald : GriveBrandTheme.warning)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text("전체 디스크 접근 권한 (Full Disk Access)")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
+                                    XSBadge(
+                                        text: (state.fdaGranted && state.daemonFdaGranted) ? "승인됨" : "권장 승인",
+                                        fg: (state.fdaGranted && state.daemonFdaGranted) ? GriveBrandTheme.emerald : GriveBrandTheme.warning,
+                                        bg: (state.fdaGranted && state.daemonFdaGranted) ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.warningSoft
+                                    )
+                                }
+                                Text("Grive한글가드 앱과 상주 데몬(nfc_watcher)이 사용자 전체 영역 및 외장 드라이브를 팝업 없이 실시간 보호합니다.")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
+                            }
+                            Spacer()
+                            Button("데몬 파일 표시") {
+                                state.revealDaemonBinaryInFinder()
+                            }
+                            .controlSize(.small)
+                            Button("디스크 권한 열기") {
+                                PermissionHelper.openFullDiskAccess()
+                            }
+                            .controlSize(.small)
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium).fill(GriveBrandTheme.subtle))
+
+                        // Protected Folders Row
+                        HStack(spacing: 10) {
+                            Image(systemName: state.allFoldersAccessible ? "checkmark.circle.fill" : "folder.badge.questionmark")
+                                .foregroundColor(state.allFoldersAccessible ? GriveBrandTheme.emerald : GriveBrandTheme.warning)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text("사용자 보호 폴더 접근 (바탕화면 · 문서 · 다운로드 · CloudStorage)")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
+                                    XSBadge(
+                                        text: state.allFoldersAccessible ? "접근 확인됨" : "승인 필요",
+                                        fg: state.allFoldersAccessible ? GriveBrandTheme.emerald : GriveBrandTheme.warning,
+                                        bg: state.allFoldersAccessible ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.warningSoft
+                                    )
+                                }
+                                Text("macOS 폴더 권한 팝업을 즉시 호출하여 주요 작업 영역의 읽기·정규화 권한을 확보합니다.")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(GriveBrandTheme.inkMuted)
+                            }
+                            Spacer()
+                            Button("폴더 권한 승인 요청") {
+                                state.requestProtectedFoldersConsent()
+                            }
+                            .controlSize(.small)
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium).fill(GriveBrandTheme.subtle))
+                    }
+                    .xsCard()
+
+                    // Stage 2: One-Click Bootstrap + Full-Domain Initial NFC Scan
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("2단계. 부트스트래핑 & 전체 영역 초기 전수 NFC 정규화 + 상시 데몬 가동", systemImage: "bolt.shield")
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(GriveBrandTheme.inkTitle)
+                            Spacer()
+                            XSBadge(
+                                text: state.isBootstrapped ? "부트스트랩 완료" : "실행 대기",
+                                fg: state.isBootstrapped ? GriveBrandTheme.emerald : GriveBrandTheme.brandTeal,
+                                bg: state.isBootstrapped ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.brandTealSoft
+                            )
+                        }
+
+                        Text("실행 즉시 ① CLI 7종·Finder 빠른 동작 등록 ➔ ② 기본 감시 영역 [$HOME, ~/Library/CloudStorage]·Git NFC·Zsh 설정 ➔ ③ LaunchAgent 실시간 데몬 상주 등록 ➔ ④ 기존 전체 영역 NFD 파일 전수 NFC 수복 ➔ ⑤ 향후 실시간 수복 자가 진단(POSIX readdir)을 연속 수행합니다.")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(GriveBrandTheme.inkMuted)
+
+                        HStack(spacing: 10) {
+                            Button(action: {
+                                state.runOneClickBootstrap()
+                            }) {
+                                Label(
+                                    state.isBootstrapping ? "부트스트랩 및 전체 영역 NFC 정규화 진행 중..." : "원클릭 부트스트랩 & 전체 영역 NFC 정규화 시작",
+                                    systemImage: "play.circle.fill"
+                                )
+                                .font(.system(size: 12.5, weight: .bold))
+                            }
+                            .controlSize(.large)
+                            .buttonStyle(.borderedProminent)
+                            .tint(GriveBrandTheme.brandTeal)
+                            .disabled(state.isBootstrapping)
+
+                            if state.isBootstrapping {
+                                Button("중단") {
+                                    state.cancelScan()
+                                    state.isBootstrapping = false
+                                }
+                                .controlSize(.regular)
+                            }
+                        }
+
+                        if state.isBootstrapping || state.bootstrapStepNumber > 0 {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(state.scanPhaseText)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(GriveBrandTheme.inkTitle)
+
+                                if state.scanTotal > 0 {
+                                    ProgressView(value: Double(state.scanCurrent), total: Double(max(state.scanTotal, 1)))
+                                        .progressViewStyle(.linear)
+                                        .tint(GriveBrandTheme.brandTeal)
+                                } else if state.isBootstrapping {
+                                    ProgressView()
+                                        .progressViewStyle(.linear)
+                                        .tint(GriveBrandTheme.brandTeal)
+                                }
+
+                                HStack(spacing: 8) {
+                                    XSBadge(text: "초기 수복 \(state.scanFixedCount)건", fg: GriveBrandTheme.emerald, bg: GriveBrandTheme.emeraldSoft)
+                                    XSBadge(text: "실패 \(state.scanFailCount)건", fg: state.scanFailCount > 0 ? GriveBrandTheme.danger : GriveBrandTheme.inkMuted, bg: state.scanFailCount > 0 ? GriveBrandTheme.dangerSoft : GriveBrandTheme.subtle)
+                                    XSBadge(text: "Git NFC: \(state.gitPrecomposeStatus)", fg: GriveBrandTheme.brandTeal, bg: GriveBrandTheme.brandTealSoft)
+                                    XSBadge(text: "상주 데몬: \(state.isDaemonRunning ? "가동 중 (PID \(state.daemonPID))" : "대기")", fg: state.isDaemonRunning ? GriveBrandTheme.emerald : GriveBrandTheme.inkMuted, bg: state.isDaemonRunning ? GriveBrandTheme.emeraldSoft : GriveBrandTheme.subtle)
+                                }
+
+                                if !state.liveConvertedItems.isEmpty {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        ForEach(state.liveConvertedItems.prefix(4), id: \.self) { item in
+                                            Text(item)
+                                                .font(.system(size: 10.5, design: .monospaced))
+                                                .foregroundColor(GriveBrandTheme.codeText)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium).fill(GriveBrandTheme.codeBg))
+                                }
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium).fill(GriveBrandTheme.subtle))
+                        }
+
+                        if let doneMsg = state.bootstrapFinishedMessage {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .foregroundColor(GriveBrandTheme.emerald)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(doneMsg)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(GriveBrandTheme.inkTitle)
+                                    if let tr = state.testResult {
+                                        Text(tr)
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(GriveBrandTheme.inkBody)
+                                    }
+                                }
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: GriveBrandTheme.radiusMedium).fill(GriveBrandTheme.emeraldSoft))
+                        }
+                    }
+                    .xsCard()
+                }
+                .padding(16)
+            }
+            .background(GriveBrandTheme.canvas)
+
+            Rectangle().fill(GriveBrandTheme.border).frame(height: 1)
+
+            HStack {
+                Text("보호 예외 경계: ~/Library 시스템 컨테이너 · $HOME/.* 숨김 캐시 · CloudStorage 마운트 루트 자동 보존")
+                    .font(.system(size: 11))
+                    .foregroundColor(GriveBrandTheme.inkMuted)
+                Spacer()
+                Button(state.isBootstrapped ? "완료 및 대시보드로 이동" : "나중에 하기") {
+                    state.showBootstrapWizard = false
+                }
+                .controlSize(.regular)
+                .keyboardShortcut(.defaultAction)
+                .disabled(state.isBootstrapping)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(GriveBrandTheme.surface)
+        }
+        .frame(width: 660, height: 590)
     }
 }
 

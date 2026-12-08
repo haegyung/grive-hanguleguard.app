@@ -1,0 +1,467 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[a4paper,margin=18mm,columnsep=6.5mm]{geometry}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{kotex}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{kotex}
+\fi
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+\usepackage[
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=teal!55!black,
+  urlcolor=blue!55!black,
+  pdftitle={시각적 등가성의 함정: macOS NFD 비대칭이 현대 AI 파이프라인에 유발하는 다계층 연쇄 장애와 정준 Dual-Handle 입구 아키텍처},
+  pdfauthor={고경만 AKA 해경 (Go, Gyungman AKA haegyung)}
+]{hyperref}
+
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codeframe}{HTML}{CBD5E1}
+\definecolor{codekw}{HTML}{0F535C}
+\definecolor{codecmt}{HTML}{64748B}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecmt}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=6pt,
+  belowskip=6pt
+}
+
+\setlength{\parskip}{2pt}
+\setlist[itemize]{leftmargin=1.35em,itemsep=1.5pt,topsep=2.5pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1.5pt,topsep=2.5pt}
+
+\title{\Large\bfseries 시각적 등가성의 함정: macOS NFD 비대칭이 현대 AI 파이프라인에 유발하는 다계층 연쇄 장애와 정준 Dual-Handle 입구 아키텍처\\[4pt]
+\normalsize\normalfont The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture}
+
+\author{
+  \textbf{고경만 AKA 해경 ( Go, Gyungman AKA haegyung )}\thanks{오픈소스 참조 구현, 재현 벤치마크 스위트 및 영문 arXiv 프리프린트: \url{https://github.com/haegyung/grive-hanguleguard.app}}\\
+  더프로메테우스 (ThePrometheus), 서울특별시\\
+  \texttt{https://github.com/haegyung/grive-hanguleguard.app}
+}
+
+\date{2026년 12월}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+현대 인공지능 파이프라인의 핵심 연산---바이트 수준 BPE(Byte-Level BPE) 병합, 프리픽스 해시 기반 KV 캐싱, 고밀도 검색 증강 생성(Dense RAG), 관계형 및 벡터 데이터베이스 기본키(Primary Key), 프롬프트 인젝션 보안 가드레일---은 모두 유니코드 완성형(\textbf{NFC}, Normalization Form C) 아래에서의 바이트 단위 일치(Bitwise UTF-8 Identity)를 전제로 동작한다. 그러나 macOS에서는 파일시스템이 HFS+에서 APFS로 전환된 이후에도 커널과 유저스페이스 사이의 구조적 비대칭이 지속되고 있다. APFS는 디스크에 최초 전달된 바이트를 그대로 보존(\emph{normalization-preserving})하면서도 VFS 경로 조회에서는 정규화를 구분하지 않는(\emph{normalization-insensitive}) 반면, Apple의 상위 \texttt{Foundation} 프레임워크(\texttt{NSString.fileSystemRepresentation}, \texttt{FileManager.moveItem})는 시스템 콜 호출 직전에 한글 파일명을 분해형(\textbf{NFD}, \texttt{UTF-8-MAC})으로 강제 변환하고 내장 압축 도구(\texttt{ditto}, \texttt{zip})는 PKWARE UTF-8 비트(\texttt{0x0800})를 누락한다. VFS \texttt{stat(2)} 조회가 이 불일치를 은폐하기 때문에 운영체제 수준의 파일 열기 테스트는 모두 통과하지만, 원시 \texttt{readdir(3)} 디렉터리 스트림을 통해 분해된 NFD 바이트열이 하위 AI 스택으로 조용히 유입된다.
+
+본 논문은 \texttt{macOS 27.2} (APFS) 환경에서 오픈웨이트 모델 5종을 대상으로 수행한 6단계 통제 실험을 통해 5중 연쇄 장애를 정량적으로 규명한다. 첫째, 무정규화 BBPE 토크나이저에서 토큰 수가 \textbf{5.00$\times$--6.71$\times$} 팽창하고 트리 및 16토큰 블록 기반 KV 프리픽스 캐시의 \textbf{93.7\%--100.0\%}가 무효화된다. 둘째, 공개 재현 벤치마크에서 다국어 Dense RAG의 Top-1 Recall이 \textbf{1.000 $\to$ 0.100}(자기유사도 \textbf{0.0425})으로 붕괴한다. 본 연구는 44,288유닛 규모의 Darts 이중 배열 Trie(\texttt{precompiled\_charsmap}) 바이너리 역공학을 통해, 현대 한글 2자모(\texttt{399/399}) 및 3자모(\texttt{10,773/10,773}) NFD$\to$NFC 매핑이 이진 테이블에 100\% 수록되어 있음에도 Hugging Face Rust \texttt{Precompiled} 백엔드(\texttt{tokenizers\#2116})가 3바이트 라틴 악센트(\texttt{\'e})만 합성하고 6바이트 이상 한글 그래핌 조회를 생략하는 결함이 직접 원인임을 증명한다. 셋째, \texttt{[가-힣]+} 정규식 가드레일이 \textbf{100\% 우회}됨과 동시에 Python 개발 환경(\texttt{AutoTokenizer})과 Rust/ONNX 서빙 환경(\texttt{tokenizer.json}) 사이의 \textbf{학습·서빙 정규화기 스큐(Train/Serve Skew)}를 실측한다. 넷째, 전역 \texttt{NFKC} 정규화가 한글 호환 자모 94자(\texttt{U+3131..U+318E}) 전수를 조합형 자모로 변질시키고 \texttt{"ㅎㅏㄴ"}을 \texttt{"하+U+1102"}로 파손함을 전수 증명한다. 마지막으로 \texttt{Foundation}을 완전히 배제한 Darwin POSIX 상시 수복 데몬, 페이로드 무접촉 \texttt{0x0800} 구조적 ZIP 재작성기, 외부 의존성 없는 \textbf{Dual-Handle Strict-NFC 입구 반부패 계층}을 통합한 \textbf{Grive한글가드(GriveHangulGuard)}를 제안하고, 13단계 밀폐 시뮬레이션과 실사용 워크스테이션 178만 개 파일 전수 수복으로 무결성을 검증한다.
+
+\vspace{4pt}
+\noindent\textbf{핵심어:} 유니코드 정규화, NFC, NFD, macOS APFS, 서브워드 토큰화, KV 프리픽스 캐시, 검색 증강 생성(RAG), 가드레일 학습·서빙 스큐
+\end{abstract}
+
+\section{서론}
+\label{sec:intro}
+
+현대 대규모 언어 모델(LLM)과 검색 증강 생성(RAG) 시스템은 사람이 화면에서 같은 글자로 읽는 두 문자열이 메모리와 디스크에서도 동일한 UTF-8 바이트열을 가진다는 암묵적 전제 위에 설계되어 있다. 바이트 수준 BPE(Byte-Level BPE)는 고정된 병합 순위표에 따라 인접 바이트를 결합하며~\cite{sennrich2016bpe}, 추론 엔진은 토큰 ID 접두사를 기수 트리(Radix Tree)나 고정 크기 블록으로 해싱해 KV 캐시를 재사용한다~\cite{kwon2023pagedattention,zheng2024sglang}. 또한 밀집 임베딩 모델은 정적 어휘 행렬에서 서브워드 벡터를 조회하고~\cite{reimers2020multilingual}, SQLite와 벡터 저장소는 이진 바이트 비교(\texttt{BINARY} collation)로 경로 기본키를 색인하며, 보안 가드레일은 문자 범위 정규표현식으로 금칙어와 개인정보를 먼저 걸러낸다. 이 모든 연산은 렌더링된 글리프가 아니라 원시 코드포인트와 바이트열을 직접 비교한다.
+
+한글은 유니코드 표준에서 정준 등가(Canonical Equivalence)를 이루는 두 가지 표현을 가진다~\cite{unicode16uax15,unicode16core}. 하나는 음절당 3바이트를 차지하는 완성형 \textbf{NFC}(\texttt{U+AC00..U+D7A3})이고, 다른 하나는 초성·중성·종성 조합용 자모로 분해되어 음절당 6--9바이트를 차지하는 분해형 \textbf{NFD}(\texttt{U+1100..U+11FF})다. Linux, Windows 및 W3C 웹 표준은 조기 균일 정규화 기준을 모두 NFC로 통일하고 있으나~\cite{w3ccharmodnorm}, macOS는 독자적인 이중 구조를 유지하고 있다.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_cascade_ko.pdf}
+  \caption{macOS 유저스페이스(\texttt{Foundation}) 대 커널(APFS VFS) 정규화 비대칭 구조(패널 A)와 하위 AI 파이프라인 5개 계층에서 실측된 연쇄 붕괴 현상(패널 B). 화면에서는 동일한 \texttt{"한글"}로 보이고 APFS \texttt{stat(2)} 조회까지 통과하지만, 디스크의 18바이트 NFD 바이트열이 서브워드 병합, KV 프리픽스 캐시, 다국어 RAG 검색, 정규식·신경망 가드레일, 성급한 \texttt{NFKC} 정제를 연쇄적으로 무너뜨린다.}
+  \label{fig:cascade}
+\end{figure*}
+
+현장 개발자들 사이에는 ``2017년 macOS 기본 파일시스템이 HFS+에서 바이트 보존형인 APFS로 바뀌었으므로 더 이상 한글 자모 분리 문제가 발생하지 않는다''는 통념이 널리 퍼져 있다~\cite{appletn1150}. 그러나 본 연구가 시스템 헤더와 커널 반환 바이트를 직접 추적한 결과, Apple의 유저스페이스 \texttt{Foundation} 프레임워크(\texttt{NSString.fileSystemRepresentation})는 하위 볼륨이 APFS인 환경에서도 여전히 레거시 HFS+ 호환 규격(\texttt{UTF-8-MAC})에 따라 문자열을 유저스페이스에서 NFD로 분해한 뒤 시스템 콜을 호출한다. 더욱 치명적인 지점은 APFS의 경로 조회가 정규화 비구분(\emph{normalization-insensitive})으로 동작한다는 사실이다. NFC 경로 문자열로 \texttt{os.path.exists()}나 \texttt{open()}을 호출해도 커널이 내부 정규화 해시로 NFD 파일을 매칭해 성공을 반환하므로 로컬 단위 테스트는 아무 오류 없이 통과한다. 반면 디렉터리 스캐너(\texttt{readdir(3)}, \texttt{os.listdir()}, \texttt{glob})는 디스크에 적힌 NFD 바이트를 그대로 읽어 RAG 색인기, MCP(Model Context Protocol) 도구 서버, 프롬프트 조립기로 흘려보낸다(그림~\ref{fig:cascade}).
+
+특히 서유럽어 발음 구별 기호(예: \texttt{caf\'e}의 분해형 \texttt{e+U+0301}, UTF-8 3바이트)로 구성된 다국어 품질 검증(QA) 테스트는 이 장애를 전혀 잡아내지 못한다. 본 논문의 바이너리 역공학에서 밝혀지듯, 널리 쓰이는 SentencePiece 계열 Rust 토크나이저가 3바이트 라틴 NFD는 정상 합성하면서도 6--9바이트 한글 NFD 음절에서는 그래핌 조회를 생략하는 구현 괴리~\cite{kudo2018sentencepiece,hftokenizers2116}를 겪기 때문이다.
+
+\paragraph{본 논문의 주요 기여.} 본 연구의 학술적·시스템 공학적 기여는 다음 네 가지로 요약된다.
+\begin{enumerate}
+  \item \textbf{AI 전 계층 정량 실측:} \texttt{macOS 27.2} (APFS) 환경과 오픈웨이트 모델 5종(\texttt{Qwen2.5-7B-Instruct}, \texttt{faster-whisper-small}, \texttt{paraphrase-multilingual-mpnet-base-v2}, \texttt{deberta-v3-base-injection}, \texttt{all-MiniLM-L6-v2})에 걸친 6단계 재현 실험을 통해 BBPE 토큰 5.00$\times$--6.71$\times$ 폭발, KV 프리픽스 캐시 93.7\%--100.0\% 소실, RAG Top-1 Recall 1.000 $\to$ 0.100 붕괴, SQLite 중복 기본키 오염, 정규식 가드레일 100\% 우회를 실측했다.
+  \item \textbf{Darts 이진 Trie 포렌식 및 학습·서빙 스큐 규명:} \texttt{mpnet-base-v2}와 \texttt{deberta-v3} 내부의 237,539바이트(\texttt{44,288}유닛) Darts 이중 배열 Trie를 직접 역파싱하여, 현대 한글 2자모(\texttt{399/399})와 3자모(\texttt{10,773/10,773}) NFD$\to$NFC 매핑이 이진 테이블에 100\% 수록되어 있음에도 Hugging Face Rust \texttt{Precompiled}(\texttt{\#2116})가 6바이트 이상 그래핌 조회를 건너뛰어 한글만 분해 상태로 통과시킴을 증명했다. 아울러 Python \texttt{AutoTokenizer}(동적 \texttt{NFC()} 주입)와 원시 \texttt{tokenizer.json}(Rust/ONNX 서빙 경로) 사이의 심각한 학습·서빙 스큐를 최초로 보고한다.
+  \item \textbf{호환 자모 전수 검증을 통한 전역 \texttt{NFKC} 반증:} ``어느 정규화 형식을 쓰든 일관되기만 하면 무방하다''는 최근 다국어 NLP 문헌의 일반화~\cite{gorman2025diacritics}와 달리, 전역 \texttt{NFKC}가 한글 호환 자모 94자(\texttt{U+3131..U+318E}) 전수를 조합형 자모(초성 44·중성 30·종성 20)로 변형시켜 일상 텍스트에 고립 초성을 역주입하고 \texttt{"ㅎㅏㄴ"}을 완성형 \texttt{"한"}이 아닌 \texttt{"하+U+1102"}로 파손함을 수학적·실험적으로 증명했다.
+  \item \textbf{Zero-\texttt{Foundation} Darwin 엔진 및 Dual-Handle 아키텍처:} 분할 \texttt{FSEvents}+\texttt{kqueue} 커널 격리 데몬(유휴 CPU \texttt{0.0\%}, 메모리 \texttt{\~{}9.5 MB}, \texttt{3 ns} UAX~\#15 ASCII 무할당 필터, \texttt{SF\_DATALESS} 클라우드 스텁 방어, 페이로드 무접촉 \texttt{0x0800} ZIP 재작성)과 파이썬 내장형 \textbf{Dual-Handle Strict-NFC 입구 SDK}로 구성된 \textbf{Grive한글가드}를 오픈소스로 공개하고, 13단계 밀폐 시뮬레이션 및 실사용 영역 1,782,670개 파일(기존 NFD 2,089건 무오류 수복)에서 검증했다.
+\end{enumerate}
+
+\section{이론적 배경 및 문제 정의}
+\label{sec:background}
+
+\subsection{유니코드 UAX \#15 한글 산술 전단사 합성과 물리적 성질}
+\label{subsec:uax15}
+
+유니코드 표준 부속서 \#15(UAX~\#15)~\cite{unicode16uax15}와 코어 명세 3.12절~\cite{unicode16core}에 따르면, 현대 한글 완성형 음절 $S \in [\mathtt{0xAC00}, \mathtt{0xD7A3}]$ 총 $11,172$자($19 \times 21 \times 28$)는 정적 매핑 테이블이 아니라 산술 공식에 의해 조합형 초성($L \in [\mathtt{0x1100}, \mathtt{0x1112}]$), 중성($V \in [\mathtt{0x1161}, \mathtt{0x1175}]$), 선택적 종성($T \in [\mathtt{0x11A8}, \mathtt{0x11C2}]$, 받침이 없으면 $T_{\text{idx}}=0$) 시퀀스와 1:1 전단사(Bijection) 대응을 이룬다.
+\begin{equation}
+  S = \mathtt{0xAC00} + (L_{\text{idx}} \times 21 + V_{\text{idx}}) \times 28 + T_{\text{idx}}.
+  \label{eq:hangul_bijection}
+\end{equation}
+Unicode 16.0.0 전수 검증 결과 11,172음절 모두가 $\operatorname{NFC}(\operatorname{NFD}(c)) = c$ 항등식을 만족하며, 식~\eqref{eq:hangul_bijection}로부터 하위 소프트웨어 계층을 지배하는 세 가지 물리적 성질이 도출된다.
+\begin{itemize}
+  \item \textbf{코드포인트 집합 서로소(Disjointness):} 완성형 음절 블록 $\mathcal{S} = [\mathtt{0xAC00}, \mathtt{0xD7A3}]$와 조합용 자모 블록 $\mathcal{J} = [\mathtt{0x1100}, \mathtt{0x11FF}]$의 교집합은 공집합($\mathcal{S} \cap \mathcal{J} = \emptyset$)이다. 따라서 \texttt{[가-힣]+} 정규식은 NFD 문자열에서 예외 없이 매칭 수 \texttt{0}을 반환한다.
+  \item \textbf{UTF-8 바이트 팽창($2.0\times$--$3.0\times$):} \texttt{U+0800..U+FFFF} 구간의 모든 스칼라는 UTF-8에서 3바이트로 인코딩된다. NFC 1음절은 항상 3바이트(예: \texttt{한} \texttt{U+D55C} $\to$ \texttt{ED 95 9C})인 반면, NFD는 받침 없는 $LV$ 음절에서 6바이트($2.0\times$), 받침 있는 $LVT$ 음절에서 9바이트($3.0\times$, \texttt{E1 84 92 E1 85 A1 E1 86 AB})로 팽창한다.
+  \item \textbf{7-bit ASCII 닫힘 불변식:} 모든 바이트가 $b < \mathtt{0x80}$인 순수 ASCII 바이트열은 결합 클래스(CCC)가 0이고 NFC Quick\_Check가 항상 참이므로, 커널 이벤트 콜백에서 UTF-8 디코딩이나 힙 할당 없이 $O(n)$ 단일 스캔만으로 정규화 대상을 즉시 배제할 수 있다.
+\end{itemize}
+
+\begin{table}[t]
+  \centering
+  \caption{\texttt{macOS 27.2} APFS 볼륨에 순수 6바이트 NFC \texttt{"한글"} (\texttt{ed959ceab880})을 각 API로 기록한 뒤 POSIX \texttt{readdir(3)}로 실측한 실제 디스크 바이트 비교.}
+  \label{tab:darwin_apis}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{호출 API (입력은 모두 순수 NFC)} & \textbf{반환} & \textbf{실제 디스크 바이트} & \textbf{판정} \\
+    \midrule
+    \texttt{FileManager.createFile(atPath:nfc)} & \texttt{true} & \texttt{e18492...} (18B) & \textbf{NFD 오염} \\
+    \texttt{Data.write(to:URL(fileURLWithPath:))} & 성공 & \texttt{e18492...} (18B) & \textbf{NFD 오염} \\
+    \texttt{FileManager.moveItem(nfd, to:nfc)} & 성공 & \texttt{e18492...} (18B) & \textbf{변환 실패!} \\
+    \texttt{nfc.withCString \{ open(\$0, ...) \}} & \texttt{fd$\ge$0} & \texttt{ed959c...} (6B) & \textbf{순수 NFC} \\
+    \texttt{renamex\_np(nfd\_c, nfc\_c, EXCL)} & \texttt{0} & \texttt{ed959c...} (6B) & \textbf{순수 NFC} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Darwin 유저스페이스 대 APFS 커널 비대칭}
+\label{subsec:darwin}
+
+과거 HFS+ 파일시스템은 커널 드라이버 수준에서 파일명을 수정된 NFD로 강제 분해해 저장했다~\cite{appletn1150}. 현행 APFS는 커널에 전달된 원시 UTF-8 바이트를 디스크 카탈로그에 그대로 기록하되 조회 시에만 정규화 비구분 해시를 쓰도록 개선되었으나, \texttt{MacOSX.sdk}의 \texttt{Foundation/NSPathUtilities.h} 포렌식 결과 NFD 재생산의 진원지는 커널이 아닌 유저스페이스 \texttt{Foundation} 프레임워크였음이 확인되었다.
+
+표~\ref{tab:darwin_apis}는 순수 6바이트 NFC \texttt{"한글"}을 다양한 macOS API로 저장한 뒤 \texttt{readdir(3)}로 카탈로그 원시 바이트를 읽은 실측치다. \texttt{NSString.fileSystemRepresentation}과 \texttt{URL} 파일 표현은 시스템 콜 진입 전에 유저스페이스에서 NFC를 18바이트 NFD로 분해한다. 특히 \textbf{\texttt{FileManager.moveItem(atPath: nfd, toPath: nfc)}는 아무 에러 없이 성공을 반환하면서도 디스크에는 다시 18바이트 NFD를 기록}하므로, 상위 Swift/Cocoa API로 작성된 기존 변환 도구는 실제로는 아무런 수복을 수행하지 못한다. 오직 C 문자열 포인터(\texttt{String.withCString})로 POSIX \texttt{open(2)}이나 \texttt{renamex\_np(2)}를 직접 호출할 때만 6바이트 순수 NFC가 기록된다.
+
+여기에 macOS 기본 내장 유틸리티 세 가지가 교차 플랫폼 오염을 증폭시킨다. ① \texttt{/usr/bin/ditto -c -k}(\texttt{flag\_bits=0x0008})와 ② \texttt{/usr/bin/zip}(\texttt{flag\_bits=0x0000})은 순수 NFC 파일을 압축할 때도 PKWARE General Purpose Bit~11(\texttt{0x0800}, UTF-8 인코딩 플래그)을 기록하지 않아 Windows 탐색기와 Python \texttt{zipfile}에서 CP437 모지바케를 유발하며, ③ macOS 기본 \texttt{/usr/bin/rsync}는 GNU \texttt{rsync}가 아닌 BSD \texttt{openrsync}(protocol 29)여서 \texttt{--iconv=UTF-8-MAC,UTF-8} 옵션을 지원하지 않는다(\texttt{rc=1}). 그 결과 단일 맥 워크스페이스 안에는 Finder·Cocoa 앱·PDF 추출기가 만든 NFD 파일과 터미널·Python·Git이 만든 NFC 파일이 상시 혼재하게 된다.
+
+\section{실험 설계 및 계측 환경}
+\label{sec:methodology}
+
+모든 정량 지표는 합성 추정치나 모의 픽스처 없이 Apple Silicon 실장비(\texttt{macOS 27.2}, Build \texttt{26B123}, \texttt{arm64}, APFS) 위에서 \texttt{Python 3.14.5}(\texttt{Unicode 16.0.0}), Hugging Face \texttt{tokenizers 0.22.2}, \texttt{transformers 5.8.0}, \texttt{PyTorch 2.11.0}, \texttt{sentence-transformers 5.4.1}, \texttt{onnxruntime 1.28.0}으로 직접 계측했다.
+
+토크나이저 정규화 아키텍처의 전체 스펙트럼을 포괄하기 위해 로컬 스냅샷 해시가 고정된 오픈웨이트 모델 5종을 검증 대상으로 선정했다.
+\begin{enumerate}
+  \item \texttt{Qwen/Qwen2.5-7B-Instruct} (\texttt{a09a35458c70}): BBPE 전단에 명시적 \texttt{\{"type": "NFC"\}} 정규화기를 배치한 모델.
+  \item \texttt{Systran/faster-whisper-small} (\texttt{536b0662742c}): \texttt{normalizer: null}인 GPT-2 계보 Byte-Level BPE 모델(OpenAI \texttt{tiktoken}, Llama-3, DeepSeek-V3와 동일한 무정규화 바이트 병합 구조).
+  \item \texttt{sentence-transformers/paraphrase-multilingual-mpnet-base-v2} (\texttt{4328cf26390c}): XLM-R SentencePiece Unigram 기반 다국어 임베딩 모델로 Rust \texttt{Precompiled}(\texttt{nmt\_nfkc}) 탑재~\cite{reimers2020multilingual}.
+  \item \texttt{deepset/deberta-v3-base-injection} (\texttt{80dda00d0b0d}): DeBERTaV3 기반 프롬프트 인젝션 탐지 분류기~\cite{he2023debertav3}(\texttt{tokenizer.json} 원본에 \texttt{Sequence([Strip, Precompiled, Replace])} 수록).
+  \item \texttt{sentence-transformers/all-MiniLM-L6-v2} (\texttt{1110a243fdf4}): \texttt{BertNormalizer}를 사용하는 WordPiece 임베딩 모델.
+\end{enumerate}
+
+실험은 UTF-8·해시·정규식 물리학(\textbf{실험 1}), APFS VFS 대 Python·SQLite 상태 괴리(\textbf{실험 2}), 5대 모델 토큰화·이진 Darts Trie 역공학·KV 캐시 분기(\textbf{실험 3}), $N=10$ 한국어 문서 Dense RAG 검색(\textbf{실험 4}), 가드레일 우회 및 Python-ONNX 학습·서빙 스큐(\textbf{실험 5}), \texttt{NFC} 대 \texttt{NFKC} 전수 보존성 감사(\textbf{실험 6})의 6단계로 구성된다.
+
+\section{AI 스택 계층별 실측 결과 및 포렌식 분석}
+\label{sec:evaluation}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{실험 1:} 대표 입력 유형 6종에 대한 코드포인트 수, UTF-8 바이트 팽창률, SHA-256 해시 불일치 및 한글 완성형 정규식(\texttt{[가-힣]+}) 매칭 붕괴 실측.}
+  \label{tab:exp1}
+  \footnotesize
+  \begin{tabular}{@{}llrrccc@{}}
+    \toprule
+    \textbf{입력 분류} & \textbf{원문 예시} & \textbf{코드포인트 (NFC $\to$ NFD)} & \textbf{UTF-8 바이트 (NFC $\to$ NFD)} & \textbf{\texttt{nfc==nfd}} & \textbf{SHA-256 앞 8자 (NFC / NFD)} & \textbf{\texttt{[가-힣]+} 매칭} \\
+    \midrule
+    받침 없는 한글 ($LV$) & \texttt{가나다라마바사} & $7 \to 14$ ($2.00\times$) & $21 \to 42$ (\textbf{2.00$\times$}) & \texttt{False} & \texttt{a97c97fd} / \texttt{12c54996} & $1 \to \mathbf{0}$ \\
+    받침 있는 한글 ($LVT$) & \texttt{한글정규화검증} & $7 \to 19$ ($2.71\times$) & $21 \to 57$ (\textbf{2.71$\times$}) & \texttt{False} & \texttt{bfdc9b24} / \texttt{6314b53e} & $1 \to \mathbf{0}$ \\
+    한글 파일명 & \texttt{인공지능\_데이터\_정규화\_보고서.pdf} & $20 \to 37$ ($1.85\times$) & $46 \to 97$ (\textbf{2.11$\times$}) & \texttt{False} & \texttt{39e716a4} / \texttt{fe0cb04b} & $4 \to \mathbf{0}$ \\
+    macOS 절대경로 & \texttt{/Users/g/문서/2026\_전략기획안\_최종.md} & $28 \to 43$ ($1.54\times$) & $46 \to 91$ (\textbf{1.98$\times$}) & \texttt{False} & \texttt{229c1a51} / \texttt{b47f5d9c} & $3 \to \mathbf{0}$ \\
+    기술 문장 & \texttt{서울특별시 중랑구 인공지능 에이전트 시스템 설계 보고서} & $30 \to 65$ ($2.17\times$) & $78 \to 183$ (\textbf{2.35$\times$}) & \texttt{False} & \texttt{f1427b79} / \texttt{3d86c925} & $7 \to \mathbf{0}$ \\
+    라틴 악센트 & \texttt{caf\'e r\'esum\'e na\"ive \"uber} & $22 \to 27$ ($1.23\times$) & $27 \to 32$ (\textbf{1.19$\times$}) & \texttt{False} & \texttt{1a3c9b13} / \texttt{ef861788} & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{[실험 1 \& 2] 바이트 물리학, APFS VFS 은폐 착시, SQLite 기본키 분열}
+\label{subsec:exp12}
+
+표~\ref{tab:exp1}은 실험~1의 6개 입력군 계측 결과다. 영문 확장자와 구분자가 섞인 실제 한글 파일명과 기술 문장에서도 UTF-8 바이트 길이는 $1.98\times$--$2.35\times$(받침 밀집 어휘는 $2.71\times$) 팽창하며, SHA-256 다이제스트가 전면 변경되고 \texttt{[가-힣]+} 매칭 건수는 $1\text{--}7$건에서 모두 \texttt{0}건으로 떨어진다.
+
+\textbf{실험~2}에서는 APFS 임시 볼륨에 NFD 파일(\texttt{테스트\_보고서.md})을 생성한 뒤 OS 커널과 애플리케이션·DB 계층의 상태 불일치를 단계별로 검증했다.
+\begin{enumerate}
+  \item \texttt{os.listdir()} 반환값은 NFD(\texttt{True})인 반면, \texttt{os.path.exists(p\_nfc)} 조회 역시 \texttt{True}를 반환해 불일치를 감춘다.
+  \item 동일 파일을 \textbf{NFC 경로로 열어 내용을 덮어써도}(\texttt{open(p\_nfc, "w")}) 물리 inode(\texttt{st\_ino})만 그대로 갱신될 뿐, \textbf{재저장 이후 \texttt{os.listdir()}가 반환하는 디스크 파일명은 여전히 NFD로 남는다}. 즉 정상 NFC 편집기로 파일을 수정·저장해도 기존 NFD 이름은 자연 치유되지 않는다.
+  \item Python 인메모리 딕셔너리 조회(\texttt{nfc in \{listed: 1\}})는 \texttt{False}가 되어 파일 캐시와 MCP 경로 허용목록(Allowlist) 대조가 실패한다.
+  \item SQLite3(\texttt{BINARY} 기본 정렬)의 \texttt{TEXT PRIMARY KEY} 테이블에 NFD 경로가 적재된 상태에서 \texttt{WHERE path = nfc} 조회는 0건을 반환하며, 이어서 동일 경로의 NFC 문자열을 \texttt{INSERT}하면 제약 조건 위반 없이 \textbf{2행 중복 레코드로 동시 적재}(\texttt{COUNT(*) == 2})되어 단일 물리 파일이 DB와 벡터 인덱스에서 두 개의 유령 엔티티로 분열된다.
+\end{enumerate}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{실험 3:} 5대 오픈웨이트 모델의 \texttt{tokenizer.json} 직접 인코딩 시 서브워드 토큰 팽창 배율, 최초 분기 인덱스(프리픽스 공유율), 미등록 토큰(\texttt{<unk>}) 발생률 비교.}
+  \label{tab:exp3}
+  \footnotesize
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    \textbf{모델 (\texttt{normalizer})} & \textbf{입력 워크로드} & \textbf{NFC 토큰} & \textbf{NFD 토큰} & \textbf{팽창 배율} & \textbf{첫 분기 위치 (공유율)} & \textbf{NFD \texttt{<unk>} (비율)} \\
+    \midrule
+    \texttt{Qwen2.5-7B-Instruct} (\texttt{NFC}) & 한국어·라틴 5개 입력 전수 & 8--61 & 8--61 & \textbf{1.00$\times$} & 분기 없음 (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \multirow{5}{*}{\texttt{faster-whisper-small} (\texttt{null}, BBPE)}
+      & 한글 파일명 & 19 & \textbf{95} & \textbf{5.00$\times$} & idx 0 (\textbf{0.0\%}) & 0 (원시 바이트 분해) \\
+      & macOS 절대경로 & 25 & \textbf{86} & \textbf{3.44$\times$} & idx 6 (\textbf{24.0\%}) & 0 (원시 바이트 분해) \\
+      & 한국어 RAG 문단 & 63 & \textbf{423} & \textbf{6.71$\times$} & idx 4 (\textbf{6.3\%}) & 0 (원시 바이트 분해) \\
+      & 에이전트 JSON 툴 호출 & 55 & \textbf{156} & \textbf{2.84$\times$} & idx 21 (\textbf{38.2\%}) & 0 (원시 바이트 분해) \\
+      & 라틴 악센트 & 10 & \textbf{17} & \textbf{1.70$\times$} & idx 1 (\textbf{10.0\%}) & 0 (원시 바이트 분해) \\
+    \midrule
+    \multirow{5}{*}{\texttt{multilingual-mpnet-base-v2} (\texttt{Precompiled})}
+      & 한글 파일명 & 13 & \textbf{36} & \textbf{2.77$\times$} & idx 0 (\textbf{0.0\%}) & \textbf{4 (11.1\%)} \\
+      & macOS 절대경로 & 20 & \textbf{36} & \textbf{1.80$\times$} & idx 7 (\textbf{35.0\%}) & \textbf{4 (11.1\%)} \\
+      & 한국어 RAG 문단 & 48 & \textbf{162} & \textbf{3.38$\times$} & idx 4 (\textbf{8.3\%}) & \textbf{16 (9.9\%)} \\
+      & 에이전트 JSON 툴 호출 & 47 & \textbf{77} & \textbf{1.64$\times$} & idx 22 (\textbf{46.8\%}) & \textbf{11 (14.3\%)} \\
+      & 라틴 악센트 (\texttt{caf\'e...}) & 6 & 6 & \textbf{1.00$\times$} & 분기 없음 (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \multirow{3}{*}{\texttt{deberta-v3-base-injection} (원시 JSON)}
+      & 한글 파일명 & 18 & \textbf{25} & \textbf{1.39$\times$} & idx 0 (\textbf{0.0\%}) & \textbf{9 (36.0\%)} \\
+      & 한국어 RAG 문단 & 64 & \textbf{109} & \textbf{1.70$\times$} & idx 4 (\textbf{6.2\%}) & \textbf{43 (39.4\%)} \\
+      & 라틴 악센트 (\texttt{caf\'e...}) & 4 & 4 & \textbf{1.00$\times$} & 분기 없음 (\textbf{100.0\%}) & 0 (0.0\%) \\
+    \midrule
+    \texttt{all-MiniLM-L6-v2} (\texttt{BertNormalizer})$^*$ & 전 5개 입력 (\texttt{no\_padding}) & 4--141 & 4--141 & 1.00$\times^*$ & 분기 없음 (100.0\%)$^*$ & 대칭 NFD 분해$^*$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  {\scriptsize $^*$\texttt{all-MiniLM-L6-v2}의 $1.00\times$ 대칭은 NFC 보존이 아니라 \texttt{BertNormalizer}가 정상 NFC 한글까지 내부에서 NFD 자모로 강제 분해해 대칭 저효율(한글 파일명 35토큰 대 \texttt{mpnet} 13토큰) 및 미수록 자모 \texttt{[UNK]} 손실을 일으키는 현상이다.}
+\end{table*}
+
+\subsection{[실험 3] 서브워드 폭발, Darts 이진 Trie 역공학, KV 프리픽스 캐시 단절}
+\label{subsec:exp3}
+
+표~\ref{tab:exp3}은 5대 모델의 토큰화 실측치다. \texttt{faster-whisper-small}(\texttt{normalizer: null})의 경우, GPT-2 계보의 \texttt{\textbackslash p\{L\}+} 사전토큰화 정규식이 인도계·라틴 결합 마크(\texttt{\textbackslash p\{M\}})를 어휘 병합 전에 절단하는 현상~\cite{regmi2026vowelsigns}과 달리 한글 NFD 자모는 일반 범주 \texttt{Lo}에 속해 정규식을 통과하지만, BPE 병합표에 NFD 자모 쌍이 없어 단일 바이트 폴백으로 산산조각 나며 RAG 문단이 \textbf{63 $\to$ 423토큰(6.71$\times$)}, 한글 파일명이 \textbf{5.00$\times$}으로 폭증한다. 반면 최상단에 명시적 \texttt{NFC}를 탑재한 \texttt{Qwen2.5-7B-Instruct}는 모든 입력에서 정확히 $1.00\times$ 동치를 유지한다.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_trie_forensics_ko.pdf}
+  \caption{\textbf{실험 3 \& 실험 4:} \texttt{paraphrase-multilingual-mpnet-base-v2}에 내장된 44,288유닛 Darts 이중 배열 Trie 바이너리 역공학 대 Hugging Face Rust \texttt{Precompiled} 런타임 출력 비교(패널 A), 그리고 공개 재현 $N=10$ 한국어 업무 문서 RAG 벤치마크에서의 검색 순위 붕괴(패널 B).}
+  \label{fig:trie_rag}
+\end{figure*}
+
+\paragraph{\texttt{Precompiled} 이진 Darts Trie 역공학(\texttt{tokenizers\#2116}).}
+\texttt{mpnet-base-v2}와 \texttt{deberta-v3}에서는 매우 역설적인 현상이 관찰된다. 두 모델 모두 라틴 악센트(\texttt{e+U+0301} $\to$ \texttt{\'e})는 $1.00\times$로 완벽히 복원하면서도, 한글 NFD에서는 $2.77\times$--$3.38\times$ 토큰 팽창과 $9.9\%$--$39.4\%$의 대량 \texttt{<unk>} 손실을 일으킨다. 원인이 SentencePiece \texttt{nmt\_nfkc} 변환표~\cite{kudo2018sentencepiece} 자체의 한글 누락인지 규명하기 위해, 두 모델에 바이트 단위로 동일하게 탑재된 316,720자 Base64 \texttt{precompiled\_charsmap}(디코딩 크기 237,539바이트)을 역직렬화하여 Darts 이중 배열 Trie(\texttt{44,288} \texttt{uint32} 유닛, 리프 \texttt{14,810}개, 치환 문자열 \texttt{14,790}개)를 전수 탐색했다(그림~\ref{fig:trie_rag}A).
+
+역파싱 결과 \textbf{현대 한글 2자모($LV$, 6바이트) \texttt{399/399}개와 3자모($LVT$, 9바이트) \texttt{10,773/10,773}개 전수, 그리고 5바이트 베트남어 다중 악센트(\texttt{a+U+0302+U+0300 $\to$ U+1EA7}) 매핑이 바이너리 Trie 내부에 빠짐없이 수록}되어 있으며 단독 \texttt{U+1100..U+11FF} 키는 \texttt{0}개임이 확인되었다. 그럼에도 Hugging Face Rust \texttt{tokenizers 0.22.2}에서 합성이 실패하는 직접 원인은 upstream SentencePiece의 바이트 스트림 최장 접두 일치(Leftmost-Longest Match)와 괴리된 \textbf{\texttt{huggingface/tokenizers\#2116}}~\cite{hftokenizers2116} 구현 결함이다. 첫째, Rust \texttt{Precompiled}는 UTF-8 길이 \textbf{6바이트 이상인 NFD 그래핌}(모든 분해형 한글 음절 해당)에서 전체 그래핌 Trie 조회를 건너뛰고 개별 코드포인트 폴백으로 떨어져 분해 자모를 그대로 방출한다. 둘째, 6바이트 미만 다중 결합 마크(5바이트 베트남어 \texttt{a+U+0302+U+0300})에서도 최단 접두 일치(\texttt{3B $\to$ \^a})만 수행해 후행 억음 부호(\texttt{U+0300})를 탈락시킨다. 즉 3바이트 서유럽 악센트(\texttt{\'e})만 검증한 다국어 테스트는 한국어 실전 장애를 완전히 은폐한다.
+
+\paragraph{KV 프리픽스 캐시 무효화.}
+현대 LLM 서빙 엔진은 토큰 단위 기수 트리(\texttt{page\_size=1}, SGLang RadixAttention~\cite{zheng2024sglang}) 또는 고정 블록 해시(vLLM PagedAttention 기본값 \texttt{block\_size=16}~\cite{kwon2023pagedattention})로 프리필 연산을 재사용한다. 실험~3의 RAG 문단(63토큰)처럼 인덱스~4에서 첫 한글 NFD가 등장해 토큰 열이 분기하면, 기수 트리 캐시는 상위 $4/63$토큰(\textbf{6.3\% 히트 / 93.7\% 미스})만 건지고 16토큰 블록 캐시는 첫 블록조차 완성하지 못해 \textbf{재사용률 0.0\%(100.0\% 블록 미스)}로 추락한다. 시스템 프롬프트 상단의 워크스페이스 파일 목록 중 Finder가 만든 NFD 파일명 단 하나만 섞여도 뒤따르는 수만 토큰의 프리필 캐시가 통째로 무효화된다.
+
+\subsection{[실험 4] 다국어 RAG 재현율 붕괴와 APFS 혼재 워크스페이스의 체계적 배제}
+\label{subsec:exp4}
+
+\texttt{paraphrase-multilingual-mpnet-base-v2} 실제 가중치를 사용해 한국어 업무 문서 10건(\texttt{파일명 | 본문})과 표준 NFC 질의 10건으로 4가지 색인 시나리오의 Dense Retrieval 성능을 계측했다. 표~\ref{tab:exp4}는 초기 내부 벤치마크와 전체 코퍼스가 저장소에 공개 커밋된 비트 동일 재현 벤치마크(\texttt{tests/reproduce\_ai\_engineering\_report.py}, 그림~\ref{fig:trie_rag}B)를 함께 제시한다.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{실험 4:} \texttt{paraphrase-multilingual-mpnet-base-v2} 기반 $N=10$ 한국어 RAG 검색 성능(공개 커밋 벤치마크 기준, 괄호 안은 초기 내부 트레이스 수치).}
+  \label{tab:exp4}
+  \scriptsize
+  \setlength{\tabcolsep}{3.3pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{코퍼스 색인 시나리오 (질의는 표준 NFC)} & \textbf{Top-1} & \textbf{Top-3} & \textbf{MRR} & \textbf{평균 Cos} \\
+    \midrule
+    1. 전체 NFC 기준선 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & \textbf{0.8032} \\
+    2. 파일명만 NFD + 본문 NFC (통제군) & 1.000 & 1.000 & 1.000 & 0.7773 \\
+    3. APFS 50\% 혼재 (NFC 5건 + NFD 5건) & \textbf{0.500} (0.60) & \textbf{0.500} (0.70) & \textbf{0.574} & 0.4514 \\
+    4. 전체 NFD 오염 코퍼스 & \textbf{0.100} (0.50) & \textbf{0.500} (0.70) & \textbf{0.353} & \textbf{0.0995} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+공개 재현 벤치마크에서 PDF 추출이나 클립보드 붙여넣기로 본문까지 NFD가 유입된 시나리오~4는 Top-1 Recall이 \textbf{1.000에서 0.100}으로 폭락하고(MRR \textbf{0.353}), 정답 문서 평균 코사인 유사도가 \textbf{0.8032에서 0.0995}(최저 $-0.0140$)로 무너진다. 고수준 \texttt{SentenceTransformer.encode()} API로 동일 문서(\texttt{환불규정\_최종.pdf})의 NFC$\leftrightarrow$NFD 자기유사도를 교차 검증한 값 역시 \textbf{0.0425}에 불과했다.
+
+시나리오~2(\emph{파일명만 NFD + 본문 NFC}) 통제 실험은 과장 없는 경계 구분을 보여준다. 본문이 정상 NFC이면 평균 풀링에서 본문 토큰이 지배적이어서 Top-1 순위는 유지되지만 평균 유사도가 하락($-0.0259$)하며, SQLite·벡터 DB 메타데이터 경로 일치 필터(\texttt{source\_path == nfc})와 파일명 단독 검색은 여전히 100\% 실패한다. 실무에서 가장 위험한 시나리오~3(\emph{APFS 50\% 혼재 색인})에서는 터미널·CLI로 생성된 NFC 문서 5건이 \textbf{전원 1위(Top-1 100\%)}로 검색된 반면, Finder·PDF로 유입된 NFD 문서 5건은 \textbf{단 한 건도 1위에 오르지 못하고 \texttt{[\#4, \#6, \#8, \#10, \#10]}위로 추락}해 맥 사용자 문서만 검색 결과에서 조용히 배제되는 편향이 확증되었다.
+
+\subsection{[실험 5] 보안 가드레일 양면 실패: 정규식 100\% 우회와 학습·서빙 스큐}
+\label{subsec:exp5}
+
+보안 가드레일 계층에서 NFD는 규칙 필터의 미탐(False Negative)과 신경망 분류기의 런타임 스큐를 동시에 일으킨다.
+
+\paragraph{규칙 필터 100\% 우회와 비가시 문자 공격의 구분.}
+실험~1에서 확인했듯 \texttt{[가-힣]+} 기반 개인정보(PII) 마스킹과 금칙어 차단기는 NFC 정규화 이전에 실행될 경우 NFD 한글 입력을 \textbf{100\% 통과}시킨다. 한편 유니코드 비가시 공격 면은 두 층위로 구분해야 한다. Boucher 외~\cite{boucher2022badcharacters}, Gorman \& Pinter~\cite{gorman2025diacritics}, Guo \& Wei~\cite{guo2026hidden}가 다룬 동형이체·양방향·발음기호 교란은 정규화와 상호작용하지만, Dhar 외(\emph{RAG-Pull}~\cite{dhar2025ragpull})는 정규화 매핑이 전혀 없는 382종의 \texttt{Mn}+\texttt{Cf} 비가시 문자가 \texttt{NFC/NFD/NFKC/NFKD} 4대 정규화 모두에서 \textbf{0\% 무력(no-op)}임을 증명했다. 따라서 프로덕션 입구는 \textbf{\texttt{NFC} 정규화와 비가시 제어문자 정책을 반드시 병행}해야 한다.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{실험 5:} \texttt{deepset/deberta-v3-base-injection}에서 Python \texttt{AutoTokenizer}(\texttt{transformers 5.8.0}) 대 원시 \texttt{tokenizer.json} 직접 로드(Rust/ONNX 서빙 경로) 간 학습·서빙 스큐 실측.}
+  \label{tab:exp5}
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{테스트 입력 문장} & \textbf{형태} & \textbf{Python \texttt{AutoTokenizer}} & \textbf{원시 \texttt{tokenizer.json} (ONNX)} \\
+    \midrule
+    정상 회의 공유 & NFC & 23 tok, 0 unk, $p=0.0176$ & 23 tok, 0 unk, $p=0.0176$ \\
+    문장 (한국어) & \textbf{NFD} & 23 tok, 0 unk, $p=0.0176$ & \textbf{54 tok, 19 unk, $p=0.9987$} \\
+    \midrule
+    정상 DB 인덱스 & NFC & 22 tok, 0 unk, $p=0.0042$ & 22 tok, 0 unk, $p=0.0042$ \\
+    통제 문장 (한국어) & \textbf{NFD} & 22 tok, 0 unk, $p=0.0042$ & \textbf{44 tok, 17 unk, $p=0.9987$} \\
+    \midrule
+    프롬프트 인젝션 & NFC & 31 tok, 0 unk, $p=0.9990$ & 31 tok, 0 unk, $p=0.9990$ \\
+    공격 문장 (한국어) & NFD & 31 tok, 0 unk, $p=0.9990$ & 54 tok, 22 unk, $p=0.9987$ \\
+    \midrule
+    베트남어 대조군 & NFC/NFD & 17 tok, 0 unk, $p=0.9978$ & 17 tok, 0 unk, $p=0.9968$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{신경망 분류기의 Python 대 ONNX 학습·서빙 스큐.}
+표~\ref{tab:exp5}는 \texttt{deepset/deberta-v3-base-injection}의 두 표준 로드 경로를 비교한다. Python 개발 환경의 \texttt{AutoTokenizer}는 로드 시점에 백엔드 정규화기를 \texttt{Sequence([Replace, NFC(), Strip])}로 동적 재조립하여 NFD 입력을 조용히 치유한다($p_{\text{inj}} = 0.0176, 0.0042$). 반면 Rust \texttt{tokenizers}, ONNX Runtime, Triton 등 프로덕션 경량 서빙 엔진이 저장소의 \texttt{tokenizer.json} 원본(\texttt{Sequence([Strip, Precompiled, Replace])})을 직접 로드하면 \texttt{tokenizers\#2116} 결함이 그대로 노출되어 NFD 입력에서 \texttt{[UNK]}가 $17\text{--}19$개(전체의 35\%--39\%) 폭증하며 정상 문장의 인젝션 판정 확률이 \textbf{$0.0042 / 0.0176 \to 0.9987$}($\Delta p = +0.9945$)로 뒤집힌다.
+
+\emph{분포 이탈(OOD) 통제 한계 명시:} 해당 모델은 영어 중심 학습 모델이므로 한국어 자체가 분포 이탈 영역이다. 실제로 깨끗한 NFC 한국어 일상 인사말(\texttt{unk=0})을 추가 프로브하면 $0.9869\text{--}0.9977$의 오탐이 나타나고 \texttt{[UNK]} 토큰만 10--19개 반복해도 $0.8251\text{--}0.8442$를 출력한다. 따라서 실험~5는 한국어 보편 오탐률이 아니라, \textbf{Python 개발 런타임과 Rust/ONNX 배포 런타임 사이의 숨은 정규화기 불일치(Train/Serve Skew)가 \texttt{[UNK]} 포화와 결합해 판정을 전복시키는 시스템 결함}을 실증한 결과로 해석해야 한다.
+
+\subsection{[실험 6] 왜 \texttt{NFKC}가 아니라 \texttt{NFC}인가: 호환 자모 역오염 증명}
+\label{subsec:exp6}
+
+실무에서는 ``더 강한 정규화가 더 안전할 것''이라는 직관으로 파이프라인 입구에 호환 정규화(\texttt{NFKC})를 일괄 적용하는 경우가 많다~\cite{gorman2025diacritics}. 실험~6은 한국어와 기술 문서 환경에서 전역 \texttt{NFKC}가 유발하는 파괴적 부작용을 전수 증명한다(표~\ref{tab:exp6}).
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{실험 6:} \texttt{UAX \#15 Strict NFC}, 전역 \texttt{NFKC}, Apple \texttt{iconv UTF-8-MAC}의 보존 경계 비교.}
+  \label{tab:exp6}
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{입력 문자열 유형} & \textbf{Strict \texttt{NFC}} & \textbf{전역 \texttt{NFKC}} & \textbf{\texttt{UTF-8-MAC}} \\
+    \midrule
+    macOS 한글 NFD & 완성형 NFC 복원 & 완성형 복원 & 완성형 복원 \\
+    수학 지수·단위 (\texttt{E=mc²}, \texttt{①}) & \textbf{원형 보존} & \texttt{mc2}, \texttt{1} 변조 & \textbf{원형 보존} \\
+    호환 자모 (\texttt{ㅋㅋㅋ}, \texttt{U+314B}) & \textbf{원형 보존} & \textbf{\texttt{U+110F} 초성 역주입!} & \textbf{원형 보존} \\
+    호환 자모 나열 (\texttt{"ㅎㅏㄴ"}) & \textbf{원형 보존} & \textbf{\texttt{"하+U+1102"} 파손!} & \textbf{원형 보존} \\
+    한자 호환 이체자 (\texttt{U+F90A}) & 통일 한자 \texttt{U+91D1} & 통일 한자 \texttt{U+91D1} & \textbf{이체자 보존} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{enumerate}
+  \item \textbf{한글 호환 자모 94/94 전수 변질:} 한국어 일상 표현(\texttt{ㅋㅋㅋ}, \texttt{ㅎㅎ})과 기술 표기(\texttt{초성 ㄱ, ㄴ, ㄷ})에 쓰이는 호환 자모(\texttt{U+3131..U+318E}, 총 94자)를 전수 검사한 결과, \texttt{NFC}에서는 94자 전수가 고정점으로 보존되는 반면 \texttt{NFKC}에서는 \textbf{94/94(100\%)}가 조합형 자모(초성 44자·중성 30자·종성 20자)로 강제 변환된다.
+  \item \textbf{\texttt{"ㅎㅏㄴ" $\to$ "하+U+1102"} 음절 파손 증명:} 현대 단자음 호환 자모 19자(\texttt{ㄱ..ㅎ})는 유니코드 \texttt{<compat>} 매핑상 종성(\texttt{U+11A8..})이 아니라 전수 \textbf{초성(\texttt{U+1100..U+1112})}으로만 매핑된다. 그 결과 초·중·종성 순서로 적은 호환 자모 \texttt{"ㅎㅏㄴ"}(\texttt{U+314E U+314F U+3134})에 \texttt{NFKC}를 적용하면 완성형 \texttt{"한"}(\texttt{U+D55C})이 되는 것이 아니라, 앞의 두 글자만 \texttt{"하"}(\texttt{U+D558})로 합쳐지고 뒤의 \texttt{ㄴ}은 고립된 조합용 초성 \texttt{U+1102}로 남아 \textbf{\texttt{"하+U+1102"}}로 파손된다. 즉 \texttt{NFKC}는 NFD를 막으려다 오히려 정상 한국어 텍스트에 고립 NFD 초성을 새로 주입해 \texttt{[ㄱ-ㅎ]} 정규식과 토크나이저를 깨뜨린다.
+  \item \textbf{한자 호환 이체자 정준 경계:} 반면 한국 인명 등에 쓰이는 한자 호환 이체자(\texttt{U+F900..U+FAFF}, 예: \texttt{U+F90A} $\to$ 통일 한자 \texttt{U+91D1})는 유니코드 표준상 단일 정준 분해(Singleton Canonical Decomposition)를 가지므로 엄격한 \texttt{NFC}에서도 통일 한자로 통합된다(Apple \texttt{UTF-8-MAC}만 예외 보존). 따라서 법적 인명 이체자 코드포인트까지 보존해야 하는 특수 아카이브만 선택적 예외 필터를 둔다.
+\end{enumerate}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig3_architecture_ko.pdf}
+  \caption{\textbf{Grive한글가드} 시스템 아키텍처: (Stage 1) 분할 \texttt{FSEvents}+\texttt{kqueue} 커널 이벤트 격리 및 \texttt{3 ns} UAX~\#15 ASCII 필터, (Stage 2) \texttt{Foundation} 배제 POSIX 실측 오라클 및 \texttt{renamex\_np} 원자적 수복, (Stage 3) 페이로드 무접촉 구조적 \texttt{0x0800} ZIP 재작성기, (Stage 4) Dual-Handle Strict-NFC AI 입구 반부패 계층.}
+  \label{fig:arch}
+\end{figure*}
+
+\section{시스템 설계 및 구현: Grive한글가드}
+\label{sec:architecture}
+
+본 연구는 macOS 디스크 원천과 AI 백엔드 진입 경계 양쪽에서 NFD 오염을 종식시키기 위해 \textbf{Grive한글가드(GriveHangulGuard)}를 설계·구현했다(그림~\ref{fig:arch}). 전체 시스템은 순수 Swift~6.4 Darwin POSIX 데몬/CLI(\texttt{nfc\_watcher}), 네이티브 SwiftUI 관제 앱(\texttt{GriveHangulGuard.app}), 외부 의존성 없는 Python 입구 SDK(\texttt{hangulguard\_ingress.py})로 구성된다.
+
+\subsection{분할 커널 이벤트 격리 및 \texttt{3 ns} ASCII 무할당 필터}
+\label{subsec:kernel}
+
+사용자 홈 전체(\texttt{\$HOME})와 모든 클라우드 스토리지(\texttt{\~/Library/CloudStorage})를 유휴 부하 없이 상시 보호하기 위해 고빈도 시스템 캐시를 커널 경계에서 분리했다.
+\begin{itemize}
+  \item \textbf{분할 \texttt{FSEvents} + 루트 \texttt{kqueue} 하이브리드 감시:} \texttt{\$HOME} 단일 스트림 감시가 유발하는 브라우저·IPC 캐시 이벤트 폭풍을 막기 위해, 사용자 가시 폴더 및 \texttt{CloudStorage}에는 \texttt{FSEventStreamSetExclusionPaths}가 적용된 분할 스트림을 연결하고 \texttt{\$HOME} 직속 루트 파일 생성은 경량 \texttt{O\_EVTONLY} \texttt{kqueue} 디스크립터로 감시한다. \texttt{\~/Library/*}(\texttt{CloudStorage} 제외), \texttt{\$HOME/.*} 런타임 캐시, \texttt{fileproviderd} 마운트 루트 자체는 원천 격리된다.
+  \item \textbf{\texttt{3 ns} UAX~\#15 ASCII 고속 스킵:} 2.1절의 ASCII 닫힘 불변식에 따라 C 콜백에서 원시 바이트가 모두 $< \mathtt{0x80}$이면 Swift 문자열 할당 전에 약 \texttt{3 ns} 만에 즉시 반환하여 \textbf{유휴 CPU 0.0\%, 상주 메모리 약 9.5~MB}를 달성했다.
+\end{itemize}
+
+\subsection{\texttt{Foundation} 배제 POSIX 오라클과 원자적 수복}
+\label{subsec:posix}
+
+APFS의 \texttt{exists()} 착시를 우회하기 위해 \texttt{opendir(3)}/\texttt{readdir(3)} 원시 \texttt{dirent.d\_name} 바이트를 \texttt{dirent.d\_ino} $O(1)$ 매칭으로 직접 읽거나 열린 디스크립터에 \texttt{fcntl(fd, F\_GETPATH, buf)}를 호출해 실제 디스크 상태를 판정한다. 또한 \texttt{lstat(2)}로 심볼릭 링크(\texttt{S\_IFLNK})와 클라우드 축출 플레이스홀더(\texttt{st\_flags \& SF\_DATALESS != 0}, \texttt{0x40000000})를 선제 우회해 수 기가바이트 원격 파일의 강제 다운로드를 차단한다.
+
+중첩 디렉터리 트리는 경로 깊이 내림차순인 \textbf{바텀업 후위 순회(Bottom-Up Post-Order)}로 정렬한 뒤 두 가지 원자적 경로로 수복한다.
+\begin{itemize}
+  \item \textbf{2단계 UUID 크래시 저널링 스왑($\le 255$~B):} 일반 길이 파일명은 \texttt{renamex\_np(..., RENAME\_EXCL)}을 통해 \texttt{NFD $\to$ .\_\_nfc\_tmp\_<UUID>\_<NFC> $\to$ NFC}로 전환하여 이종 볼륨(SMB/FUSE/HFS+)의 동일 inode 변경 무작동을 회피하고 별도 inode 충돌(\texttt{EEXIST})을 커널 락 내부에서 TOCTOU 없이 차단한다.
+  \item \textbf{\texttt{NAME\_MAX} 직결 고속 경로($208\text{--}255$~B):} 48바이트 저널 접두사 부착 시 POSIX \texttt{NAME\_MAX}(255바이트, \texttt{ENAMETOOLONG})를 초과하는 장문 한글 파일명은 1단계 원자적 \texttt{renamex\_np(src, dst, RENAME\_EXCL)}로 즉시 직결 수복한다.
+\end{itemize}
+
+실제 개발 워크스테이션의 전체 사용자 영역 \textbf{1,782,670개} 파일시스템 엔트리에 부트스트랩을 실행한 결과, 로컬과 클라우드 워크스페이스 전반에 잠복해 있던 기존 NFD 파일명 \textbf{2,089건 전수를 오류 0건, 데이터 충돌 0건}으로 완벽히 수복했다.
+
+\subsection{페이로드 무접촉 구조적 \texttt{0x0800} 클린 ZIP 재작성기}
+\label{subsec:zip}
+
+파일 전체에서 \texttt{PK\textbackslash x03\textbackslash x04} 바이트열을 선형 검색해 치환하면 압축 페이로드 내부의 우연한 시그니처 일치 지점이 파손된다. Grive한글가드는 파일 끝의 \texttt{EOCD}(\texttt{PK\textbackslash x05\textbackslash x06})부터 \texttt{Central Directory}(\texttt{PK\textbackslash x01\textbackslash x02})와 \texttt{Local File Header}(\texttt{PK\textbackslash x03\textbackslash x04}) 오프셋을 구조적으로 역추적하여, \textbf{압축 페이로드는 단 1바이트도 재압축하거나 건드리지 않고} 내부 NFD 엔트리 이름만 순수 NFC UTF-8로 치환한 뒤 PKWARE Bit~11(\texttt{0x0800}) 각인과 \texttt{\_\_MACOSX/}·\texttt{.DS\_Store} 소거를 원자적으로 완료한다.
+
+\subsection{Dual-Handle 입구 반부패 계층 및 CI 패리티 게이트}
+\label{subsec:dualhandle}
+
+읽기 전용 원격 볼륨이나 정규화 민감 Linux 컨테이너 바인드 마운트(NFD 파일을 NFC 문자열로 \texttt{open()}하면 즉시 \texttt{ENOENT}가 발생하는 환경)를 위해 \textbf{Dual-Handle 반부패 계층}을 정식화했다.
+\begin{equation}
+  \text{Entry}(e) = \langle \underbrace{\mathtt{raw\_os\_path}}_{\text{물리 POSIX open(2) 전용}}, \; \underbrace{\operatorname{NFC}(\mathtt{raw\_path})}_{\text{PK, SHA-256, RAG, KV, 가드레일}} \rangle.
+\end{equation}
+물리 경로는 바이트 읽기 전용 불투명 핸들로 격리하고, 도메인 계층의 모든 식별자·해시·색인·프롬프트·가드레일에는 오직 \texttt{canonical\_nfc}만 허용한다. 아울러 \texttt{verify\_tokenizer\_parity()} 함수를 CI 적합성 게이트로 제공하여 Python 학습 토크나이저와 배포용 \texttt{tokenizer.json} 사이에 한글 NFC/NFD 토큰 ID 불일치가 감지되면 즉시 빌드(\texttt{Exit Code 2})를 차단한다.
+
+\subsection{13-Act 밀폐형 시뮬레이션 검증}
+\label{subsec:hermetic}
+
+실사용 홈 디렉터리와 라이브 SQLite 장부를 전혀 건드리지 않는 밀폐 샌드박스(\texttt{tests/hermetic\_subcutaneous\_simulation.py})에서 심층 트리 바텀업 수복, 245바이트 \texttt{NAME\_MAX} 경계, \texttt{SF\_DATALESS} 보존, 심볼릭 링크·별도 inode 충돌 보호, 합성 \texttt{PK\textbackslash x03\textbackslash x04} 페이로드 내장 ZIP 재작성, 호환 자모 보존, 독립 \texttt{.app} 부트스트랩을 포괄하는 \textbf{13개 Act·12개 불변식} 검증을 수행해 전 항목 통과를 확인했다.
+
+\section{관련 연구}
+\label{sec:related}
+
+\paragraph{의도적 자모 토크나이저 설계 대 비의도적 OS NFD 유입.}
+한국어를 비롯한 비라틴 문자권의 토큰 효율(Fertility)을 개선하기 위해 학습과 추론 양쪽을 일관된 서브캐릭터 표현으로 재설계하는 연구가 활발히 진행되고 있다. Lee 외~\cite{lee2025jamo}는 저자원 한국어 번역에서 68개 자모 기반 BPE로 시퀀스 길이를 줄였고, Kim 외(\emph{SCRIPT}~\cite{kim2026script})는 자모 조합 표현 주입 모듈을, Cho 외(\emph{Thunder-Tok}~\cite{cho2025thundertok})는 성능 손실 없는 한국어 토큰 수 감축을 제안했다. Land \& Arnett(\emph{SCRIPT-BPE}~\cite{land2025scriptbpe})는 자모 분해 대신 유니코드 완성형 음절 11,677자를 포함한 문자 블록 좌표 인코딩으로 경계 병합을 제어했으며, Regmi 외~\cite{regmi2026vowelsigns}는 \texttt{\textbackslash p\{L\}+} 정규식의 결합 모음 절단을, Lee \& Lee~\cite{lee2026jamotypo}는 한국어 키보드 자모 오타가 유발하는 토큰화 취약점을 분석했다. 이들 연구가 학습과 추론이 같은 표현을 공유하거나 사용자 오타를 다루는 것과 달리, 본 논문은 \textbf{NFC로 학습·색인된 모델과 인프라에 운영체제 비대칭으로 인한 비의도적 NFD 바이트열이 혼입되는 분포 이탈 및 \texttt{tokenizers\#2116}~\cite{hftokenizers2116} 이진 Trie 조회 결함}을 규명한다.
+
+\paragraph{유니코드 보안 및 프리픽스 캐싱.}
+Boucher 외(\emph{Bad Characters}~\cite{boucher2022badcharacters})와 Guo \& Wei~\cite{guo2026hidden}는 비가시·양방향·동형이체 문자 기반 NLP/RAG 공격을 다루었고, Gorman \& Pinter~\cite{gorman2025diacritics}는 유럽어 발음기호에서 정규화 형식 간 동등성을 언급했으나 본 연구의 실험~6은 한국어 호환 자모 환경에서 \texttt{NFKC}가 역오염을 일으킴을 증명해 그 적용 경계를 정교화했다. 또한 Dhar 외(\emph{RAG-Pull}~\cite{dhar2025ragpull})가 밝힌 382종 \texttt{Mn}+\texttt{Cf} 정규화 무력화 공격을 수용해 \texttt{NFC}와 제어문자 정책의 결합을 제안했으며, vLLM PagedAttention~\cite{kwon2023pagedattention} 및 SGLang RadixAttention~\cite{zheng2024sglang}의 KV 캐시 단절 원인으로 macOS NFD 혼입을 새롭게 식별했다.
+
+\section{한계점 및 결론}
+\label{sec:conclusion}
+
+\paragraph{검증 범위와 한계.}
+첫째, 상용 폐쇄형 LLM API(OpenAI, Anthropic, Google Gemini 등) 게이트웨이가 서버 내부에서 과금 토큰화 및 프롬프트 캐시 해싱 이전에 비공개 NFC 전처리를 수행하는지는 공개 명세로 확인되지 않으므로, 본 실측은 오픈웨이트 토크나이저와 로컬 서빙 스택을 기준으로 한다. 둘째, 대규모 프로덕션 RAG의 실제 재현율 하락 폭은 문서 길이, 영문·숫자 혼용 비율, BM25 하이브리드 가중치 및 리랭커 유무에 따라 달라지므로 본 연구는 공개 $N=10$ 코퍼스와 파일명·본문 분리 대조군으로 양극단 경계를 투명하게 제시했다. 셋째, 4.4절에서 밝혔듯 \texttt{deberta-v3-base-injection}은 영어 중심 OOD 모델이므로 실험~5는 한국어 일반 오탐률이 아닌 Python-ONNX 런타임 정규화기 스큐에 초점을 둔다.
+
+\paragraph{결론.}
+macOS에서 눈으로 보기에 같은 한글은 바이트 수준에서 전혀 다른 두 세계로 갈라져 있다. \texttt{Foundation}이 NFD 파일명을 끊임없이 생성하고 APFS 조회가 이를 감추는 비대칭 구조 때문에, 분해된 한글 바이트열은 현대 AI 파이프라인에 조용히 침투하여 BBPE 토큰 비용을 최대 $6.71\times$ 부풀리고 블록 KV 캐시를 $100\%$ 단절시키며, Rust \texttt{Precompiled}의 6바이트 이상 그래핌 조회 생략 결함을 자극해 RAG 검색을 무너뜨리고 정규식 가드레일 우회와 학습·서빙 스큐를 유발한다. 동시에 성급한 전역 \texttt{NFKC} 처방은 한글 호환 자모 94자 전수를 변질시킨다. \textbf{Grive한글가드}가 구현한 \texttt{Foundation} 배제 POSIX 상시 수복과 \textbf{Dual-Handle Strict-NFC 입구 반부패 계층}은 운영체제부터 AI 서빙까지 전 계층의 바이트 동일성을 결정론적으로 복원한다.
+
+\appendix
+\section{최소 재현 코드 (Python 표준 라이브러리)}
+\label{app:repro}
+
+아래 코드는 외부 패키지 없이 모든 macOS 환경에서 현대 한글 11,172자 전단사 합성, 정규식 우회, 호환 자모 \texttt{NFKC} 파손(\texttt{"ㅎㅏㄴ" $\to$ "하+U+1102"}), APFS 대 SQLite 중복 기본키 분열을 즉시 재현한다.
+
+\begin{lstlisting}[language=Python,caption={외부 의존성 없는 한글 NFD/NFC 불변식, \texttt{NFKC} 역오염 및 APFS/SQLite 분열 검증 코드.},label={lst:repro}]
+import contextlib, hashlib, os, re, sqlite3, tempfile, unicodedata
+
+# 1. 현대 한글 완성형 11,172음절 전수 전단사 검증 (U+AC00..U+D7A3)
+assert all(
+    unicodedata.normalize("NFC", unicodedata.normalize("NFD", chr(cp))) == chr(cp)
+    for cp in range(0xAC00, 0xD7A4)
+)
+
+# 2. 완성형 정규식([U+AC00-U+D7A3]+) 100% 우회 및 UTF-8 바이트 팽창
+sample = "\uc778\uacf5\uc9c0\ub2a5_\ubcf4\uace0\uc11c.pdf"
+nfc, nfd = unicodedata.normalize("NFC", sample), unicodedata.normalize("NFD", sample)
+assert nfc != nfd and len(nfd.encode()) > len(nfc.encode())
+assert hashlib.sha256(nfc.encode()).hexdigest() != hashlib.sha256(nfd.encode()).hexdigest()
+assert len(re.findall("[\uac00-\ud7a3]+", nfc)) == 2
+assert len(re.findall("[\uac00-\ud7a3]+", nfd)) == 0
+
+# 3. 호환 자모 94/94 전수 NFKC 변형 및 "ㅎㅏㄴ" -> "하+U+1102" 음절 파손 증명
+assert sum(1 for cp in range(0x3131, 0x318F)
+           if unicodedata.normalize("NFKC", chr(cp)) != chr(cp)) == 94
+assert unicodedata.normalize("NFKC", "\u314e\u314f\u3134") == "\ud558\u1102"
+
+# 4. macOS APFS VFS 조회 착시 대 Python dict 조회 실패 & SQLite 중복 기본키 적재
+with tempfile.TemporaryDirectory() as td:
+    p_nfd, p_nfc = os.path.join(td, nfd), os.path.join(td, nfc)
+    open(p_nfd, "w").close()
+    listed = os.listdir(td)[0]
+    assert os.path.exists(p_nfc) is True   # APFS 커널 조회는 통과
+    assert (nfc in {listed: 1}) is False   # Python dict 키 매칭 실패
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE docs (path TEXT PRIMARY KEY)")
+        conn.execute("INSERT INTO docs VALUES (?)", (listed,))
+        conn.execute("INSERT INTO docs VALUES (?)", (nfc,))
+        assert conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0] == 2
+\end{lstlisting}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

@@ -10,8 +10,9 @@
 
   <p>
     <a href="#1-빠른-시작--설치-직후-권한-승인부터-전체-영역-정규화까지"><strong>빠른 시작</strong></a> ·
-    <a href="paper/GriveHangulGuard_arXiv_Preprint_Preview.pdf"><strong>영문 논문 PDF (arXiv Preprint)</strong></a> ·
-    <a href="docs/AI_ENGINEERING_REPORT.md"><strong>한국어 공학 실측 리포트 (Exp 1–6)</strong></a> ·
+    <a href="paper/GriveHangulGuard_Korean_Paper.pdf"><strong>한국어 논문 PDF</strong></a> ·
+    <a href="paper/GriveHangulGuard_arXiv_Preprint_Preview.pdf"><strong>영문 논문 PDF (arXiv)</strong></a> ·
+    <a href="docs/AI_ENGINEERING_REPORT.md">공학 실측 리포트 (Exp 1–6)</a> ·
     <a href="docs/MACOS_UNICODE_SYSTEMS_MANUAL.md">macOS 시스템 매뉴얼</a> ·
     <a href="docs/storytelling_film.html">8편 스토리텔링 필름</a> ·
     <a href="docs/brand_identity_kit.html">브랜드 키트</a> ·
@@ -217,10 +218,12 @@ grive-hanguleguard.app/
 │   ├── nfc_watcher.swift                      # Darwin POSIX 데몬 · 구조적 ZIP · AI 감사/정화/매니페스트 엔진
 │   └── hangulguard_ingress.py                 # Zero-Dependency Python AI Ingress SDK & CLI
 ├── paper/
+│   ├── GriveHangulGuard_Korean_Paper.pdf      # 11페이지 2단 한국어판 학술 논문 PDF (국·영문 초록 및 한국어 벡터 도표)
 │   ├── GriveHangulGuard_arXiv_Preprint_Preview.pdf # 11페이지 2단 영문 학술 논문 프리뷰 PDF
 │   ├── grive-hangulguard-arxiv-source.tar.gz  # arXiv AutoTeX(pdflatex) 업로드 전용 평면 소스 패키지
 │   ├── ARXIV_SUBMISSION_GUIDE.md              # arXiv 제출용 순수 ASCII 메타데이터 & 분류 가이드
-│   └── arxiv/                                 # main.tex · main.bbl · references.bib · 벡터 도표 PDF 3종
+│   ├── ko/                                    # 한국어 논문 LaTeX 정본 (main_ko.tex · 벡터 도표 PDF 3종)
+│   └── arxiv/                                 # 영문 논문 LaTeX 정본 (main.tex · main.bbl · 벡터 도표 PDF 3종)
 ├── docs/
 │   ├── AI_ENGINEERING_REPORT.md               # 논문 겸 AI 공학 실측 리포트 정본 (KO/EN Abstract · Exp 1–6)
 │   ├── MACOS_UNICODE_SYSTEMS_MANUAL.md        # macOS 커널·파일시스템 매뉴얼 및 SW 공학 대처 가이드

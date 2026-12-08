@@ -19,7 +19,7 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			9O1DP7efyZgKb0o1SsuZmB5OvLE=
+			RCecb1kPLnJuiItHO4B69kv9JIE=
 			</data>
 			<key>requirement</key>
 			<string>identifier "com.grive.hangulguard.daemon" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = XYCW3PC8W6</string>

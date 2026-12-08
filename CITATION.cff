@@ -2,14 +2,14 @@ cff-version: 1.2.0
 message: "If you use GriveHangulGuard or cite our empirical findings on macOS NFD-to-NFC canonicalization in AI systems, please cite using this metadata."
 title: "GriveHangulGuard: Canonical NFC Ingress Hygiene and Empirical Analysis of macOS NFD Failures Across Modern AI Pipelines"
 type: software
-version: 2.0.0
+version: 2.1.0
 date-released: "2026-12-08"
 url: "https://github.com/haegyung/grive-hanguleguard.app"
 repository-code: "https://github.com/haegyung/grive-hanguleguard.app"
 license: CC-BY-NC-4.0
 authors:
   - alias: haegyung
-    name: "Steve (haegyung)"
+    name: "고경만 AKA 해경 ( Go, Gyungman AKA haegyung )"
 keywords:
   - unicode-normalization
   - nfd

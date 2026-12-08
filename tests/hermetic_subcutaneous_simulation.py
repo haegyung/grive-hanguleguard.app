@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-Hermetic Subcutaneous Simulation v2.0: GriveHangulGuard (Grive한글가드)
+Hermetic Subcutaneous Simulation v2.1: GriveHangulGuard (Grive한글가드)
 ================================================================================
-Zero Live Touch 밀폐형 피하 파이프라인 시뮬레이션 하네스 (9 Acts)
-- 실제 프로덕션 바이너리(bin/nfc_watcher v2.0.0) 직접 구동
-- GRIVE_HANGUL_GUARD_STATE_DIR / CONFIG_DIR 완전 격리 (라이브 SQLite DB 오염 0회)
+Zero Live Touch 밀폐형 피하 파이프라인 시뮬레이션 하네스 (11 Acts)
+- 실제 프로덕션 바이너리(bin/nfc_watcher v2.1.0) 직접 구동
+- GRIVE_HANGUL_GUARD_HOME_DIR / STATE_DIR / CONFIG_DIR 완전 격리 (라이브 SQLite DB 오염 0회)
 - APFS exists() 착시 배제: 모든 디스크 검증에 POSIX raw os.listdir() 바이트 단언
 - 구조적 ZIP NFC 재작성 + PK\x03\x04 페이로드 무결성 + AI 감사 + NFKC 함정 면역 전수 검증
 ================================================================================
@@ -72,22 +72,24 @@ def print_header(title):
     print(f"{BOLD}{CYAN}════════════════════════════════════════════════════════════════════════════{RESET}")
 
 
-def hermetic_env():
+def hermetic_env(extra_env=None):
     env = os.environ.copy()
     env["GRIVE_HANGUL_GUARD_STATE_DIR"] = str(ledger.state_dir)
     env["GRIVE_HANGUL_GUARD_CONFIG_DIR"] = str(ledger.config_dir)
     env["GRIVE_HANGUL_GUARD_NO_NOTIFY"] = "1"
+    if extra_env:
+        env.update(extra_env)
     return env
 
 
-def run_cmd(args, cwd=None, stdin_text=None):
+def run_cmd(args, cwd=None, stdin_text=None, extra_env=None):
     return subprocess.run(
         args,
         cwd=cwd,
         input=stdin_text,
         capture_output=True,
         text=True,
-        env=hermetic_env(),
+        env=hermetic_env(extra_env),
     )
 
 
@@ -161,7 +163,21 @@ def act_1_nfd_atomic_swap(binary_path):
 
     print(f"  ✔ [APFS 착시 검증] 변환 전 exists(NFC)={apfs_illusion}, raw readdir()=NFD({len(nfd_name.encode())}B)")
     print(f"  ✔ [POSIX 수복 검증] 변환 후 raw readdir()=NFC({len(actual_bytes)}B) · 페이로드 SHA-256 100% 일치")
-    ledger.record_act("ACT_01", "POSIX 2-Step Atomic Swap", True)
+
+    # Near-NAME_MAX (208..255 UTF-8 bytes) regression guard against ENAMETOOLONG (errno 63)
+    long_base = "개인_영수증_" + ("a" * 200) + ".pdf"
+    long_nfd = unicodedata.normalize("NFD", long_base)
+    long_nfc = unicodedata.normalize("NFC", long_base)
+    assert 230 <= len(long_nfd.encode("utf-8")) <= 255
+    long_path = test_dir / long_nfd
+    long_path.write_text("near-NAME_MAX receipt", encoding="utf-8")
+    res_long = run_cmd([binary_path, "fix", str(long_path)])
+    assert res_long.returncode == 0, f"near-NAME_MAX fix failed: {res_long.stderr}"
+    after_long = raw_disk_names(test_dir)
+    assert long_nfc in after_long and long_nfd not in after_long, "near-NAME_MAX(208..255B) NFD 수복 실패!"
+    print(f"  ✔ [NAME_MAX 경계 수복] {len(long_nfd.encode())}B 장문 NFD 파일명 ENAMETOOLONG(errno 63) 면역 확인")
+
+    ledger.record_act("ACT_01", "POSIX 2-Step Atomic Swap & NAME_MAX Guard", True)
     ledger.record_invariant("I_posix_readdir_nfc_verified", True)
 
 
@@ -562,8 +578,134 @@ def act_10_live_fsevents_daemon(binary_path):
     ledger.record_invariant("I_live_fsevents_realtime_nfc", True)
 
 
+# ------------------------------------------------------------------------------
+# ACT 11: User-Wide Default Scope ($HOME + CloudStorage) & OS Safety Boundaries
+# ------------------------------------------------------------------------------
+def act_11_user_wide_os_boundary_guard(binary_path):
+    print_header("ACT 11: 사용자 전체 영역 기본값 ($HOME + CloudStorage) & OS 시스템 경계 보호 단언")
+    fake_home = ledger.sandbox_dir / "act11_fake_home"
+    fake_cfg = ledger.sandbox_dir / "act11_fake_cfg"
+    fake_state = ledger.sandbox_dir / "act11_fake_state"
+    fake_home.mkdir()
+    fake_cfg.mkdir()
+    fake_state.mkdir()
+
+    env_override = {
+        "GRIVE_HANGUL_GUARD_HOME_DIR": str(fake_home),
+        "GRIVE_HANGUL_GUARD_CONFIG_DIR": str(fake_cfg),
+        "GRIVE_HANGUL_GUARD_STATE_DIR": str(fake_state),
+    }
+
+    # Protected OS / hidden / mount-root boundaries (MUST remain untouched in NFD)
+    lib_containers = fake_home / "Library" / "Containers"
+    lib_containers.mkdir(parents=True)
+    lib_nfd = unicodedata.normalize("NFD", "시스템_컨테이너_내부.plist")
+    (lib_containers / lib_nfd).write_text("system container", encoding="utf-8")
+
+    hidden_cache = fake_home / ".cache"
+    hidden_cache.mkdir()
+    cache_nfd = unicodedata.normalize("NFD", "숨김_런타임_캐시.bin")
+    (hidden_cache / cache_nfd).write_text("runtime cache", encoding="utf-8")
+
+    home_apps = fake_home / "Applications"
+    home_apps.mkdir()
+    apps_nfd = unicodedata.normalize("NFD", "개인_앱_보호.txt")
+    (home_apps / apps_nfd).write_text("user apps boundary", encoding="utf-8")
+
+    # CloudStorage with an NFD FileProvider mount-root name (mount root MUST stay untouched, interior MUST convert!)
+    cs_root = fake_home / "Library" / "CloudStorage"
+    mount_nfd_name = unicodedata.normalize("NFD", "gRive-gRive·메비")
+    mount_dir = cs_root / mount_nfd_name
+    mount_dir.mkdir(parents=True)
+
+    cs_inner_nfd = unicodedata.normalize("NFD", "클라우드_내부_보고서.md")
+    cs_inner_nfc = unicodedata.normalize("NFC", "클라우드_내부_보고서.md")
+    (mount_dir / cs_inner_nfd).write_text("# Cloud doc", encoding="utf-8")
+
+    # Project-level .claude/worktrees inside workspace MUST be repaired (unlike top-level ~/.claude)
+    wt_dir = cs_root / "gRive-LocalWorkspace" / "MyRepo" / ".claude" / "worktrees"
+    wt_dir.mkdir(parents=True)
+    wt_nfd = unicodedata.normalize("NFD", "워크트리_연구노트.md")
+    wt_nfc = unicodedata.normalize("NFC", "워크트리_연구노트.md")
+    (wt_dir / wt_nfd).write_text("# Worktree doc", encoding="utf-8")
+
+    # Regular $HOME subfolder (~/Pictures) MUST be repaired
+    pics_dir = fake_home / "Pictures"
+    pics_dir.mkdir()
+    pic_nfd = unicodedata.normalize("NFD", "스크린샷_캡처.png")
+    pic_nfc = unicodedata.normalize("NFC", "스크린샷_캡처.png")
+    (pics_dir / pic_nfd).write_bytes(b"\x89PNG\r\n")
+
+    # 1. Verify 'config reset-default' writes [fake_home, fake_home/Library/CloudStorage]
+    res_cfg = run_cmd([binary_path, "config", "reset-default"], extra_env=env_override)
+    assert res_cfg.returncode == 0, res_cfg.stderr
+    saved_cfg = json.loads((fake_cfg / "watcher_config.json").read_text(encoding="utf-8"))
+    assert saved_cfg["watch_paths"] == [str(fake_home), str(cs_root)], f"Unexpected watch_paths: {saved_cfg}"
+
+    # 2. Run default 'scan' with ZERO path arguments (uses watcher_config.json default scope)
+    res_scan = run_cmd([binary_path, "scan"], extra_env=env_override)
+    assert res_scan.returncode == 0, res_scan.stderr
+
+    # 3. Assert protected boundaries stayed untouched in raw NFD
+    assert lib_nfd in raw_disk_names(lib_containers), "~/Library/Containers 내부가 변조되었습니다!"
+    assert cache_nfd in raw_disk_names(hidden_cache), "~/.cache 최상위 숨김 폴더 내부가 변조되었습니다!"
+    assert apps_nfd in raw_disk_names(home_apps), "~/Applications 내부가 변조되었습니다!"
+    assert mount_nfd_name in raw_disk_names(cs_root), "FileProvider 마운트 루트 디렉터리 이름이 무단 변경되었습니다!"
+
+    # 4. Assert user workspaces, CloudStorage interiors, and project .claude/worktrees converted to pure NFC
+    assert pic_nfc in raw_disk_names(pics_dir) and pic_nfd not in raw_disk_names(pics_dir)
+    assert cs_inner_nfc in raw_disk_names(mount_dir) and cs_inner_nfd not in raw_disk_names(mount_dir)
+    assert wt_nfc in raw_disk_names(wt_dir) and wt_nfd not in raw_disk_names(wt_dir)
+
+    # 5. Assert default 'ai-audit --json' reports 0 remaining NFD filenames across user-wide scope
+    res_aud = run_cmd([binary_path, "ai-audit", "--json"], extra_env=env_override)
+    assert res_aud.returncode == 0, res_aud.stderr
+    aud_data = json.loads(res_aud.stdout)
+    assert aud_data["clean"] is True and aud_data["metrics"]["nfd_filenames"] == 0
+
+    # 6. Verify partitioned $HOME live daemon (kqueue $HOME root + zero-dot-noise FSEvents on user subdirs)
+    proc = subprocess.Popen(
+        [binary_path, "daemon"],
+        env=hermetic_env(env_override),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        time.sleep(0.35)
+        top_nfd = unicodedata.normalize("NFD", "최상위_직접생성.txt")
+        top_nfc = unicodedata.normalize("NFC", "최상위_직접생성.txt")
+        live_pic_nfd = unicodedata.normalize("NFD", "실시간_추가_사진.png")
+        live_pic_nfc = unicodedata.normalize("NFC", "실시간_추가_사진.png")
+        (fake_home / top_nfd).write_text("top-level file", encoding="utf-8")
+        (pics_dir / live_pic_nfd).write_bytes(b"\x89PNG\r\n")
+
+        live_ok = False
+        for _ in range(25):
+            time.sleep(0.1)
+            if (top_nfc in raw_disk_names(fake_home) and top_nfd not in raw_disk_names(fake_home)
+                    and live_pic_nfc in raw_disk_names(pics_dir) and live_pic_nfd not in raw_disk_names(pics_dir)):
+                live_ok = True
+                break
+        assert live_ok, f"Partitioned $HOME daemon failed: home={raw_disk_names(fake_home)}, pics={raw_disk_names(pics_dir)}"
+        assert cache_nfd in raw_disk_names(hidden_cache), "Live daemon touched ~/.cache!"
+    finally:
+        proc.terminate()
+        try:
+            proc.communicate(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+
+    print("  ✔ [기본 범위] config reset-default ➔ [$HOME, ~/Library/CloudStorage] 자동 구성 확인")
+    print("  ✔ [경계 격리] ~/Library/Containers · ~/.cache · ~/Applications · CloudStorage 마운트 루트 100% 무접촉 보존")
+    print("  ✔ [전수 수복 & 실시간 분할 스트림] $HOME 최상위(kqueue) + 사용자 폴더/CloudStorage(FSEvents) 0-노이즈 실시간 수복 완료")
+    ledger.record_act("ACT_11", "User-Wide Default Scope & OS Boundary Guard", True)
+    ledger.record_invariant("I_user_wide_scope_and_os_boundary_guard", True)
+
+
 def emit_audit_receipt():
-    print_header("FINAL: 9-ACT HERMETIC AUDIT RECEIPT")
+    print_header("FINAL: 11-ACT HERMETIC AUDIT RECEIPT")
     total_acts = len(ledger.acts_executed)
     passed_acts = sum(1 for a in ledger.acts_executed if a["success"])
     total_inv = len(ledger.invariants_verified)
@@ -577,10 +719,10 @@ def emit_audit_receipt():
     gc.collect()
     print(f"""
 {BOLD}{MAGENTA}╔════════════════════════════════════════════════════════════════════════════╗
-║          HERMETIC SUBCUTANEOUS SIMULATION v2.0 AUDIT RECEIPT               ║
+║          HERMETIC SUBCUTANEOUS SIMULATION v2.1 AUDIT RECEIPT               ║
 ╚════════════════════════════════════════════════════════════════════════════╝{RESET}
 • Execution Mode      : {GREEN}Subcutaneous In-Process (100% Zero Live Touch incl. SQLite){RESET}
-• Target Binary       : {CYAN}bin/nfc_watcher v2.0.0 (Pure Swift 6.4 Mach-O arm64){RESET}
+• Target Binary       : {CYAN}bin/nfc_watcher v2.1.0 (Pure Swift 6.4 Mach-O arm64){RESET}
 • Total Acts Chain    : {BOLD}{passed_acts}/{total_acts} Acts PASSED{RESET}
 • Invariant Gates     : {BOLD}{passed_inv}/{total_inv} Invariants PASSED (100% Verified){RESET}
 • Execution Time      : {elapsed:.3f}s
@@ -608,6 +750,7 @@ def main():
     act_8_dual_handle_manifest(str(binary_path))
     act_9_selftest_and_sqlite_ledger(str(binary_path))
     act_10_live_fsevents_daemon(str(binary_path))
+    act_11_user_wide_os_boundary_guard(str(binary_path))
     emit_audit_receipt()
 
 

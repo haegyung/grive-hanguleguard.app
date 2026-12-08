@@ -23,9 +23,14 @@ def main() -> int:
     tfile = desktop / nfd_name
     try:
         tfile.write_text("test", encoding="utf-8")
-        time.sleep(0.5)
-        raw_entries = os.listdir(desktop)
-        assert nfc_name in raw_entries and nfd_name not in raw_entries, (
+        converted = False
+        for _ in range(25):
+            time.sleep(0.1)
+            raw_entries = os.listdir(desktop)
+            if nfc_name in raw_entries and nfd_name not in raw_entries:
+                converted = True
+                break
+        assert converted, (
             "APFS raw os.listdir() is still NFD (daemon inactive or Full Disk Access missing?)"
         )
         print("  ✔ 실시간 FSEvents 데몬 POSIX readdir() 자동 수복 통과")

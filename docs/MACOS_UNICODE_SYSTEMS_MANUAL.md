@@ -1,5 +1,6 @@
 # macOS (OS X) NFD/NFC 시스템 공학 매뉴얼 및 소프트웨어 공학 기반 대처 가이드
 
+- **저자 (Author)**: 고경만 AKA 해경 ( Go, Gyungman AKA haegyung ) · [https://github.com/haegyung/grive-hanguleguard.app](https://github.com/haegyung/grive-hanguleguard.app)
 - **기준 환경 및 검증 근거**: `macOS 27.2 (Build 26B123, arm64)` · `Xcode MacOSX.sdk` 시스템 헤더(`<sys/stat.h>`, `<sys/attr.h>`, `<sys/stdio.h>`, `<sys/fcntl.h>`, `Foundation/NSPathUtilities.h`) · BSD `man` 매뉴얼(`rename(2)`, `fcntl(2)`, `iconv(1)`, `rsync(1)`, `git-config(1)`, `zshoptions(1)`, `nsmb.conf(5)`) · Apple `QA1173` / `TN1150` / `APFS` 명세 실측 검증
 - **연관 참조**: [AI_ENGINEERING_REPORT.md](AI_ENGINEERING_REPORT.md) · [src/nfc_watcher.swift](../src/nfc_watcher.swift) · [tests/reproduce_ai_engineering_report.py](../tests/reproduce_ai_engineering_report.py)
 
@@ -265,6 +266,6 @@ def create_clean_utf8_zip(entries: list[DualHandleEntry], output_zip: str) -> No
 | 대상 영역 | 즉시 적용할 표준 조치 | 검증 명령 (Exit Criteria) |
 |---|---|---|
 | **개인·팀 macOS 개발 환경** | `git config --global core.precomposeUnicode true` · `core.quotepath false` · `~/.zshrc` 내 `setopt COMBINING_CHARS` | `git config --get core.precomposeUnicode` == `true` |
-| **로컬 폴더·ZIP 상시 위생** | Finder/Cocoa 생성 폴더 및 배포용 ZIP에 POSIX 기반 NFC 데몬·재작성기(`GriveHangulGuard` 등) 또는 `iconv -f UTF-8-MAC -t UTF-8` 적용 | `nfc_watcher self-test` 및 `nfc_watcher ai-audit --content --strict` Exit `0` |
+| **로컬 폴더·ZIP 상시 위생** | 사용자 전체 영역(`$HOME` + `~/Library/CloudStorage` 내부; `~/Library` 시스템·`$HOME/.*` 숨김 캐시·FileProvider 마운트 루트 자동 보호) 및 배포용 ZIP에 POSIX 기반 NFC 데몬·재작성기(`GriveHangulGuard v2.1` 등) 적용 | `nfc_watcher self-test` 및 `nfc_watcher ai-audit --content --strict` Exit `0` |
 | **macOS 네이티브 앱 개발** | 파일명 NFC 변환·생성 시 `FileManager` / `URL` 대신 `String.withCString` + POSIX `renamex_np` / `open` 사용, `SF_DATALESS` 선제 필터링 | `readdir(3)` 또는 `fcntl(fd, F_GETPATH)` 바이트가 `ed 95 9c...`(NFC)와 일치 |
 | **AI·RAG·가드레일 서버** | Ingress 미들웨어에서 Strict `NFC`(`NFKC` 금지) 강제, OS I/O용 `raw_os_path`와 논리 키 `canonical_nfc` 분리, Python↔Rust/ONNX 토크나이저 일치 CI 게이트 운영 | `make verify-report` (`Exp 1–6`) 전 항목 통과 |

@@ -184,12 +184,13 @@ class AppStateManager: ObservableObject {
         
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
+            let homeDir = FileManager.default.homeDirectoryForCurrentUser
+            let defaultRoots = [
+                homeDir.path,
+                homeDir.appendingPathComponent("Library/CloudStorage").path
+            ].filter { FileManager.default.fileExists(atPath: $0) }
             var dict: [String: Any] = [
-                "watch_paths": [
-                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop").path,
-                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path,
-                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents").path
-                ],
+                "watch_paths": defaultRoots,
                 "auto_clean_zip": newSetting
             ]
             if FileManager.default.fileExists(atPath: self.configFileURL.path),
@@ -463,7 +464,7 @@ class AppStateManager: ObservableObject {
     func runAIAudit(targetPath: String?) {
         isAuditingAI = true
         aiActionMessage = nil
-        let targetLabel = targetPath ?? "기본 감시 폴더 (Desktop/Downloads/Documents)"
+        let targetLabel = targetPath ?? "사용자 전체 영역 ($HOME + CloudStorage)"
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -917,7 +918,7 @@ struct ContentView: View {
                             .font(.system(size: 19, weight: .bold))
                             .foregroundColor(GriveBrandTheme.inkTitle)
                         XSBadge(
-                            text: "v2.0",
+                            text: "v2.1",
                             fg: GriveBrandTheme.brandTeal,
                             bg: GriveBrandTheme.brandTealSoft
                         )
@@ -1168,7 +1169,7 @@ struct ContentView: View {
                             Button(action: {
                                 state.runAIAudit(targetPath: nil)
                             }) {
-                                Label("기본 폴더 AI 감사", systemImage: "waveform.path.ecg")
+                                Label("전체 기본 영역 AI 감사", systemImage: "waveform.path.ecg")
                             }
                             .controlSize(.regular)
                             .disabled(state.isAuditingAI || state.isScanning)
@@ -1284,7 +1285,7 @@ struct ContentView: View {
                             Button(action: {
                                 state.runDeepScan(targetPath: nil)
                             }) {
-                                Label("기본 폴더 전수 수복", systemImage: "arrow.triangle.2.circlepath")
+                                Label("전체 기본 영역 전수 수복", systemImage: "arrow.triangle.2.circlepath")
                             }
                             .controlSize(.regular)
                             .disabled(state.isScanning || state.isWorking)

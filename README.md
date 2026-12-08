@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app/Resources/AppIcon.svg" alt="GriveHangulGuard v2.0 App Icon" width="128" height="128" />
+  <img src="app/Resources/AppIcon.svg" alt="GriveHangulGuard v2.1 App Icon" width="128" height="128" />
 </p>
 
-<h1 align="center">Grive한글가드 (GriveHangulGuard) v2.0</h1>
+<h1 align="center">Grive한글가드 (GriveHangulGuard) v2.1</h1>
 
 <p align="center">
   <strong>macOS APFS 한글 자모 분리(<code>ㅂㅗㄱㅗㅅㅓ</code>) 방지 · AI 파이프라인(토크나이저·KV 캐시·RAG·보안) NFC 입구 정화 올인원 솔루션</strong><br/>
@@ -33,15 +33,21 @@
 
 ---
 
-## 🎯 v2.0 핵심 개선 및 엔지니어링 원리
+## 🎯 v2.1 핵심 개선 및 엔지니어링 원리
 
 ```mermaid
 flowchart LR
-    A["맥 사용자 / Finder\n(NFD 파일·ZIP·문서 본문)"] --> B["Grive한글가드 v2.0\nPOSIX opendir/readdir + FSEvents"]
+    A["맥 사용자 전체 영역\n($HOME + ~/Library/CloudStorage 내부)"] --> B["Grive한글가드 v2.1\nPOSIX opendir/readdir + 이중 FSEvents\n(OS·캐시·마운트 루트 커널 격리)"]
     B -->|"1. 2-Step Atomic Swap\n(SF_DATALESS·심볼릭·충돌 방어)"| C["순수 NFC 파일명\n(APFS 카탈로그 바이트 검증)"]
     B -->|"2. 구조적 ZIP 재작성\n(EOCD→CD→LFH)"| D["클린 NFC ZIP\n(내부 파일명 NFC + 0x0800 + 찌꺼기 소거)"]
     B -->|"3. AI 입구 정화\n(ai-audit · normalize-text · manifest)"| E["AI 파이프라인 투입 안전\n(RAG·KV 캐시·SQLite·보안·Git)"]
 ```
+
+### 0. 사용자 전체 영역 기본 보호 (`$HOME` + `~/Library/CloudStorage` 내부) & OS 안전 경계 자동 격리
+* **v2.1 기본 감시·스캔 범위 확장**: 기존 `Desktop/Downloads/Documents` 3개 폴더 한정을 넘어, **사용자 홈 전체(`$HOME`)와 모든 클라우드·워크스페이스 스토리지(`~/Library/CloudStorage/*` 내부)**를 기본값으로 상시 보호합니다(`nfc_watcher config reset-default`).
+* **커널 `FSEventStreamSetExclusionPaths` + POSIX 이중 경계 방어**:
+  * `~/Library/*` 시스템 컨테이너(Mail·Messages·Safari·Containers·Caches·TCC DB 등 — 단 `~/Library/CloudStorage` 내부는 허용), `$HOME/.*` 최상위 숨김 런타임 캐시(`~/.cache`, `~/.local`, `~/.config`, `~/.codex`, `~/.claude`, `~/.cargo`), `~/Applications`, `~/VM`, `/System` 등은 커널 이벤트 제외 및 POSIX 경계 필터(`isProtectedOSBoundary`)로 원천 격리합니다.
+  * `fileproviderd`가 관리하는 `~/Library/CloudStorage/<마운트명>` 및 `/Volumes/<볼륨명>` **마운트 루트 디렉터리 자체**는 절대 이름 변경하지 않고 내부 파일·하위 폴더(프로젝트 내부 `.claude/worktrees` 포함)만 안전하게 NFC로 수복합니다.
 
 ### 1. APFS `exists()` 착시 제거 ➔ 순수 POSIX `opendir()` / `readdir()` / `lstat()` 직결
 * **v1.x의 숨은 결함 교정**: APFS는 조회 시 정규화 무관(`exists(NFC) == True`)이므로, `FileManager.fileExists`나 `Path(nfc).name`으로는 디스크의 실제 NFC 여부를 판정할 수 없습니다.
@@ -69,7 +75,7 @@ flowchart LR
 
 ---
 
-## 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.0) & 브랜드 아이덴티티
+## 네이티브 GUI 앱 (`GriveHangulGuard.app` v2.1) & 브랜드 아이덴티티
 
 * **gRive × xsDesignSystems 브랜드 통합 ([브랜드 아이덴티티 키트](docs/brand_identity_kit.html))**: `gRive` macOS 공증 드라이브와 동일한 세라믹 스쿼클·옵시디언 볼트·페트롤 틸/셀라돈 에메랄드 구조 프레임을 공유하고, 순수 스위스 격자 벡터로 설계한 완성형 **`한`(NFC)** 글리프와 우하단 검증 실 배지로 앱 아이콘(`app/Resources/AppIcon.svg` ➔ Chrome Headless ➔ `AppIcon.icns`)을 재구축했습니다.
 * **라이트/다크 자동 적응 SwiftUI (`GriveBrandTheme`)**: 절제 곡률(`2pt / 4pt / 6pt`), 무이모지(`I_ai == 0.0`), 고대비 APCA 토큰으로 전면 리디자인했습니다.
@@ -106,8 +112,9 @@ cat prompt.txt | ./bin/nfc_watcher normalize-text -
 ./bin/nfc_watcher scan --dry-run ~/Documents
 ./bin/nfc_watcher patch-zip ~/Desktop/파인더_압축본.zip
 
-# 6. Git macOS 한글 경로 설정 및 감시 경로 관리
+# 6. Git macOS 한글 경로 설정 및 사용자 전체 영역 기본 감시 경로 적용
 ./bin/nfc_watcher config fix-git
+./bin/nfc_watcher config reset-default
 ./bin/nfc_watcher config add-path ~/Projects
 ```
 
@@ -128,15 +135,15 @@ from src.hangulguard_ingress import (
 
 ## 🚀 빌드 · 테스트 · 설치
 
-### 로컬 빌드 · 아이콘 생성 · 10-Act 허메틱 테스트 (Zero Live Touch)
+### 로컬 빌드 · 아이콘 생성 · 11-Act 허메틱 테스트 (Zero Live Touch)
 ```bash
 # 순수 SVG 마스터 -> Chrome Headless -> 10종 iconset -> AppIcon.icns 재생성
 make icon
 
-# Swift v2.0 바이너리 + GriveHangulGuard.app 번들 빌드 및 자동 Developer ID(또는 Ad-hoc) 서명
+# Swift v2.1 바이너리 + GriveHangulGuard.app 번들 빌드 및 자동 Developer ID(또는 Ad-hoc) 서명
 make all
 
-# 10-Act 밀폐형 시뮬레이션 테스트 (11/11 Acts · 10/10 Invariants · Python 3.14 ResourceWarning 게이트)
+# 11-Act 밀폐형 시뮬레이션 테스트 (12/12 Acts · 11/11 Invariants · OS 경계 보호 + Python 3.14 ResourceWarning 게이트)
 make sim
 
 # AI 공학 리포트 표준·APFS·NFKC 및 로컬 캐시 모델(Exp 1–6) 재현 검증
@@ -166,7 +173,7 @@ make uninstall
 
 ```text
 grive-hanguleguard.app/
-├── README.md                                  # v2.0 프로젝트 문서
+├── README.md                                  # v2.1 프로젝트 문서
 ├── CITATION.cff                               # GitHub 학술 인용 메타데이터 (BibTeX / APA 자동 생성)
 ├── Makefile                                   # icon / build / app / sim / verify-report / audit / test / install
 ├── install.sh / uninstall.sh                  # Developer ID 서명 및 POSIX 자가 진단 설치·제거기
@@ -179,7 +186,7 @@ grive-hanguleguard.app/
 │   │   └── AppIcon.iconset/
 │   └── src/main.swift                         # gRive × xsDesignSystems SwiftUI GUI
 ├── bin/
-│   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.0.0)
+│   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.1.0)
 ├── src/
 │   ├── nfc_watcher.swift                      # POSIX 데몬 + 구조적 ZIP + AI 감사/정화/매니페스트 엔진
 │   └── hangulguard_ingress.py                 # Zero-Dependency Python AI Ingress SDK & CLI (manifest/nfc-stdin/fix/zip)
@@ -189,7 +196,7 @@ grive-hanguleguard.app/
 │   ├── brand_identity_kit.html                # /visual-authoring 브랜드 아이덴티티 & 디자인 시스템 키트
 │   └── storytelling_film.html                 # 8편 스토리텔링·기억 각인 인터랙티브 필름
 ├── tests/
-│   ├── hermetic_subcutaneous_simulation.py    # 10-Act (11/11 Acts) Zero-Live-Touch 허메틱 시뮬레이션
+│   ├── hermetic_subcutaneous_simulation.py    # 11-Act (12/12 Acts) Zero-Live-Touch 허메틱 시뮬레이션
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·로컬 5모델 완전 재현 스위트
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)
@@ -205,5 +212,5 @@ grive-hanguleguard.app/
 이 프로젝트는 **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** 라이선스를 따릅니다.
 
 * **비영리 목적**: 자유롭게 복제, 배포, 전시, 공연 및 2차적 저작물 작성이 가능합니다.
-* **저작자 표시**: 원작자(`haegyung`) 및 프로젝트 출처를 명시해야 합니다.
+* **저작자 표시**: 원작자(`고경만 AKA 해경 ( Go, Gyungman AKA haegyung )`) 및 프로젝트 출처를 명시해야 합니다.
 * **상업적 이용 불가**: 영리 목적의 상업적 이용 및 재판매는 허용되지 않습니다.

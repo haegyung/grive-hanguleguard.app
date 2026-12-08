@@ -7,7 +7,7 @@ icon:
 	@python3 -B -W error::ResourceWarning scripts/generate_icns.py
 
 build:
-	@echo "🔨 Swift 네이티브 바이너리(v2.0.0) 빌드 중..."
+	@echo "🔨 Swift 네이티브 바이너리(v2.1.0) 빌드 중..."
 	@mkdir -p bin
 	swiftc -O src/nfc_watcher.swift -o bin/nfc_watcher
 	@SIGN_ID="$${GRIVE_CODESIGN_IDENTITY:-}"; \

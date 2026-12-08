@@ -2,8 +2,8 @@
 
 **The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture**
 
-- **저자 (Author)**: Steve (`haegyung`) · [https://github.com/haegyung/grive-hanguleguard.app](https://github.com/haegyung/grive-hanguleguard.app)
-- **문서 성격**: 시스템·AI 소프트웨어 공학 논문 겸 실측 기술 리포트 (Research Paper & Evidence-Based Engineering Report, v2.0)
+- **저자 (Author)**: 고경만 AKA 해경 ( Go, Gyungman AKA haegyung ) · [https://github.com/haegyung/grive-hanguleguard.app](https://github.com/haegyung/grive-hanguleguard.app)
+- **문서 성격**: 시스템·AI 소프트웨어 공학 논문 겸 실측 기술 리포트 (Research Paper & Evidence-Based Engineering Report, v2.1)
 - **작성·개정일**: 2026-12-02 (공학적·포렌식 통합 개정: 2026-12-08)
 * **실측 환경**: `macOS 27.2 (Build 26B123, arm64)` · `APFS` · `Python 3.14.5` · `Unicode 16.0.0` · `tokenizers 0.22.2` · `transformers 5.8.0` · `PyTorch 2.11.0` · `sentence-transformers 5.4.1` · `onnxruntime 1.28.0`
 * **재현 아티팩트**: [tests/reproduce_ai_engineering_report.py](../tests/reproduce_ai_engineering_report.py) · [tests/hermetic_subcutaneous_simulation.py](../tests/hermetic_subcutaneous_simulation.py) · [src/nfc_watcher.swift](../src/nfc_watcher.swift) · [src/hangulguard_ingress.py](../src/hangulguard_ingress.py) · [MACOS_UNICODE_SYSTEMS_MANUAL.md](MACOS_UNICODE_SYSTEMS_MANUAL.md) · [CITATION.cff](../CITATION.cff)
@@ -374,11 +374,11 @@ with tempfile.TemporaryDirectory() as td:
 
 ```bibtex
 @software{haegyung2026grivehangulguard,
-  author       = {Steve (haegyung)},
+  author       = {고경만 AKA 해경 ( Go, Gyungman AKA haegyung )},
   title        = {{GriveHangulGuard: The Illusion of Visual Equivalence — Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture}},
   year         = {2026},
   month        = dec,
-  version      = {2.0.0},
+  version      = {2.1.0},
   url          = {https://github.com/haegyung/grive-hanguleguard.app}
 }
 ```

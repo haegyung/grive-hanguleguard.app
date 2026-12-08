@@ -5,7 +5,7 @@ import SQLite3
 import CryptoKit
 
 // ==============================================================================
-// GriveHangulGuard v2.0.0 — macOS Native AI-Era Unicode Hygiene & Ingress Engine
+// GriveHangulGuard v2.1.0 — macOS Native AI-Era Unicode Hygiene & Ingress Engine
 // - Zero-dependency pure Swift 6.4 binary (POSIX opendir/readdir/lstat/rename)
 // - Immune to APFS exists() optical illusion (verifies raw catalog UTF-8 bytes)
 // - CloudStorage SF_DATALESS (0x40000000) pre-filter + Symlink & Collision guards
@@ -15,11 +15,29 @@ import CryptoKit
 // - Multi-call CLI: daemon, scan, fix, zip, patch-zip, ai-audit, normalize-text, manifest, self-test, history, failures, config
 // ==============================================================================
 
-let ENGINE_VERSION = "2.0.0"
+let ENGINE_VERSION = "2.1.0"
 let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 let fm = FileManager.default
-let homeURL = fm.homeDirectoryForCurrentUser
+let homeURL: URL = {
+    if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_HOME_DIR"], !custom.isEmpty {
+        return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
+    }
+    return fm.homeDirectoryForCurrentUser
+}()
+
+func stripTrailingSlash(_ p: String) -> String {
+    return (p.count > 1 && p.hasSuffix("/")) ? String(p.dropLast()) : p
+}
+
+let cleanHomePath = stripTrailingSlash(homeURL.path)
+let homeLibraryPath = "\(cleanHomePath)/Library"
+let homeCloudStoragePath = "\(homeLibraryPath)/CloudStorage"
+let homeTopProtectedDirs = Set(["Applications", "VM"])
+let systemRootPrefixes = [
+    "/System", "/Library", "/Applications", "/bin", "/sbin", "/usr",
+    "/dev", "/cores", "/private/var/db", "/private/var/vm"
+]
 
 let stateDirURL: URL = {
     if let custom = ProcessInfo.processInfo.environment["GRIVE_HANGUL_GUARD_STATE_DIR"], !custom.isEmpty {
@@ -203,6 +221,52 @@ func isSymlinkPath(_ path: String) -> Bool {
     return (st.st_mode & S_IFMT) == S_IFLNK
 }
 
+func isMountPointRoot(_ path: String) -> Bool {
+    let cp = stripTrailingSlash(path)
+    if cp == "/" || cp == "/Volumes" || cp == cleanHomePath || cp == homeCloudStoragePath {
+        return true
+    }
+    let parent = (cp as NSString).deletingLastPathComponent
+    // Protect FileProvider mount roots (e.g. ~/Library/CloudStorage/gRive-*) and /Volumes/<Drive> roots
+    if parent == homeCloudStoragePath || parent == "/Volumes" {
+        return true
+    }
+    return false
+}
+
+func isProtectedOSBoundary(_ path: String) -> Bool {
+    let cp = stripTrailingSlash(path)
+    for sys in systemRootPrefixes {
+        if cp == sys || cp.hasPrefix(sys + "/") {
+            return true
+        }
+    }
+    // 1. Protect ~/Library/* (Mail, Messages, Safari, Containers, Caches, TCC DBs) EXCEPT ~/Library/CloudStorage
+    if cp == homeLibraryPath {
+        return true
+    }
+    if cp.hasPrefix(homeLibraryPath + "/") {
+        if cp != homeCloudStoragePath && !cp.hasPrefix(homeCloudStoragePath + "/") {
+            return true
+        }
+    }
+    // 2. Protect top-level $HOME/.* hidden runtime caches/configs and ~/Applications, ~/VM
+    //    (Project-level .claude/worktrees inside workspaces or CloudStorage remain permitted)
+    if cp.hasPrefix(cleanHomePath + "/") {
+        let rel = String(cp.dropFirst(cleanHomePath.count + 1))
+        let firstComp: String
+        if let firstSlash = rel.firstIndex(of: "/") {
+            firstComp = String(rel[..<firstSlash])
+        } else {
+            firstComp = rel
+        }
+        if firstComp.hasPrefix(".") || homeTopProtectedDirs.contains(firstComp) {
+            return true
+        }
+    }
+    return false
+}
+
 func shouldIgnoreEntryName(_ name: String, isDirectory: Bool) -> Bool {
     for prefix in excludePrefixes {
         if name.hasPrefix(prefix) { return true }
@@ -219,6 +283,9 @@ func shouldIgnoreEntryName(_ name: String, isDirectory: Bool) -> Bool {
 }
 
 func shouldIgnore(path: String) -> Bool {
+    if isProtectedOSBoundary(path) || isMountPointRoot(path) {
+        return true
+    }
     let nsPath = path as NSString
     let name = nsPath.lastPathComponent
     for prefix in excludePrefixes {
@@ -281,18 +348,69 @@ func readRawDirectoryEntries(dirPath: String) -> [PosixDirEntry] {
     return entries
 }
 
-/// Resolves the TRUE on-disk catalog filename (exact UTF-8 bytes) for a given path using inode matching.
-/// Immune to APFS normalization-insensitive lookup illusion!
+/// Resolves the TRUE on-disk catalog filename (exact UTF-8 bytes) for a given path using O(1)-lstat dirent.d_ino matching.
+/// Immune to APFS normalization-insensitive lookup illusion without N*lstat directory amplification!
 func resolveExactDiskEntry(forPath path: String) -> PosixDirEntry? {
     let cleanPath = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
     guard let st = posixLstat(cleanPath) else { return nil }
+    let targetIno = UInt64(st.st_ino)
     let parent = (cleanPath as NSString).deletingLastPathComponent
     if parent.isEmpty { return nil }
-    let entries = readRawDirectoryEntries(dirPath: parent)
-    for e in entries {
-        if e.inode == st.st_ino {
-            return e
+
+    guard let dir = parent.withCString({ opendir($0) }) else { return nil }
+    defer { closedir(dir) }
+    let cleanDir = parent.hasSuffix("/") && parent != "/" ? String(parent.dropLast()) : parent
+
+    while let dp = readdir(dir) {
+        if UInt64(dp.pointee.d_ino) != targetIno { continue }
+        let nameLen = Int(dp.pointee.d_namlen)
+        var rawBytes = [UInt8](repeating: 0, count: nameLen)
+        withUnsafePointer(to: dp.pointee.d_name) { namePtr in
+            namePtr.withMemoryRebound(to: UInt8.self, capacity: nameLen) { u8Ptr in
+                for i in 0..<nameLen {
+                    rawBytes[i] = u8Ptr[i]
+                }
+            }
         }
+        guard let name = String(bytes: rawBytes, encoding: .utf8) else { return nil }
+        if name == "." || name == ".." { continue }
+        let fullPath = cleanDir == "/" ? "/\(name)" : "\(cleanDir)/\(name)"
+        let modeType = st.st_mode & S_IFMT
+        return PosixDirEntry(
+            name: name,
+            fullPath: fullPath,
+            utf8Bytes: rawBytes,
+            isDirectory: modeType == S_IFDIR,
+            isSymlink: modeType == S_IFLNK,
+            isRegularFile: modeType == S_IFREG,
+            isDataless: (st.st_flags & UInt32(SF_DATALESS)) != 0,
+            inode: targetIno,
+            size: Int64(st.st_size)
+        )
+    }
+    return nil
+}
+
+/// Zero-lstat sibling collision check via dirent.d_ino + raw d_name UTF-8 bytes.
+func findCollidingSiblingInode(inParent parent: String, targetNFCBytes: [UInt8], excludingInode: UInt64) -> UInt64? {
+    guard let dir = parent.withCString({ opendir($0) }) else { return nil }
+    defer { closedir(dir) }
+    let targetLen = targetNFCBytes.count
+    while let dp = readdir(dir) {
+        let ino = UInt64(dp.pointee.d_ino)
+        if ino == excludingInode || Int(dp.pointee.d_namlen) != targetLen { continue }
+        var matches = true
+        withUnsafePointer(to: dp.pointee.d_name) { namePtr in
+            namePtr.withMemoryRebound(to: UInt8.self, capacity: targetLen) { u8Ptr in
+                for i in 0..<targetLen {
+                    if u8Ptr[i] != targetNFCBytes[i] {
+                        matches = false
+                        break
+                    }
+                }
+            }
+        }
+        if matches { return ino }
     }
     return nil
 }
@@ -305,7 +423,11 @@ func collectPosixTree(
 ) -> (entries: [PosixDirEntry], skippedDataless: Int) {
     var collected = [PosixDirEntry]()
     var skippedDataless = 0
-    var stack = [rootPath]
+    let cleanRoot = stripTrailingSlash(rootPath)
+    if isProtectedOSBoundary(cleanRoot) {
+        return (collected, skippedDataless)
+    }
+    var stack = [cleanRoot]
 
     while let currentDir = stack.popLast() {
         let children = readRawDirectoryEntries(dirPath: currentDir)
@@ -314,7 +436,19 @@ func collectPosixTree(
                 skippedDataless += 1
                 continue
             }
+            if isProtectedOSBoundary(entry.fullPath) {
+                continue
+            }
             if shouldIgnoreEntryName(entry.name, isDirectory: entry.isDirectory) {
+                continue
+            }
+            // Protect FileProvider mount-point root names under ~/Library/CloudStorage (and /Volumes),
+            // while traversing into non-symlink, non-hidden mount directories.
+            if currentDir == homeCloudStoragePath || currentDir == "/Volumes" {
+                if entry.name.hasPrefix(".") || entry.isSymlink || !entry.isDirectory {
+                    continue
+                }
+                stack.append(entry.fullPath)
                 continue
             }
             collected.append(entry)
@@ -606,6 +740,7 @@ enum RenameResult {
     case skippedNotExists
     case skippedDataless
     case skippedSymlink
+    case skippedProtectedBoundary
 }
 
 func safeRenameToNFCWithResult(
@@ -613,6 +748,9 @@ func safeRenameToNFCWithResult(
     sessionId: String? = nil,
     sourceType: String = "WATCHER"
 ) -> RenameResult {
+    if isProtectedOSBoundary(path) || isMountPointRoot(path) {
+        return .skippedProtectedBoundary
+    }
     let lockKey = toStrictNFC(path)
     processingLock.lock()
     if processingSet.contains(lockKey) {
@@ -642,6 +780,9 @@ func safeRenameToNFCWithResult(
     }
 
     let actualPath = diskEntry.fullPath
+    if isProtectedOSBoundary(actualPath) || isMountPointRoot(actualPath) {
+        return .skippedProtectedBoundary
+    }
     let originalName = diskEntry.name
     guard isDecomposed(originalName) else { return .skippedNotDecomposed }
 
@@ -653,36 +794,68 @@ func safeRenameToNFCWithResult(
     let parent = (actualPath as NSString).deletingLastPathComponent
     let nfcName = toStrictNFC(originalName)
 
-    // Distinct-inode collision guard (protects against overwriting a separate file on case/norm-sensitive volumes)
-    let siblings = readRawDirectoryEntries(dirPath: parent)
-    for sib in siblings {
-        if sib.name.utf8.elementsEqual(nfcName.utf8) && sib.inode != diskEntry.inode {
-            let reason = "동일 NFC 이름의 별도 파일 충돌 감지 (source ino=\(diskEntry.inode), existing ino=\(sib.inode))"
-            log("Collision guard blocked rename for '\(originalName)': \(reason)")
+    // Distinct-inode collision guard (zero-lstat dirent.d_ino scan; protects case/norm-sensitive volumes)
+    if let existingIno = findCollidingSiblingInode(
+        inParent: parent,
+        targetNFCBytes: Array(nfcName.utf8),
+        excludingInode: diskEntry.inode
+    ) {
+        let reason = "동일 NFC 이름의 별도 파일 충돌 감지 (source ino=\(diskEntry.inode), existing ino=\(existingIno))"
+        log("Collision guard blocked rename for '\(originalName)': \(reason)")
+        AuditDatabase.shared.recordAudit(
+            sessionId: sessionId,
+            sourceType: sourceType,
+            originalPath: actualPath,
+            originalName: originalName,
+            targetPath: "\(parent)/\(nfcName)",
+            targetName: nfcName,
+            status: "FAILED",
+            errorReason: reason
+        )
+        return .failed(reason: reason)
+    }
+
+    let finalPath = "\(parent)/\(nfcName)"
+    let fullJournalTmpName = ".__nfc_tmp_\(UUID().uuidString)_\(nfcName)"
+
+    // Near-NAME_MAX fast path (> 255 UTF-8 bytes with 48-byte journal prefix):
+    // Try atomic 1-step Darwin renamex_np(RENAME_EXCL) first so 208..255B filenames never hit ENAMETOOLONG (errno 63).
+    if fullJournalTmpName.utf8.count > Int(NAME_MAX) {
+        let directRc = actualPath.withCString { src in
+            finalPath.withCString { dst in renamex_np(src, dst, UInt32(RENAME_EXCL)) }
+        }
+        if directRc == 0,
+           let verified = resolveExactDiskEntry(forPath: finalPath),
+           verified.name.utf8.elementsEqual(nfcName.utf8) {
+            log("Normalized (near-NAME_MAX renamex_np): '\(originalName)' -> '\(nfcName)' at \(parent)")
             AuditDatabase.shared.recordAudit(
                 sessionId: sessionId,
                 sourceType: sourceType,
                 originalPath: actualPath,
                 originalName: originalName,
-                targetPath: "\(parent)/\(nfcName)",
+                targetPath: finalPath,
                 targetName: nfcName,
-                status: "FAILED",
-                errorReason: reason
+                status: "SUCCESS",
+                errorReason: nil
             )
-            return .failed(reason: reason)
+            return .success(targetName: nfcName, targetPath: finalPath)
         }
     }
 
-    let tmpName = ".__nfc_tmp_\(UUID().uuidString)_\(nfcName)"
+    let tmpName = fullJournalTmpName.utf8.count <= Int(NAME_MAX)
+        ? fullJournalTmpName
+        : ".__nfc_tmp_\(UUID().uuidString)"
     let tmpPath = "\(parent)/\(tmpName)"
-    let finalPath = "\(parent)/\(nfcName)"
 
-    // Step 1: Atomic move to intent-preserving temp journal name
+    // Step 1: Atomic move to intent-preserving (or compact near-NAME_MAX) temp journal name
     let step1Rc = actualPath.withCString { src in
         tmpPath.withCString { dst in rename(src, dst) }
     }
     if step1Rc != 0 {
         let errCode = errno
+        if errCode == ENOENT {
+            return .skippedNotExists
+        }
         let errStr = String(cString: strerror(errCode))
         let reason = "임시 경로 변경 실패: \(errStr) (errno \(errCode))"
         log("Rename step 1 failed for '\(originalName)': \(reason)")
@@ -751,12 +924,20 @@ func safeRenameToNFC(path: String) -> Bool {
 
 func recoverOrphanTempFiles(at rootPath: String) {
     let prefix = ".__nfc_tmp_"
-    var stack = [rootPath]
+    let cleanRoot = stripTrailingSlash(rootPath)
+    if isProtectedOSBoundary(cleanRoot) { return }
+    var stack = [cleanRoot]
 
     while let currentDir = stack.popLast() {
         let entries = readRawDirectoryEntries(dirPath: currentDir)
         for entry in entries {
-            if entry.isDataless { continue }
+            if entry.isDataless || isProtectedOSBoundary(entry.fullPath) { continue }
+            if currentDir == homeCloudStoragePath || currentDir == "/Volumes" {
+                if !entry.name.hasPrefix(".") && entry.isDirectory && !entry.isSymlink {
+                    stack.append(entry.fullPath)
+                }
+                continue
+            }
             if entry.name.hasPrefix(prefix) {
                 let remainder = String(entry.name.dropFirst(prefix.count))
                 if let firstUnderscore = remainder.firstIndex(of: "_") {
@@ -1085,7 +1266,9 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
     let nsZip = zipPath as NSString
     let parent = nsZip.deletingLastPathComponent
     let baseName = toStrictNFC(nsZip.lastPathComponent)
-    let tmpPath = "\(parent)/.__nfc_tmp_\(UUID().uuidString)_\(baseName)"
+    let candZipTmp = ".__nfc_tmp_\(UUID().uuidString)_\(baseName)"
+    let safeZipTmp = candZipTmp.utf8.count <= Int(NAME_MAX) ? candZipTmp : ".__nfc_tmp_\(UUID().uuidString).zip"
+    let tmpPath = "\(parent)/\(safeZipTmp)"
     do {
         try Data(out).write(to: URL(fileURLWithPath: tmpPath), options: [])
         let rc = tmpPath.withCString { src in
@@ -1371,6 +1554,7 @@ func runAIAuditCommand(args: [String]) {
 
     var totalFiles = 0
     var skippedDataless = 0
+    var skippedSymlinks = 0
     var nfdFilenames = 0
     var regexBypassFilenames = 0
     var totalNfdNameBytes = 0
@@ -1392,6 +1576,10 @@ func runAIAuditCommand(args: [String]) {
 
         for entry in entries {
             totalFiles += 1
+            if entry.isSymlink {
+                skippedSymlinks += 1
+                continue
+            }
             if isDecomposed(entry.name) {
                 nfdFilenames += 1
                 let nfc = toStrictNFC(entry.name)
@@ -1465,6 +1653,7 @@ func runAIAuditCommand(args: [String]) {
         "metrics": [
             "total_entries_scanned": totalFiles,
             "skipped_dataless": skippedDataless,
+            "skipped_symlinks": skippedSymlinks,
             "nfd_filenames": nfdFilenames,
             "regex_bypass_filenames": regexBypassFilenames,
             "filename_bytes_nfd": totalNfdNameBytes,
@@ -1596,7 +1785,9 @@ func runNormalizeTextCommand(args: [String]) {
                 let ns = filePath as NSString
                 let parent = ns.deletingLastPathComponent
                 let base = ns.lastPathComponent
-                let tmpPath = "\(parent)/.__nfc_tmp_\(UUID().uuidString)_\(toStrictNFC(base))"
+                let candTxtTmp = ".__nfc_tmp_\(UUID().uuidString)_\(toStrictNFC(base))"
+                let safeTxtTmp = candTxtTmp.utf8.count <= Int(NAME_MAX) ? candTxtTmp : ".__nfc_tmp_\(UUID().uuidString)"
+                let tmpPath = "\(parent)/\(safeTxtTmp)"
                 do {
                     try Data(nfc.utf8).write(to: URL(fileURLWithPath: tmpPath), options: [])
                     let rc = tmpPath.withCString { src in
@@ -1989,10 +2180,26 @@ struct WatcherConfig {
 
 func defaultWatchPaths() -> [String] {
     return [
-        homeURL.appendingPathComponent("Desktop").path,
-        homeURL.appendingPathComponent("Downloads").path,
-        homeURL.appendingPathComponent("Documents").path
+        cleanHomePath,
+        homeCloudStoragePath
     ].filter { posixLstat($0) != nil }
+}
+
+func homeFSEventsExclusionPaths() -> [String] {
+    // Kernel fseventsd supports up to 8 exclusion directories per stream (FSEvents.h:1424).
+    // Excluding ~/Library and top high-churn dot-caches eliminates background wakeups;
+    // ~/Library/CloudStorage is monitored via its own dedicated FSEventStream.
+    let candidates = [
+        homeLibraryPath,
+        "\(cleanHomePath)/.cache",
+        "\(cleanHomePath)/.local",
+        "\(cleanHomePath)/.config",
+        "\(cleanHomePath)/.codex",
+        "\(cleanHomePath)/.claude",
+        "\(cleanHomePath)/.cargo",
+        "\(cleanHomePath)/VM"
+    ]
+    return Array(candidates.prefix(8))
 }
 
 func loadConfig() -> WatcherConfig {
@@ -2101,10 +2308,29 @@ let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, num
 
         let mustScan = (flag & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs)) != 0
         if mustScan {
+            if isProtectedOSBoundary(path) { continue }
             log("FSEvents buffer overflow flag received, triggering POSIX sweep: \(path)")
             DispatchQueue.global(qos: .utility).async {
                 sweepDirectory(rootPath: path)
             }
+            continue
+        }
+
+        // UAX #15 Zero-Allocation ASCII Fast-Reject:
+        // Pure ASCII filenames (< 0x80) are fixed points of NFC & NFD; skip immediately unless .zip!
+        let lastSlash = path.utf8.lastIndex(of: 0x2F)
+        let baseStart = lastSlash.map { path.utf8.index(after: $0) } ?? path.utf8.startIndex
+        let baseUtf8 = path.utf8[baseStart...]
+        let hasNonAscii = baseUtf8.contains { $0 >= 0x80 }
+        let isZipSuffix: Bool = {
+            guard baseUtf8.count >= 4 else { return false }
+            let tail = Array(baseUtf8.suffix(4))
+            return tail[0] == 0x2E
+                && (tail[1] == 0x7A || tail[1] == 0x5A)
+                && (tail[2] == 0x69 || tail[2] == 0x49)
+                && (tail[3] == 0x70 || tail[3] == 0x50)
+        }()
+        if !hasNonAscii && !isZipSuffix {
             continue
         }
 
@@ -2118,17 +2344,20 @@ let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, num
         )) != 0
 
         let name = (path as NSString).lastPathComponent
-        let ext = (path as NSString).pathExtension.lowercased()
 
-        if ext == "zip" {
-            if isInteresting || isDecomposed(name) {
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.15) {
+        if isZipSuffix {
+            let isZipCreateOrRename = (flag & FSEventStreamEventFlags(
+                kFSEventStreamEventFlagItemCreated |
+                kFSEventStreamEventFlagItemRenamed
+            )) != 0
+            if isZipCreateOrRename || isDecomposed(name) {
+                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.15) {
                     autoProcessZip(path: path)
                 }
             }
         } else {
             if isInteresting || isDecomposed(name) {
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.08) {
+                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.08) {
                     safeRenameToNFC(path: path)
                 }
             }
@@ -2136,7 +2365,118 @@ let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, num
     }
 }
 
+var activeFSEventStreams = [FSEventStreamRef]()
+var homeRootDirFd: Int32 = -1
+var homeRootDispatchSource: DispatchSourceFileSystemObject?
+var trackedHomeSubdirs = Set<String>()
+
+func collectWatchableHomeSubdirectories() -> [String] {
+    var dirs = [String]()
+    for entry in readRawDirectoryEntries(dirPath: cleanHomePath) {
+        if entry.name.hasPrefix(".") || entry.isSymlink || entry.isDataless || !entry.isDirectory {
+            continue
+        }
+        if isProtectedOSBoundary(entry.fullPath) || shouldIgnoreEntryName(entry.name, isDirectory: true) {
+            continue
+        }
+        dirs.append(entry.fullPath)
+    }
+    dirs.sort()
+    return dirs
+}
+
+func stopAllActiveStreams() {
+    for stream in activeFSEventStreams {
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+    }
+    activeFSEventStreams.removeAll()
+}
+
+func createAndStartStream(
+    paths: [String],
+    exclusions: [String],
+    queue: DispatchQueue
+) -> FSEventStreamRef? {
+    guard !paths.isEmpty else { return nil }
+    var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
+    let streamFlags = UInt32(
+        kFSEventStreamCreateFlagUseCFTypes |
+        kFSEventStreamCreateFlagFileEvents |
+        kFSEventStreamCreateFlagNoDefer
+    )
+    guard let stream = FSEventStreamCreate(
+        kCFAllocatorDefault,
+        eventCallback,
+        &context,
+        paths as CFArray,
+        FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+        0.05,
+        streamFlags
+    ) else {
+        return nil
+    }
+    if !exclusions.isEmpty {
+        _ = FSEventStreamSetExclusionPaths(stream, exclusions as CFArray)
+    }
+    FSEventStreamSetDispatchQueue(stream, queue)
+    guard FSEventStreamStart(stream) else {
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+        return nil
+    }
+    return stream
+}
+
+func inspectTopLevelHomeAndRebindIfNeeded(otherRoots: [String], queue: DispatchQueue) {
+    // 1. Normalize any top-level non-hidden NFD files/folders created directly in $HOME
+    for entry in readRawDirectoryEntries(dirPath: cleanHomePath) {
+        if entry.name.hasPrefix(".") || entry.isSymlink || entry.isDataless { continue }
+        if isProtectedOSBoundary(entry.fullPath) || shouldIgnoreEntryName(entry.name, isDirectory: entry.isDirectory) {
+            continue
+        }
+        let ext = (entry.name as NSString).pathExtension.lowercased()
+        if ext == "zip" {
+            if isDecomposed(entry.name) {
+                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.15) {
+                    autoProcessZip(path: entry.fullPath)
+                }
+            }
+        } else if isDecomposed(entry.name) {
+            _ = safeRenameToNFC(path: entry.fullPath)
+        }
+    }
+
+    // 2. If a new top-level user directory appeared (or was renamed to NFC), rebind FSEventStream cleanly
+    let currentSubdirs = collectWatchableHomeSubdirectories()
+    let currentSet = Set(currentSubdirs)
+    if currentSet != trackedHomeSubdirs {
+        let addedDirs = currentSet.subtracting(trackedHomeSubdirs)
+        trackedHomeSubdirs = currentSet
+        stopAllActiveStreams()
+        let combined = currentSubdirs + otherRoots
+        if !combined.isEmpty {
+            if let s = createAndStartStream(paths: combined, exclusions: [], queue: queue) {
+                activeFSEventStreams.append(s)
+                log("Rebound FSEventStream (\(currentSubdirs.count) $HOME user dirs + \(otherRoots.count) extra roots).")
+            }
+        }
+        if !addedDirs.isEmpty {
+            DispatchQueue.global(qos: .userInitiated).async {
+                for d in addedDirs {
+                    sweepDirectory(rootPath: d)
+                }
+            }
+        }
+    }
+}
+
 func runDaemonCommand() {
+    // Clear launchd PRIO_DARWIN_BG CPU clamp (PRI=4) and disk IOPOL_THROTTLE so real-time FSEvents run immediately
+    _ = setpriority(PRIO_DARWIN_PROCESS, 0, 0)
+    _ = setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_IMPORTANT)
+
     let pathsToWatch = loadMonitoredPaths()
     guard !pathsToWatch.isEmpty else {
         log("No valid paths to monitor. Exiting.")
@@ -2147,42 +2487,63 @@ func runDaemonCommand() {
     log("Monitored paths: \(pathsToWatch)")
     log("Audit database active: \(dbFileURL.path)")
 
-    let pathsToWatchCF = pathsToWatch as CFArray
-    var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
+    let queue = DispatchQueue(label: "com.grive.hangulguard.fsevents", qos: .userInitiated)
+    let watchesHome = pathsToWatch.contains { stripTrailingSlash($0) == cleanHomePath }
+    let otherRoots = pathsToWatch.filter { stripTrailingSlash($0) != cleanHomePath }
 
-    let streamFlags = UInt32(
-        kFSEventStreamCreateFlagUseCFTypes |
-        kFSEventStreamCreateFlagFileEvents |
-        kFSEventStreamCreateFlagNoDefer
-    )
-
-    guard let stream = FSEventStreamCreate(
-        kCFAllocatorDefault,
-        eventCallback,
-        &context,
-        pathsToWatchCF,
-        FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-        0.05,
-        streamFlags
-    ) else {
-        log("Failed to create FSEventStream.")
-        exit(1)
-    }
-
-    let queue = DispatchQueue(label: "com.grive.hangulguard.fsevents", qos: .utility)
-    FSEventStreamSetDispatchQueue(stream, queue)
-
-    if !FSEventStreamStart(stream) {
-        log("Failed to start FSEventStream.")
-        exit(1)
-    }
-
-    log("FSEventStream successfully bound immediately. Running initial sweep asynchronously.")
-    DispatchQueue.global(qos: .background).async {
-        for path in pathsToWatch {
-            sweepDirectory(rootPath: path)
+    if watchesHome {
+        // Kernel-isolated $HOME partitioning: watch only non-hidden, non-protected user directories in FSEvents
+        // so ~/Library and 25+ $HOME/.* runtime caches (.gemini, .cache, .codex, .claude, etc.) emit ZERO kernel events!
+        let homeSubdirs = collectWatchableHomeSubdirectories()
+        trackedHomeSubdirs = Set(homeSubdirs)
+        let combined = homeSubdirs + otherRoots
+        if !combined.isEmpty {
+            guard let s = createAndStartStream(paths: combined, exclusions: [], queue: queue) else {
+                log("Failed to create/start partitioned FSEventStream.")
+                exit(1)
+            }
+            activeFSEventStreams.append(s)
         }
-        log("Initial background POSIX sweep completed.")
+        log("Kernel-isolated FSEventStream bound (\(homeSubdirs.count) $HOME user dirs + \(otherRoots.count) extra roots; 0 dot/Library noise).")
+
+        // Watch $HOME root vnode via kqueue (O_EVTONLY) for direct top-level files ($HOME/파일.txt) and new folders ($HOME/새폴더)
+        homeRootDirFd = cleanHomePath.withCString { open($0, O_EVTONLY) }
+        if homeRootDirFd >= 0 {
+            let src = DispatchSource.makeFileSystemObjectSource(
+                fileDescriptor: homeRootDirFd,
+                eventMask: [.write, .rename, .extend],
+                queue: queue
+            )
+            src.setEventHandler {
+                inspectTopLevelHomeAndRebindIfNeeded(otherRoots: otherRoots, queue: queue)
+            }
+            let fdToClose = homeRootDirFd
+            src.setCancelHandler {
+                close(fdToClose)
+            }
+            src.resume()
+            homeRootDispatchSource = src
+            inspectTopLevelHomeAndRebindIfNeeded(otherRoots: otherRoots, queue: queue)
+        }
+    } else if !otherRoots.isEmpty {
+        guard let s = createAndStartStream(paths: otherRoots, exclusions: [], queue: queue) else {
+            log("Failed to create/start auxiliary FSEventStream.")
+            exit(1)
+        }
+        activeFSEventStreams.append(s)
+    }
+
+    log("FSEventStream(s) successfully bound immediately.")
+    let customNarrowTargets = pathsToWatch
+        .map { stripTrailingSlash($0) }
+        .filter { $0 != cleanHomePath && $0 != homeCloudStoragePath }
+    if !customNarrowTargets.isEmpty {
+        DispatchQueue.global(qos: .utility).async {
+            for path in customNarrowTargets {
+                sweepDirectory(rootPath: path)
+            }
+            log("Initial custom-path POSIX sweep completed (\(customNarrowTargets.count) roots).")
+        }
     }
     dispatchMain()
 }
@@ -2220,6 +2581,14 @@ func runConfigCommand(args: [String]) {
         } catch {}
         print("❌ Git 설정 실패")
         exit(1)
+    }
+
+    if args[0] == "reset-default" || args[0] == "--reset-default" {
+        var cfg = loadConfig()
+        cfg.watchPaths = defaultWatchPaths()
+        saveConfig(cfg)
+        print("✔ 전체 사용자 영역 기본 감시 경로 적용 완료: \(cfg.watchPaths)")
+        return
     }
 
     if args[0] == "add-path" && args.count >= 2 {
@@ -2270,7 +2639,7 @@ func runConfigCommand(args: [String]) {
         }
     }
 
-    print("사용법: nfc_watcher config [set auto_clean_zip true|false | add-path <dir> | remove-path <dir> | fix-git]")
+    print("사용법: nfc_watcher config [reset-default | set auto_clean_zip true|false | add-path <dir> | remove-path <dir> | fix-git]")
 }
 
 // MARK: - Entry Point Router (Multi-call Binary Support)

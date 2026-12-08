@@ -44,7 +44,7 @@ echo ""
 echo -e "${YELLOW}${BOLD}📋 [사전 안내] 설치 중 필요한 시스템 권한 및 등록 항목:${RESET}"
 echo -e " 1. ${BOLD}백그라운드 항목 등록:${RESET} 맥 로그인 시 실시간 감시 데몬이 자동 실행됩니다."
 echo -e "    (macOS 13+에서는 'Grive한글가드 백그라운드 항목 추가됨' 시스템 알림이 뜰 수 있습니다)"
-echo -e " 2. ${BOLD}폴더 감시 접근:${RESET} 바탕화면/다운로드/문서 폴더의 신규 한글 파일명을 감지합니다."
+echo -e " 2. ${BOLD}폴더 감시 접근:${RESET} 사용자 전체 영역(\$HOME + ~/Library/CloudStorage 내부)의 한글 파일명을 감지합니다 (~/Library 시스템·숨김 캐시·마운트 루트 자동 보호)."
 echo -e " 3. ${BOLD}Finder 빠른 동작:${RESET} 마우스 우클릭 메뉴에 단축 도구가 등록됩니다."
 echo ""
 echo -e "${CYAN}----------------------------------------------------------------------------${RESET}"
@@ -124,6 +124,11 @@ ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/nfc-watcher"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-scan"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-ai-audit"
 ln -sf "$BIN_OUTPUT" "$LOCAL_BIN/grive-nfc-text"
+if [[ -f "$PROJECT_DIR/src/hangulguard_ingress.py" ]]; then
+    cp "$PROJECT_DIR/src/hangulguard_ingress.py" "$TARGET_BIN_DIR/hangulguard_ingress.py"
+    chmod +x "$TARGET_BIN_DIR/hangulguard_ingress.py"
+    ln -sf "$TARGET_BIN_DIR/hangulguard_ingress.py" "$LOCAL_BIN/hangulguard-ingress"
+fi
 echo -e "  ${GREEN}✔${RESET} 명령어 심볼릭 링크 생성 완료:"
 echo -e "     • ${CYAN}winzip${RESET}            : 윈도우·AI 호환 클린 ZIP 압축 (NFC + 0x0800)"
 echo -e "     • ${CYAN}fix-korean-jamo${RESET}   : 한글 자모 일괄 복구"
@@ -131,6 +136,7 @@ echo -e "     • ${CYAN}nfc-watcher${RESET}       : 실시간 데몬·ZIP 패�
 echo -e "     • ${CYAN}grive-scan${RESET}        : 기존 파일/외장하드 POSIX 전수 수복 (SF_DATALESS 안전)"
 echo -e "     • ${CYAN}grive-ai-audit${RESET}    : AI 파이프라인(RAG·정규식·NFKC·Git) NFD 위생 감사"
 echo -e "     • ${CYAN}grive-nfc-text${RESET}    : 본문 텍스트 엄격 NFC 정화 (ㅋㅋㅋ·E=mc² 보존)"
+echo -e "     • ${CYAN}hangulguard-ingress${RESET}: Python AI/RAG Dual-Handle Ingress SDK & CLI"
 echo ""
 
 # ------------------------------------------------------------------------------
@@ -161,6 +167,9 @@ echo ""
 # [Step 5/6] launchd 상주 서비스 자동 부트스트래핑
 # ------------------------------------------------------------------------------
 echo -e "${BOLD}[단계 5/6] 🔄 시스템 상주 서비스(LaunchAgent) 등록 및 자동 부트스트래핑...${RESET}"
+
+# Apply v2.1 user-wide default watch scope ($HOME + ~/Library/CloudStorage)
+"$BIN_OUTPUT" config reset-default >/dev/null 2>&1 || true
 
 # Stop existing service if running
 launchctl bootout "gui/$CURRENT_UID/$PLIST_LABEL" 2>/dev/null || launchctl unload "$PLIST_TARGET" 2>/dev/null || true
@@ -244,7 +253,7 @@ fi
 echo -e "${CYAN}============================================================================${RESET}"
 echo -e "${GREEN}${BOLD}                 ✨ 모든 설치와 시스템 등록이 완료되었습니다!                 ${RESET}"
 echo -e "${CYAN}============================================================================${RESET}"
-echo -e " 1. ${BOLD}실시간 자동 감시:${RESET} 바탕화면/다운로드/문서 폴더의 자모 분리를 상시 자동 방지합니다."
+echo -e " 1. ${BOLD}실시간 자동 감시:${RESET} 사용자 전체 영역(\$HOME + ~/Library/CloudStorage 내부)의 자모 분리를 상시 자동 방지합니다."
 echo -e " 2. ${BOLD}Finder 우클릭 메뉴:${RESET} 파일 선택 후 [빠른 동작] ➔ '한글 자모 결합' / '윈도우 호환 압축'"
 echo -e " 3. ${BOLD}터미널 명령어:${RESET} 'winzip <경로>', 'fix-korean-jamo <경로>', 'grive-scan <경로>'"
 echo -e " 4. ${BOLD}로그 모니터링:${RESET} tail -f ~/.local/state/finder-tools/nfc_watcher.log"

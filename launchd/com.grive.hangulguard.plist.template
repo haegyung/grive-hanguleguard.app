@@ -13,9 +13,9 @@
 	<key>KeepAlive</key>
 	<true/>
 	<key>ProcessType</key>
-	<string>Background</string>
+	<string>Interactive</string>
 	<key>LowPriorityIO</key>
-	<true/>
+	<false/>
 	<key>StandardOutPath</key>
 	<string>{{HOME}}/.local/state/finder-tools/launchd_out.log</string>
 	<key>StandardErrorPath</key>

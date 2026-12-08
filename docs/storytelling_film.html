@@ -1272,17 +1272,17 @@
         </div>
         <div class="mono-shards">
           <div class="shard-card sh-l">
-            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">ᄒ</div>
+            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">&#x1112;</div>
             <div class="mono" style="font-size:12px; font-weight:700; color:var(--xs-ink-title); margin-top:8px;">초성 U+1112</div>
             <div class="mono col-danger" style="font-size:11px; margin-top:2px;">E1 84 92 (3B)</div>
           </div>
           <div class="shard-card sh-c">
-            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">ᅡ</div>
+            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">&#x1161;</div>
             <div class="mono" style="font-size:12px; font-weight:700; color:var(--xs-ink-title); margin-top:8px;">중성 U+1161</div>
             <div class="mono col-danger" style="font-size:11px; margin-top:2px;">E1 85 A1 (3B)</div>
           </div>
           <div class="shard-card sh-r">
-            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">ᆫ</div>
+            <div style="font-size:clamp(64px,6.8vw,88px); font-weight:700; color:var(--xs-danger); line-height:1;">&#x11AB;</div>
             <div class="mono" style="font-size:12px; font-weight:700; color:var(--xs-ink-title); margin-top:8px;">종성 U+11AB</div>
             <div class="mono col-danger" style="font-size:11px; margin-top:2px;">E1 86 AB (3B)</div>
           </div>
@@ -1373,7 +1373,7 @@
           <div class="giant-num" id="s3-odo">6.71×</div>
           <h2 class="c-h1 c-wipe t2" style="font-size:clamp(25px, 2.55vw, 36px); margin-top:12px;">똑같은 문장인데 토큰이 6.7배 찍힌다</h2>
           <p class="c-sub" style="margin-top:8px;">
-            무정규화 BBPE는 자모를 1바이트 파편으로 분쇄하고, 다국어 SentencePiece는 <strong>라틴어만 정상 합성</strong>해 영어 QA를 교묘히 통과합니다.
+            무정규화 BBPE는 자모를 1바이트 파편으로 분쇄하고, HF Rust <span class="mono">Precompiled</span>(#2116)은 <strong>라틴어 3B만 합성</strong>해 영어 QA를 교묘히 통과합니다.
           </p>
           <div class="pill-switch c-fade t3" style="margin-top:16px;" id="s3-pills">
             <button class="pill-opt active" type="button" data-k="rag">RAG 문단</button>
@@ -1415,8 +1415,8 @@
         </div>
 
         <div class="c-fade t3" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <span class="mono col-accent" style="font-size:12.5px;">생존 프리픽스: Token 0..3 (6.3%)</span>
-          <span class="mono col-danger" style="font-size:12.5px;">전면 무효화: Token 4 (‘환’) ~ 62 (93.7% GPU Prefill 처음부터 재계산)</span>
+          <span class="mono col-accent" style="font-size:12.5px;">생존 프리픽스: Token 0..3 (SGLang 6.3% · vLLM b16 0.0%)</span>
+          <span class="mono col-danger" style="font-size:12.5px;">무효화: Token 4 (‘환’) ~ 62 (SGLang 93.7% · vLLM b16 100% GPU Prefill 재계산)</span>
         </div>
 
         <div style="margin-top:6px;">
@@ -1476,7 +1476,7 @@
     <section class="scene" id="slide-6" data-dur="9.5" data-beat="2.6" data-mood="danger" data-title="06 방패의 배신" data-silhouette="dual_security_dial">
       <div style="width:100%; max-width:1360px; margin:0 auto;">
         <div class="eyebrow is-danger c-fade t1">월요일 10:05 &middot; EPISODE 06 &middot; 방패가 아군을 찌른 순간</div>
-        <h2 class="c-h1 c-wipe t1" style="font-size:clamp(26px, 2.9vw, 42px); margin-bottom:18px;">공격자는 100% 통과시키고, 정상 회의록은 99.87% 차단했다</h2>
+        <h2 class="c-h1 c-wipe t1" style="font-size:clamp(26px, 2.9vw, 42px); margin-bottom:18px;">공격자는 100% 통과시키고, 런타임 스큐가 정상 회의록 판정을 99.87%로 뒤집었다</h2>
 
         <div class="sec-split c-fade t2">
           <div>
@@ -1513,6 +1513,9 @@
             </svg>
             <div style="font-size:12.8px; color:var(--xs-ink-muted); margin-top:4px;">
               “오늘 회의에서 인공지능 데이터 정규화 일정을 공유했습니다.”
+            </div>
+            <div class="mono" style="font-size:10.5px; color:var(--xs-ink-muted); margin-top:4px;">
+              영어 중심 OOD 분류기 스큐 실증 (AutoTokenizer 동적 NFC vs raw tokenizer.json)
             </div>
           </div>
         </div>
@@ -1606,7 +1609,7 @@
         <button class="m-lens" type="button" data-st="0">
           <div class="mono" style="font-size:10px; font-weight:700; color:var(--xs-ink-muted);">01 &middot; 보안 방패</div>
           <div style="font-size:15px; font-weight:700; color:var(--xs-ink-title); margin:4px 0;">정규식 · 분류기</div>
-          <div class="mono m-stat" data-on="우회 0% · 오탐 1.76%" data-off="우회 100% / 오탐 99.87%" style="font-size:12px; font-weight:700;">우회 100% / 오탐 99.87%</div>
+          <div class="mono m-stat" data-on="우회 0% · 스큐 1.76%" data-off="우회 100% / 스큐 99.87%" style="font-size:12px; font-weight:700;">우회 100% / 스큐 99.87%</div>
         </button>
         <button class="m-lens" type="button" data-st="1">
           <div class="mono" style="font-size:10px; font-weight:700; color:var(--xs-ink-muted);">02 &middot; DB · 해시</div>
@@ -1621,7 +1624,7 @@
         <button class="m-lens" type="button" data-st="3">
           <div class="mono" style="font-size:10px; font-weight:700; color:var(--xs-ink-muted);">04 &middot; LLM 서빙</div>
           <div style="font-size:15px; font-weight:700; color:var(--xs-ink-title); margin:4px 0;">KV 캐시 · 비용</div>
-          <div class="mono m-stat" data-on="프리픽스 100% 적중" data-off="6.71× · 93.7% 증발" style="font-size:12px; font-weight:700;">6.71× · 93.7% 증발</div>
+          <div class="mono m-stat" data-on="프리픽스 100% 적중" data-off="6.71× · 93.7~100% 미스" style="font-size:12px; font-weight:700;">6.71× · 93.7~100% 미스</div>
         </button>
         <button class="m-lens" type="button" data-st="4">
           <div class="mono" style="font-size:10px; font-weight:700; color:var(--xs-ink-muted);">05 &middot; 에이전트</div>
@@ -1636,8 +1639,8 @@
 # OS open()만 raw_os_handle 사용 · Git: core.precomposeUnicode true
 # CI Gate: assert nfc(s) == nfc(unicodedata.normalize("NFD", s))</pre>
         <div style="font-size:11.5px; line-height:1.48; color:var(--xs-ink-muted);">
-          <div><strong class="col-accent">실측 근거:</strong> macOS 27.2 APFS · Exp 1–6 · UAX #15 · W3C · arXiv:2309.06180 / 2312.07104 / 2505.24689 / 2510.11195</div>
-          <div style="margin-top:3px;"><strong class="col-danger">미확인 경계:</strong> 상용 폐쇄형 API 내부 비공개 미들웨어 → 클라이언트 입구 NFC 필수</div>
+          <div><strong class="col-accent">실측 근거:</strong> macOS 27.2 APFS · Exp 1–6 · UAX #15 · W3C · HF #2116 · arXiv:1808.06226 / 2309.06180 / 2312.07104 / 2410.24140 / 2608.26449</div>
+          <div style="margin-top:3px;"><strong class="col-danger">적용 경계:</strong> 폐쇄형 API 내부 정규화 미확인 · 비가시 Mn+Cf(2510.11195)는 별도 제어 · Exp 5는 영어 OOD 스큐 실증</div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
           <button class="pill-opt active" type="button" id="s8-quiz-open" style="border:1px solid var(--accent-line);">10초 기억 확인 (Q)</button>
@@ -1711,7 +1714,7 @@
         <div>
           <div class="mono col-accent" style="font-size:11px; font-weight:700; margin-bottom:4px;">팀원에게 1분 만에 전달하기</div>
           <div style="font-size:13.5px; color:var(--xs-ink-body);">
-            “눈엔 1글자, AI에겐 3조각(NFD 9B) → 토큰 6.71×·캐시 93.7% 증발·RAG 10위·보안 오탐 99.87% → <strong>입구 NFC · 핸들 분리 · NFKC 금지</strong>”
+            “눈엔 1글자, AI에겐 3조각(NFD 9B) → 토큰 6.71×·캐시 93.7~100% 미스·RAG 10위·스큐 교란 99.87% → <strong>입구 NFC · 핸들 분리 · NFKC 금지</strong>”
           </div>
         </div>
         <button class="pill-opt active" type="button" id="quiz-copy-share" style="border:1px solid var(--accent-line);">슬랙/문서용 1분 요약 복사</button>
@@ -1751,11 +1754,11 @@
         ],
         [
           "쪼개진 자모들이 AI 토크나이저로 흘러 들어가면, 한글 병합 규칙이 무너져 1바이트 파편으로 부서집니다.",
-          "실측 결과 RAG 문단 토큰이 6.71배(63→423) 폭증했고, SentencePiece는 라틴어만 멀쩡히 통과시켜 QA 감시망마저 피했습니다."
+          "실측 결과 RAG 문단 토큰이 6.71배(63→423) 폭증했고, HF Rust Precompiled(#2116)는 라틴어만 합성해 영어 QA를 교묘히 통과했습니다."
         ],
         [
           "추론 서버의 KV 프리픽스 캐시는 토큰을 앞에서부터 하나씩 대조해 재사용합니다. 여기까진 순조로웠죠.",
-          "하지만 4번째 토큰 ‘환’에서 NFD가 튀어나오는 순간, 뒤따르는 93.7% 캐시가 도미노처럼 날아가 GPU가 처음부터 다시 계산합니다."
+          "하지만 4번째 토큰 ‘환’에서 NFD가 튀어나오는 순간, SGLang 93.7%·vLLM 16블록 100% 캐시가 날아가 GPU가 처음부터 다시 계산합니다."
         ],
         [
           "이제 9시 14분의 미스터리가 풀립니다. 전부 NFC로 넣으면 10개 문서가 모두 정답 1위(Top-1 1.00)에 정확히 꽂힙니다.",
@@ -1763,7 +1766,7 @@
         ],
         [
           "위기는 보안에서 정점을 찍습니다. NFC에선 공격 문장 10어절을 다 잡고, 정상 회의록을 1.76% 정상으로 판정하던 방패가—",
-          "NFD와 Rust/ONNX 서버가 만나자 공격은 0/10 완전 통과시키고, 직원의 정상 회의록은 99.87% 공격으로 오탐해 차단했습니다."
+          "NFD가 배포 tokenizer.json과 만나자 공격 10어절은 완전 통과했고, OOD 분류기의 정상 회의록 점수는 1.76%에서 99.87%로 뒤집혔습니다."
         ],
         [
           "여기서 많은 팀이 성급한 처방을 꺼냅니다. “더 강력한 NFKC로 싹 밀어 버리면 한 번에 해결되지 않을까요?”",
@@ -1779,7 +1782,7 @@
         "[1분 공유] 맥북 한글 파일(NFD)이 AI 서비스를 조용히 망가뜨리는 이유",
         "1. 사건: Finder로 저장한 '환불규정_최종.pdf'는 눈엔 같지만 NFD(9B, 3조각)로 저장됨",
         "2. 알리바이: APFS 커널 exists(NFC)는 True지만, Python dict는 False · SQLite PK는 2행 중복",
-        "3. 실측 피해: BBPE 토큰 6.71배 · KV 캐시 93.7% 증발 · RAG 1위→10위 추락 · 보안 정규식 100% 우회 & ONNX 정상문 99.87% 오탐",
+        "3. 실측 피해: BBPE 토큰 6.71배 · KV 캐시 93.7%(SGLang)~100%(vLLM b16) 미스 · RAG 1위→10위 추락 · 정규식 100% 우회 & OOD 분류기 ONNX 스큐 1.76%→99.87%",
         "4. 함정: NFKC는 'E=mc²'→'mc2' 변조 & 'ㅋㅋㅋ'(U+314B)→NFD 초성(U+110F) 역변환!",
         "5. 내일 당장 쓸 3원칙: ① 입구(Ingress)에서 NFC 정준화 ② OS I/O용 raw_os_handle 분리 보존 ③ 전역 NFKC 금지 + CI Gate(core.precomposeUnicode true)"
       ].join("\n");
@@ -2264,7 +2267,8 @@
           ["D01","Finder",1,0.46],["D02","Term",1,0.83],["D03","Finder",3,0.16],["D04","Term",1,0.75],["D05","Finder",4,0.31],
           ["D06","Term",1,0.67],["D07","Finder",7,0.06],["D08","Term",1,0.84],["D09","환불",10,0.09],["D10","Term",1,0.88]
         ]},
-        nfd: { t1: "0.50", mrr: "0.615", cos: "0.296", items: [
+        // Display items [1,1,3,1,4,1,7,1,10,2] yield exact MRR = 0.633 (synced with AI_ENGINEERING_REPORT.md)
+        nfd: { t1: "0.50", mrr: "0.633", cos: "0.296", items: [
           ["D01","Finder",1,0.46],["D02","Finder",1,0.38],["D03","Finder",3,0.16],["D04","Finder",1,0.36],["D05","Finder",4,0.31],
           ["D06","Finder",1,0.41],["D07","Finder",7,0.06],["D08","Finder",1,0.35],["D09","환불",10,0.09],["D10","Finder",2,0.37]
         ]}
@@ -2370,7 +2374,7 @@
         arc.style.strokeDashoffset = (CIRC * (1 - target / 100)).toFixed(1);
         arc.setAttribute("stroke", isRust ? "var(--xs-danger)" : "var(--xs-accent)");
         pct.setAttribute("fill", isRust ? "var(--xs-danger)" : "var(--xs-accent)");
-        sub.textContent = isRust ? "INJECTION 오탐" : "LEGIT 정상";
+        sub.textContent = isRust ? "INJECTION 스큐 오탐" : "LEGIT 정상";
         sub2.textContent = isRust ? "19 [UNK] (35.2%)" : "0 [UNK] (0.0%)";
         if (immediate) {
           pct.textContent = target.toFixed(2) + "%";
@@ -2425,7 +2429,7 @@
         'clean = unicodedata.normalize("NFC", raw_input)\nassert len(re.findall(r"[가-힣]+", clean)) > 0\n# CI Skew Gate: assert abs(py_prob - onnx_prob) < 1e-3',
         'key = unicodedata.normalize("NFC", rel_path)\ndigest = hashlib.sha256(body_nfc.encode("utf-8")).hexdigest()\n# SQLite/Vector PK 이중 레코드 원천 차단',
         'doc_nfc = unicodedata.normalize("NFC", f"{fname} | {body}")\nquery_nfc = unicodedata.normalize("NFC", user_query)\n# 환불규정_최종.pdf: 10위 추락 → #1 완벽 회수',
-        'prompt_nfc = unicodedata.normalize("NFC", assembled_prompt)\n# BBPE 6.71× 폭발 & KV 프리픽스 93.7% 캐시 미스 원천 차단',
+        'prompt_nfc = unicodedata.normalize("NFC", assembled_prompt)\n# BBPE 6.71× 폭발 & KV 프리픽스 93.7~100% 캐시 미스 원천 차단',
         'git config --global core.precomposeUnicode true\n# allowlist_check(normalize("NFC", req_path))\n# OS I/O 전용: open(entry.raw_os_handle, "rb")'
       ];
       let s8Timers = [];

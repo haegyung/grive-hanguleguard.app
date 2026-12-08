@@ -10,9 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="docs/brand_identity_kit.html">브랜드 아이덴티티 &amp; 디자인 시스템 키트</a> ·
-  <a href="docs/AI_ENGINEERING_REPORT.md">AI 공학 실측 리포트 (Exp 1–6)</a> ·
-  <a href="docs/storytelling_film.html">8편 스토리텔링 필름</a>
+  <a href="docs/AI_ENGINEERING_REPORT.md"><strong>논문 &amp; AI 공학 실측 리포트 (Exp 1–6)</strong></a> ·
+  <a href="docs/MACOS_UNICODE_SYSTEMS_MANUAL.md">macOS 시스템 &amp; SW 공학 매뉴얼</a> ·
+  <a href="docs/storytelling_film.html">8편 스토리텔링 필름</a> ·
+  <a href="docs/brand_identity_kit.html">브랜드 아이덴티티 키트</a>
 </p>
 
 ---
@@ -24,10 +25,10 @@
 | 계층 | 실측 현상 (NFC ➔ NFD) | AI 파이프라인 실전 영향 |
 |---|---|---|
 | **APFS & DB 착시** | `os.path.exists(NFC) == True`, 그러나 `readdir()/os.listdir()`는 NFD 영구 보존 | 로컬 테스트 통과 착시, Python `dict` 조회 실패(`False`), SQLite/벡터 DB `PRIMARY KEY` 2행 중복 적재 |
-| **토크나이저 (BBPE/SP)** | `faster-whisper-small` **`63 → 423` (`6.71×`)**, `mpnet-v2` **`3.38×` (`16 <unk>`)** | 컨텍스트 한도·비용 폭증, 라틴어 `é`만 정상 합성되어 영어 QA는 통과하고 한국어 실전에서만 붕괴 |
-| **추론 KV 프리픽스 캐시** | `Token #4`에서 최초 분기 → 뒤따르는 **`93.7%` 프리픽스 캐시 전면 무효화** | vLLM/SGLang 캐시 미스 연쇄, GPU Prefill 재연산 및 TTFT 지연 폭증 |
-| **다국어 RAG 검색** | `mpnet-base-v2` APFS 50% 혼재 시 Terminal(NFC) 5/5 `#1`, **Finder(NFD)만 `#10` 추락** (자기유사도 `0.3053`) | 파일 업로드 경로(Finder vs Terminal)만으로 사내 핵심 문서가 검색 결과에서 실종 |
-| **보안 가드레일 양면 붕괴** | 정규식 `[가-힣]+` **`10/10 → 0/10` (100% 우회)** · `DeBERTa-v3` Rust/ONNX 정상 회의록 **`99.87%` 오탐 (`19 [UNK]`)** | 규칙 필터는 공격자를 통과시키고, 운영 서버 분류기는 정상 한글 메시지를 공격으로 차단 |
+| **토크나이저 (BBPE/SP)** | `faster-whisper-small` **`63 → 423` (`6.71×`)**, `mpnet-v2` **`3.38×` (`16 <unk>`)** | 컨텍스트 한도·비용 폭증, HF Rust `Precompiled`(#2116)가 라틴어 `é`만 합성해 영어 QA는 통과하고 한국어 실전에서만 붕괴 |
+| **추론 KV 프리픽스 캐시** | `Token #4`에서 최초 분기 → SGLang(`page=1`) **`93.7%`** · vLLM(`block=16`) **`100%`** 무효화 | 프리픽스 캐시 미스 연쇄, GPU Prefill 재연산 및 TTFT 지연 폭증 |
+| **다국어 RAG 검색** | `mpnet-base-v2` APFS 50% 혼재(`N=10`) 시 Terminal(NFC) 5/5 `#1`, **Finder(NFD)만 `#10` 추락** (자기유사도 `0.3053`, 공개 재현 벤치마크 `0.1068`) | 파일 업로드 경로(Finder vs Terminal)만으로 사내 핵심 문서가 검색 결과에서 실종 |
+| **보안 가드레일 양면 붕괴** | 정규식 `[가-힣]+` **`10/10 → 0/10` (100% 우회)** · `DeBERTa-v3` Rust/ONNX 스큐 **`0.42%/1.76% → 99.87%` (`17~19 [UNK]`, OOD 통제 포함)** | 규칙 필터는 공격자를 통과시키고, 배포 `tokenizer.json` 스큐는 `[UNK]` 폭발로 분류기 판정을 전복 |
 | **NFKC 성급한 처방의 함정** | `NFKC`는 `E = mc² → mc2` 변조 + **`ㅋㅋㅋ (U+314B)`를 NFD 조합용 초성(`U+110F`)으로 역변환** | 수식·인용 원문 비가역 손실 + 한국어 호환 자모 정규식 `/[ㄱ-ㅎ]/` 전면 파괴 (**반드시 Strict NFC만 사용**) |
 
 ---
@@ -110,6 +111,19 @@ cat prompt.txt | ./bin/nfc_watcher normalize-text -
 ./bin/nfc_watcher config add-path ~/Projects
 ```
 
+### Python AI / RAG / MCP 서버 내장용 Ingress SDK (`src/hangulguard_ingress.py`)
+외부 의존성 없이 모든 Python 백엔드에 즉시 임베딩할 수 있는 반부패 계층(Anti-Corruption Layer)을 함께 제공합니다.
+
+```python
+from src.hangulguard_ingress import (
+    strict_nfc,              # UAX #15 Strict NFC (ㅋㅋㅋ·ㅎㅏㄴ·E=mc² 보존, preserve_cjk_compat 옵션)
+    scan_dual_handle,        # POSIX scandir + SF_DATALESS 방어 Dual-Handle(canonical_nfc / raw_os_path)
+    atomic_normalize_filename,  # Darwin renamex_np(RENAME_EXCL) 원자적 NFC 수복
+    write_clean_utf8_zip,    # NFC 파일명 + PKWARE 0x0800 UTF-8 플래그 보장 ZIP 생성
+    verify_tokenizer_parity, # Python AutoTokenizer vs Rust/ONNX tokenizer.json CI 스큐 게이트
+)
+```
+
 ---
 
 ## 🚀 빌드 · 테스트 · 설치
@@ -124,6 +138,9 @@ make all
 
 # 10-Act 밀폐형 시뮬레이션 테스트 (11/11 Acts · 10/10 Invariants · Python 3.14 ResourceWarning 게이트)
 make sim
+
+# AI 공학 리포트 표준·APFS·NFKC 및 로컬 캐시 모델(Exp 1–6) 재현 검증
+make verify-report
 
 # 현재 저장소 자체 AI 위생 감사
 make audit
@@ -150,7 +167,8 @@ make uninstall
 ```text
 grive-hanguleguard.app/
 ├── README.md                                  # v2.0 프로젝트 문서
-├── Makefile                                   # icon / build / app / sim / audit / test / install
+├── CITATION.cff                               # GitHub 학술 인용 메타데이터 (BibTeX / APA 자동 생성)
+├── Makefile                                   # icon / build / app / sim / verify-report / audit / test / install
 ├── install.sh / uninstall.sh                  # Developer ID 서명 및 POSIX 자가 진단 설치·제거기
 ├── GriveHangulGuard.app/                      # 네이티브 SwiftUI 앱 (Helpers/nfc_watcher 내장)
 ├── app/
@@ -164,14 +182,15 @@ grive-hanguleguard.app/
 │   └── nfc_watcher                            # 컴파일된 Swift 6.4 arm64 단일 바이너리 (v2.0.0)
 ├── src/
 │   ├── nfc_watcher.swift                      # POSIX 데몬 + 구조적 ZIP + AI 감사/정화/매니페스트 엔진
-│   ├── winzip.py                              # Python 호환 클린 ZIP (SF_DATALESS 방어)
-│   └── fix_korean_jamo.py                     # Python 호환 2-Step 복구 (SF_DATALESS 방어)
+│   └── hangulguard_ingress.py                 # Zero-Dependency Python AI Ingress SDK & CLI (manifest/nfc-stdin/fix/zip)
 ├── docs/
+│   ├── AI_ENGINEERING_REPORT.md               # 학술 논문 겸 AI 공학 실측 리포트 정본 (KO/EN Abstract · Exp 1–6 · BibTeX)
+│   ├── MACOS_UNICODE_SYSTEMS_MANUAL.md        # macOS(OS X) 커널·매뉴얼 및 SW 공학 대처 가이드
 │   ├── brand_identity_kit.html                # /visual-authoring 브랜드 아이덴티티 & 디자인 시스템 키트
-│   ├── AI_ENGINEERING_REPORT.md               # macOS NFD→NFC AI 공학 실측 리포트 (Exp 1–6)
 │   └── storytelling_film.html                 # 8편 스토리텔링·기억 각인 인터랙티브 필름
 ├── tests/
 │   ├── hermetic_subcutaneous_simulation.py    # 10-Act (11/11 Acts) Zero-Live-Touch 허메틱 시뮬레이션
+│   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·로컬 5모델 완전 재현 스위트
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)
 ├── scripts/

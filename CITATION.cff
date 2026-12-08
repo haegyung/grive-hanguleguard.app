@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use GriveHangulGuard or cite our empirical findings on macOS NFD-to-NFC canonicalization in AI systems, please cite using this metadata."
+title: "GriveHangulGuard: Canonical NFC Ingress Hygiene and Empirical Analysis of macOS NFD Failures Across Modern AI Pipelines"
+type: software
+version: 2.0.0
+date-released: "2026-12-08"
+url: "https://github.com/haegyung/grive-hanguleguard.app"
+repository-code: "https://github.com/haegyung/grive-hanguleguard.app"
+license: CC-BY-NC-4.0
+authors:
+  - alias: haegyung
+    name: "Steve (haegyung)"
+keywords:
+  - unicode-normalization
+  - nfd
+  - nfc
+  - macos-apfs
+  - tokenization
+  - kv-cache
+  - retrieval-augmented-generation
+  - prompt-injection-guardrails
+  - train-serve-skew
+abstract: >-
+  Empirical systems and AI engineering study demonstrating how macOS Foundation's
+  user-space NFD decomposition and APFS's normalization-preserving/normalization-insensitive
+  duality silently trigger 5x-6.71x BBPE token inflation, 93.7%-100% KV prefix cache
+  invalidation, Hugging Face Rust Precompiled (#2116) Hangul blindspots, RAG retrieval
+  collapse, SQLite duplicate primary keys, 100% regex guardrail bypass, and Python-vs-ONNX
+  tokenizer skew—paired with a native Darwin POSIX engine and Dual-Handle Ingress architecture.

@@ -1,4 +1,4 @@
-.PHONY: all icon build app install uninstall test sim audit clean
+.PHONY: all icon build app install uninstall test sim audit verify-report clean
 
 all: build app
 
@@ -40,6 +40,9 @@ sim: build
 
 audit: build
 	@./bin/nfc_watcher ai-audit --content .
+
+verify-report:
+	@python3 -B -W error::ResourceWarning tests/reproduce_ai_engineering_report.py --with-models
 
 test: sim
 	@echo "🧪 라이브 데몬 + POSIX readdir() 기능 테스트 실행 중..."

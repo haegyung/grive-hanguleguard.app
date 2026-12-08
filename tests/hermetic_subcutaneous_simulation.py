@@ -357,7 +357,7 @@ def act_6_ai_pipeline_audit(binary_path):
 
     # 1. NFD filename
     (ai_dir / unicodedata.normalize("NFD", "환불규정_최종.pdf")).write_bytes(b"%PDF-1.4 mock")
-    # 2. NFD-contaminated RAG Markdown (triggers BBPE 6.71x / KV 93.7% / mpnet #10)
+    # 2. NFD-contaminated RAG Markdown (triggers BBPE 6.71x / KV 93.7%~100% miss / mpnet #10)
     (ai_dir / "rag_chunk.md").write_text(
         unicodedata.normalize("NFD", "# 환불 정책\n고객은 7일 이내에 전액 환불을 요청할 수 있습니다."),
         encoding="utf-8",

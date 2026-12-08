@@ -7,3 +7,7 @@
 dist/
 .AppleDouble
 .LSOverride
+__pycache__/
+*.pyc
+.cog/
+AGENTS.md

@@ -84,7 +84,7 @@ def count_conjoining_jamo(text: str) -> int:
 def inspect_darwin_disk_path(path: str | os.PathLike[str]) -> str:
     """
     Return true on-disk VFS catalog path via Darwin fcntl(fd, F_GETPATH), bypassing APFS exists() illusion.
-    Falls back to os.fspath(path) on non-Darwin platforms.
+    Falls back cleanly to os.fspath(path) on non-Darwin platforms, permission boundaries, or virtual FUSE/SMB mounts.
     """
     raw = os.fspath(path)
     if sys.platform != "darwin":
@@ -92,11 +92,16 @@ def inspect_darwin_disk_path(path: str | os.PathLike[str]) -> str:
     import fcntl
 
     o_symlink = getattr(os, "O_SYMLINK", 0)
-    fd = os.open(raw, os.O_RDONLY | o_symlink)
+    try:
+        fd = os.open(raw, os.O_RDONLY | o_symlink)
+    except OSError:
+        return raw
     try:
         # Darwin <sys/param.h> MAXPATHLEN == 1024 (CPython fcntl buffer ceiling)
         out = fcntl.fcntl(fd, F_GETPATH, b"\x00" * 1024)
         return out.split(b"\x00", 1)[0].decode("utf-8")
+    except OSError:
+        return raw
     finally:
         os.close(fd)
 
@@ -169,6 +174,8 @@ def atomic_normalize_filename(path: str | os.PathLike[str]) -> tuple[bool, str]:
 
     disk_path = inspect_darwin_disk_path(raw_input)
     parent, raw_name = os.path.split(disk_path)
+    if parent and not os.access(parent, os.W_OK):
+        return False, disk_path
     nfc_name = strict_nfc(raw_name)
     if raw_name.encode("utf-8") == nfc_name.encode("utf-8"):
         return False, disk_path

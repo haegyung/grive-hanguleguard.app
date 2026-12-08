@@ -18,11 +18,14 @@ echo "🔨 GriveHangulGuard.app 번들 빌드를 시작합니다..."
 rm -rf "$APP_BUNDLE" "$PROJECT_DIR/HangulGuard.app"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$CONTENTS_DIR/Helpers"
 
-# 1.5 Build/Sync embedded nfc_watcher helper binary (self-contained fallback)
-if [[ ! -f "$PROJECT_DIR/bin/nfc_watcher" ]] || [[ "$PROJECT_DIR/src/nfc_watcher.swift" -nt "$PROJECT_DIR/bin/nfc_watcher" ]]; then
-    echo "  -> Swift 코어 엔진(nfc_watcher v2.2.0) 컴파일 중..."
-    mkdir -p "$PROJECT_DIR/bin"
-    swiftc -O "$PROJECT_DIR/src/nfc_watcher.swift" -o "$PROJECT_DIR/bin/nfc_watcher"
+# 1.5 Build/Sync embedded Universal nfc_watcher helper binary (arm64 + x86_64, macOS 13.0+)
+if [[ ! -f "$PROJECT_DIR/bin/nfc_watcher" ]] || [[ "$PROJECT_DIR/src/nfc_watcher.swift" -nt "$PROJECT_DIR/bin/nfc_watcher" ]] || ! lipo -archs "$PROJECT_DIR/bin/nfc_watcher" 2>/dev/null | grep -q "x86_64"; then
+    echo "  -> Swift Universal 코어 엔진(nfc_watcher v2.2.0, arm64 + x86_64, macOS 13.0+) 컴파일 중..."
+    mkdir -p "$PROJECT_DIR/bin" "$PROJECT_DIR/.build_tmp"
+    swiftc -O -target arm64-apple-macos13.0 "$PROJECT_DIR/src/nfc_watcher.swift" -o "$PROJECT_DIR/.build_tmp/nfc_watcher_arm64"
+    swiftc -O -target x86_64-apple-macos13.0 "$PROJECT_DIR/src/nfc_watcher.swift" -o "$PROJECT_DIR/.build_tmp/nfc_watcher_x86_64"
+    lipo -create "$PROJECT_DIR/.build_tmp/nfc_watcher_arm64" "$PROJECT_DIR/.build_tmp/nfc_watcher_x86_64" -output "$PROJECT_DIR/bin/nfc_watcher"
+    rm -rf "$PROJECT_DIR/.build_tmp"
 fi
 cp "$PROJECT_DIR/bin/nfc_watcher" "$CONTENTS_DIR/Helpers/nfc_watcher"
 chmod +x "$CONTENTS_DIR/Helpers/nfc_watcher"
@@ -45,15 +48,14 @@ if [[ -d "$PROJECT_DIR/services" ]]; then
     done
 fi
 
-# 2. Compile SwiftUI App Binary
-echo "  -> SwiftUI 네이티브 바이너리 컴파일 중..."
-swiftc -O \
-    -framework SwiftUI \
-    -framework AppKit \
-    -framework CoreServices \
-    -lsqlite3 \
-    "$SCRIPT_DIR/src/main.swift" \
-    -o "$MACOS_DIR/GriveHangulGuard"
+# 2. Compile Universal SwiftUI App Binary (arm64 + x86_64, macOS 13.0+)
+echo "  -> SwiftUI Universal 네이티브 바이너리(arm64 + x86_64, macOS 13.0+) 컴파일 중..."
+mkdir -p "$PROJECT_DIR/.build_tmp"
+COMMON_APP_FLAGS=(-O -framework SwiftUI -framework AppKit -framework CoreServices -lsqlite3)
+swiftc "${COMMON_APP_FLAGS[@]}" -target arm64-apple-macos13.0 "$SCRIPT_DIR/src/main.swift" -o "$PROJECT_DIR/.build_tmp/GriveHangulGuard_arm64"
+swiftc "${COMMON_APP_FLAGS[@]}" -target x86_64-apple-macos13.0 "$SCRIPT_DIR/src/main.swift" -o "$PROJECT_DIR/.build_tmp/GriveHangulGuard_x86_64"
+lipo -create "$PROJECT_DIR/.build_tmp/GriveHangulGuard_arm64" "$PROJECT_DIR/.build_tmp/GriveHangulGuard_x86_64" -output "$MACOS_DIR/GriveHangulGuard"
+rm -rf "$PROJECT_DIR/.build_tmp"
 
 chmod +x "$MACOS_DIR/GriveHangulGuard"
 
@@ -88,9 +90,16 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 	<key>CFBundleShortVersionString</key>
 	<string>2.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>8</string>
+	<string>9</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ko</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ko</string>
+		<string>en</string>
+	</array>
 	<key>LSMinimumSystemVersion</key>
-	<string>12.0</string>
+	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>
@@ -99,8 +108,9 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 </plist>
 EOF
 
-# 4. Create PkgInfo
+# 4. Create PkgInfo & Clean xattrs
 echo -n "APPL????" > "$CONTENTS_DIR/PkgInfo"
+xattr -cr "$APP_BUNDLE" 2>/dev/null || true
 
 # 5. Code Signing (Auto-detect Developer ID for Permanent macOS TCC Stability, fallback Ad-hoc)
 if command -v codesign >/dev/null 2>&1; then

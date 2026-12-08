@@ -34,7 +34,7 @@
 		</data>
 		<key>Resources/hangulguard_ingress.py</key>
 		<data>
-		+SuUHxvu9q3YbBDHdw9gZi8SKdc=
+		ealVq2Qp1OWECWTdPPtK30Tdn3w=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -43,7 +43,7 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			lE+9c1hP3eA9lfL6Dkl37pCwaOc=
+			/2KQf61nKRvwzW3T72FO7zlug8M=
 			</data>
 			<key>requirement</key>
 			<string>identifier "com.grive.hangulguard.daemon" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = XYCW3PC8W6</string>
@@ -101,7 +101,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			+FkeNNFDT5Zb8GXsvGI4RJ2Mf4Zc7TtkyTE1BExzzJc=
+			Z0i4GhmuFaddbdmmT+cpDGc7eVA7dp3uyTrtMqrDlUw=
 			</data>
 		</dict>
 	</dict>

@@ -890,8 +890,155 @@ def act_13_mas_appstore_sandbox_bundle_and_engine(project_root: Path):
     ledger.record_invariant("I_mas_appstore_sandbox_and_store_kit_compliance", True)
 
 
+# ------------------------------------------------------------------------------
+# ACT 14: Universal Multi-Environment Matrix (Intel/macOS 13+, iCloud, No-CLT,
+#         XML-Special $HOME, Bash, Read-Only Volume, CP949 ZIP, Bilingual MAS)
+# ------------------------------------------------------------------------------
+def act_14_universal_multi_environment_matrix(project_root: Path):
+    import plistlib
+    import struct
+    import zlib
+
+    print_header("ACT 14: 범용 사용자 환경 매트릭스 (Universal minOS 13 · iCloud · 무CLT · 특수계정 · ReadOnly · 한/영 MAS) 단언")
+
+    # 1. Verify Universal (arm64 + x86_64) & minos 13.0 across ALL Direct & MAS Mach-O binaries
+    all_machos = [
+        project_root / "bin" / "nfc_watcher",
+        project_root / "GriveHangulGuard.app" / "Contents" / "MacOS" / "GriveHangulGuard",
+        project_root / "GriveHangulGuard.app" / "Contents" / "Helpers" / "nfc_watcher",
+        project_root / "dist" / "mas" / "GriveHangulGuard.app" / "Contents" / "MacOS" / "GriveHangulGuard",
+    ]
+    for mb in all_machos:
+        assert mb.exists(), f"Missing Mach-O binary: {mb}"
+        archs = set(run_cmd(["lipo", "-archs", str(mb)]).stdout.strip().split())
+        assert {"arm64", "x86_64"}.issubset(archs), f"{mb} is not Universal: {archs}"
+        vt = run_cmd(["vtool", "-show-build", str(mb)]).stdout
+        minos_vals = [ln.split()[1] for ln in vt.splitlines() if ln.strip().startswith("minos ")]
+        assert len(minos_vals) >= 2 and all(v == "13.0" for v in minos_vals), f"{mb} minos != 13.0: {minos_vals}"
+
+    # 2. Consumer Mac without Xcode/CLT (GRIVE_GIT_BIN=NONE), Bash shell, XML-special $HOME (& and '),
+    #    and Apple iCloud Drive (~/Library/Mobile Documents/com~apple~CloudDocs)
+    special_home = ledger.sandbox_dir / "act14_user_R&D_'Lab'"
+    special_cfg = special_home / ".config" / "finder-tools"
+    special_state = special_home / ".local" / "state" / "finder-tools"
+    icloud_docs = special_home / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+    obsidian_icloud = special_home / "Library" / "Mobile Documents" / "iCloud~md~obsidian" / "Documents"
+    icloud_docs.mkdir(parents=True)
+    obsidian_icloud.mkdir(parents=True)
+
+    ic_nfd = unicodedata.normalize("NFD", "아이클라우드_동기화_기획서.txt")
+    ic_nfc = unicodedata.normalize("NFC", "아이클라우드_동기화_기획서.txt")
+    ob_nfd = unicodedata.normalize("NFD", "옵시디언_노트.md")
+    ob_nfc = unicodedata.normalize("NFC", "옵시디언_노트.md")
+    (icloud_docs / ic_nfd).write_text("iCloud Drive user file", encoding="utf-8")
+    (obsidian_icloud / ob_nfd).write_text("iCloud app container note", encoding="utf-8")
+
+    # Also test a Read-Only mounted folder inside user space (must skip cleanly with 0 failures!)
+    ro_dir = special_home / "ReadOnly_DMG_Mount"
+    ro_dir.mkdir(parents=True)
+    ro_nfd = unicodedata.normalize("NFD", "읽기전용_보존문서.pdf")
+    (ro_dir / ro_nfd).write_bytes(b"%PDF-1.7 readonly")
+    os.chmod(ro_dir, 0o555)
+
+    app_bundle = project_root / "GriveHangulGuard.app"
+    bundled_helper = app_bundle / "Contents" / "Helpers" / "nfc_watcher"
+    env_consumer = {
+        "GRIVE_HANGUL_GUARD_HOME_DIR": str(special_home),
+        "GRIVE_HANGUL_GUARD_CONFIG_DIR": str(special_cfg),
+        "GRIVE_HANGUL_GUARD_STATE_DIR": str(special_state),
+        "GRIVE_GIT_BIN": "NONE",
+        "SHELL": "/bin/bash",
+    }
+
+    try:
+        res_boot = run_cmd(
+            [str(bundled_helper), "bootstrap", "--bundle-root", str(app_bundle), "--skip-launchctl", "--json"],
+            extra_env=env_consumer,
+        )
+        assert res_boot.returncode == 0, f"Consumer bootstrap failed: {res_boot.stderr}\n{res_boot.stdout}"
+        b_json = json.loads(res_boot.stdout)
+        assert b_json["initial_scan_fixed"] == 2
+        assert b_json["initial_scan_failed"] == 0
+        assert b_json["git_core_precompose_unicode"] == "true"
+
+        # Verify LaunchAgent plist & QuickAction XML parse cleanly despite '&' and "'" in $HOME!
+        plist_bytes = (special_home / "Library/LaunchAgents/com.grive.hangulguard.plist").read_bytes()
+        parsed_plist = plistlib.loads(plist_bytes)
+        assert parsed_plist["ProgramArguments"][0] == f"{special_home}/.local/bin/finder-tools/nfc_watcher"
+        for wf_doc in (special_home / "Library/Services").glob("*.workflow/Contents/document.wflow"):
+            plistlib.loads(wf_doc.read_bytes())
+
+        # Verify Bash user got ~/.bashrc (or ~/.bash_profile) and NO ~/.zshrc pollution
+        assert not (special_home / ".zshrc").exists()
+        assert (special_home / ".bashrc").exists() and ".local/bin" in (special_home / ".bashrc").read_text(encoding="utf-8")
+
+        # Verify iCloud Drive files normalized to pure NFC while container roots & read-only dir stayed intact
+        assert ic_nfc in raw_disk_names(icloud_docs) and ic_nfd not in raw_disk_names(icloud_docs)
+        assert ob_nfc in raw_disk_names(obsidian_icloud) and ob_nfd not in raw_disk_names(obsidian_icloud)
+        assert "com~apple~CloudDocs" in raw_disk_names(special_home / "Library" / "Mobile Documents")
+        assert ro_nfd in raw_disk_names(ro_dir)
+    finally:
+        os.chmod(ro_dir, 0o755)
+
+    # 3. Verify self-contained native `nfc_watcher uninstall --purge-data --skip-launchctl --json`
+    res_uninst = run_cmd(
+        [str(bundled_helper), "uninstall", "--purge-data", "--skip-launchctl", "--json"],
+        extra_env=env_consumer,
+    )
+    assert res_uninst.returncode == 0, res_uninst.stderr
+    u_json = json.loads(res_uninst.stdout)
+    assert u_json["removed_cli_links"] == 7
+    assert u_json["plist_removed"] is True and u_json["binaries_removed"] is True
+    assert not (special_home / ".local/bin/hangulguard-ingress").exists()
+    assert not special_cfg.exists() and not special_state.exists()
+
+    # 4. Verify MAS Bilingual Locale Switching (GRIVE_LANG=en vs ko) & Legacy CP949 Non-UTF-8 ZIP Safety
+    mas_bin = project_root / "dist" / "mas" / "GriveHangulGuard.app" / "Contents" / "MacOS" / "GriveHangulGuard"
+    exec_probe = ledger.sandbox_dir / "GriveHangulGuard_act14_mas_probe"
+    shutil.copy2(mas_bin, exec_probe)
+    run_cmd(["codesign", "--force", "-s", "-", str(exec_probe)])
+
+    cp949_dir = ledger.sandbox_dir / "act14_cp949_and_l10n"
+    cp949_dir.mkdir(parents=True)
+    cp949_name = "윈도우_레거시보고서.txt".encode("cp949")
+    payload = b"Legacy Windows CP949 payload"
+    crc = zlib.crc32(payload) & 0xFFFFFFFF
+    lfh = struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, 0, 0, 0, crc, len(payload), len(payload), len(cp949_name), 0) + cp949_name + payload
+    cdh = struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", 20, 20, 0, 0, 0, 0, crc, len(payload), len(payload), len(cp949_name), 0, 0, 0, 0, 0, 0) + cp949_name
+    eocd = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, 1, 1, len(cdh), len(lfh), 0)
+    cp949_zip_bytes = lfh + cdh + eocd
+    cp949_zip_path = cp949_dir / "legacy_win_cp949.zip"
+    cp949_zip_path.write_bytes(cp949_zip_bytes)
+
+    res_en = run_cmd(
+        [str(exec_probe), "--mas-self-test", str(cp949_dir)],
+        extra_env={"GRIVE_MAS_STATE_DIR": str(ledger.sandbox_dir / "act14_mas_en"), "GRIVE_LANG": "en-US"},
+    )
+    assert res_en.returncode == 0, res_en.stderr
+    en_json = json.loads(res_en.stdout)
+    assert en_json["ui_lang"] == "en"
+    assert en_json["nav_titles"][0] == "Protected Vault & Watcher"
+    assert en_json["zip_dispositions"] == ["SKIPPED_LEGACY_NON_UTF8"]
+    assert cp949_zip_path.read_bytes() == cp949_zip_bytes
+
+    res_ko = run_cmd(
+        [str(exec_probe), "--mas-self-test", str(cp949_dir)],
+        extra_env={"GRIVE_MAS_STATE_DIR": str(ledger.sandbox_dir / "act14_mas_ko"), "GRIVE_LANG": "ko-KR"},
+    )
+    assert res_ko.returncode == 0, res_ko.stderr
+    ko_json = json.loads(res_ko.stdout)
+    assert ko_json["ui_lang"] == "ko"
+    assert ko_json["nav_titles"][0] == "보호 금고 · 실시간 감시"
+
+    print("  ✔ [Universal minOS 13.0] Direct + MAS 전 바이너리(4종) arm64 + x86_64 및 minos 13.0 검증 통과")
+    print("  ✔ [iCloud · 무CLT · 특수경로 · Bash · ReadOnly] iCloud Drive 수복 · CLT 팝업 0회 · XML 이스케이프 · 읽기전용 무오류 통과")
+    print("  ✔ [독립 제거 & 한/영 MAS · CP949 보존] 네이티브 uninstall 7종 정리 · MAS ko/en 전환 · 레거시 CP949 ZIP 무손상 통과")
+    ledger.record_act("ACT_14", "Universal Multi-Environment Compatibility Matrix", True)
+    ledger.record_invariant("I_universal_multi_env_compatibility_and_l10n", True)
+
+
 def emit_audit_receipt():
-    print_header("FINAL: 14-ACT HERMETIC AUDIT RECEIPT")
+    print_header("FINAL: 15-ACT HERMETIC AUDIT RECEIPT")
     total_acts = len(ledger.acts_executed)
     passed_acts = sum(1 for a in ledger.acts_executed if a["success"])
     total_inv = len(ledger.invariants_verified)
@@ -908,7 +1055,7 @@ def emit_audit_receipt():
 ║          HERMETIC SUBCUTANEOUS SIMULATION v2.2 AUDIT RECEIPT               ║
 ╚════════════════════════════════════════════════════════════════════════════╝{RESET}
 • Execution Mode      : {GREEN}Subcutaneous In-Process (100% Zero Live Touch incl. SQLite){RESET}
-• Target Binary       : {CYAN}bin/nfc_watcher v2.2.0 (Pure Swift 6.4 Mach-O arm64){RESET}
+• Target Binary       : {CYAN}bin/nfc_watcher & GriveHangulGuard v2.2.0 (Universal arm64+x86_64, minOS 13.0){RESET}
 • Total Acts Chain    : {BOLD}{passed_acts}/{total_acts} Acts PASSED{RESET}
 • Invariant Gates     : {BOLD}{passed_inv}/{total_inv} Invariants PASSED (100% Verified){RESET}
 • Execution Time      : {elapsed:.3f}s
@@ -939,6 +1086,7 @@ def main():
     act_11_user_wide_os_boundary_guard(str(binary_path))
     act_12_post_install_permission_and_bootstrap(project_root)
     act_13_mas_appstore_sandbox_bundle_and_engine(project_root)
+    act_14_universal_multi_environment_matrix(project_root)
     emit_audit_receipt()
 
 

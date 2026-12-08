@@ -91,12 +91,19 @@ if [[ -f "$NOTARIZED_HELPER" ]] && [[ ! "$BIN_SOURCE" -nt "$NOTARIZED_HELPER" ]]
     mv -f "${BIN_OUTPUT}.tmp" "$BIN_OUTPUT"
     REUSED_NOTARIZED=true
     echo -e "  ${GREEN}✔${RESET} Apple Notarized Developer ID 바이너리 무손실 복사 완료"
-elif command -v swiftc >/dev/null 2>&1; then
-    echo -e "  -> swiftc 감지됨: 최신 소스코드에서 최적화(-O) 컴파일을 진행합니다..."
-    swiftc -O "$BIN_SOURCE" -o "${BIN_OUTPUT}.tmp"
+elif [[ -x "/Library/Developer/CommandLineTools/usr/bin/swiftc" || -x "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc" ]] && command -v swiftc >/dev/null 2>&1; then
+    echo -e "  -> swiftc 감지됨: 최신 소스코드에서 Universal(arm64 + x86_64, macOS 13.0+) 최적화(-O) 컴파일을 진행합니다..."
+    if swiftc -O -target arm64-apple-macos13.0 "$BIN_SOURCE" -o "${BIN_OUTPUT}.arm64" 2>/dev/null && \
+       swiftc -O -target x86_64-apple-macos13.0 "$BIN_SOURCE" -o "${BIN_OUTPUT}.x86_64" 2>/dev/null && \
+       lipo -create "${BIN_OUTPUT}.arm64" "${BIN_OUTPUT}.x86_64" -output "${BIN_OUTPUT}.tmp" 2>/dev/null; then
+        rm -f "${BIN_OUTPUT}.arm64" "${BIN_OUTPUT}.x86_64"
+    else
+        rm -f "${BIN_OUTPUT}.arm64" "${BIN_OUTPUT}.x86_64"
+        swiftc -O -target "${ARCH_NAME}-apple-macos13.0" "$BIN_SOURCE" -o "${BIN_OUTPUT}.tmp"
+    fi
     chmod +x "${BIN_OUTPUT}.tmp"
     mv -f "${BIN_OUTPUT}.tmp" "$BIN_OUTPUT"
-    cp "$BIN_OUTPUT" "$PROJECT_DIR/bin/nfc_watcher"
+    cp "$BIN_OUTPUT" "$PROJECT_DIR/bin/nfc_watcher" 2>/dev/null || true
 else
     if [[ -f "$PROJECT_DIR/bin/nfc_watcher" ]]; then
         echo -e "  -> swiftc 미설치: 동봉된 최적화 바이너리를 복사합니다..."
@@ -144,8 +151,14 @@ if [[ -d "$PROJECT_DIR/GriveHangulGuard.app" ]] && [[ -w "/Applications" ]]; the
 fi
 
 PERM_JSON="$("$BIN_OUTPUT" check-permissions --json 2>/dev/null || echo '{}')"
-FDA_OK="$(printf '%s' "$PERM_JSON" | python3 -B -c 'import json,sys; d=json.load(sys.stdin); print("true" if d.get("caller_fda_granted") else "false")' 2>/dev/null || echo 'false')"
-FOLDERS_OK="$(printf '%s' "$PERM_JSON" | python3 -B -c 'import json,sys; d=json.load(sys.stdin); print("true" if d.get("all_user_folders_accessible") else "false")' 2>/dev/null || echo 'false')"
+FDA_OK="false"
+FOLDERS_OK="false"
+if printf '%s' "$PERM_JSON" | grep -Eq '"caller_fda_granted"[[:space:]]*:[[:space:]]*true'; then
+    FDA_OK="true"
+fi
+if printf '%s' "$PERM_JSON" | grep -Eq '"all_user_folders_accessible"[[:space:]]*:[[:space:]]*true'; then
+    FOLDERS_OK="true"
+fi
 
 if [[ "$FDA_OK" != "true" || "$FOLDERS_OK" != "true" ]]; then
     echo -e "  ${YELLOW}⚠️  전체 영역 초기 전수 수복 및 상시 감시를 위해 '전체 디스크 접근 권한' 승인을 권장합니다.${RESET}"
@@ -186,53 +199,26 @@ fi
 echo ""
 
 # ------------------------------------------------------------------------------
-# [Step 6/6] 실시간 자가 진단 (POSIX Ground-Truth Self-Verification — APFS 착시 면역)
+# [Step 6/6] 실시간 자가 진단 (Zero-CLT Pure Swift POSIX Ground-Truth Self-Verification)
 # ------------------------------------------------------------------------------
 echo -e "${BOLD}[단계 6/6] 🧪 POSIX readdir() 기반 자가 진단 및 Git 설정 점검...${RESET}"
+VERIFIED="false"
+if [[ -d "$HOME/Desktop" ]] && [[ -w "$HOME/Desktop" ]]; then
+    if "$BIN_OUTPUT" self-test --dir "$HOME/Desktop" >/dev/null 2>&1; then
+        VERIFIED="true"
+    fi
+fi
 "$BIN_OUTPUT" self-test || true
 
-TEST_DIR="$HOME/Desktop"
-TEST_NAME="스위프트_정상작동_자가진단.txt"
-VERIFIED=false
-
-if command -v python3 >/dev/null 2>&1; then
-    VERIFIED=$(python3 -B - <<PY
-import os, time, unicodedata
-from pathlib import Path
-
-d = Path("$TEST_DIR")
-nfc_name = unicodedata.normalize("NFC", "$TEST_NAME")
-nfd_name = unicodedata.normalize("NFD", "$TEST_NAME")
-p_nfd = d / nfd_name
-try:
-    p_nfd.write_text("Self-test validation", encoding="utf-8")
-    # APFS exists() 착시 방어: 반드시 raw os.listdir() 바이트 일치로만 판정!
-    is_nfc_on_disk = False
-    for _ in range(25):
-        time.sleep(0.1)
-        raw_entries = os.listdir(d)
-        if (nfc_name in raw_entries) and (nfd_name not in raw_entries):
-            is_nfc_on_disk = True
-            break
-    print("true" if is_nfc_on_disk else "false")
-finally:
-    for cand in (d / nfc_name, d / nfd_name):
-        if cand.exists():
-            cand.unlink(missing_ok=True)
-PY
-)
-fi
-
 if [[ "$VERIFIED" == "true" ]]; then
-    echo -e "  ${GREEN}${BOLD}🎉 실시간 데몬 자가 진단 통과!${RESET} APFS 디스크 원시 엔트리(readdir)가 NFC 완성형으로 전환되었습니다."
+    echo -e "  ${GREEN}${BOLD}🎉 바탕화면 POSIX 자가 진단 통과!${RESET} APFS 디스크 원시 엔트리(readdir)가 NFC 완성형으로 전환되었습니다."
 else
-    echo -e "  ${YELLOW}ℹ️  실시간 데몬 바탕화면 감시 미확인 (전체 디스크 접근 권한 허용 후 재확인: nfc-watcher self-test)${RESET}"
+    echo -e "  ${YELLOW}ℹ️  바탕화면 접근 권한 미확인 (전체 디스크 접근 권한 허용 후 재확인: nfc-watcher self-test)${RESET}"
 fi
 
-GIT_PRECOMPOSE="$(git config --global --get core.precomposeUnicode 2>/dev/null || echo 'unset')"
+GIT_PRECOMPOSE="$(printf '%s' "$PERM_JSON" | awk -F'"' '/"git_core_precompose_unicode"/{print $4; exit}')"
 if [[ "$GIT_PRECOMPOSE" != "true" ]]; then
-    echo -e "  ${YELLOW}💡 [AI/Git 권장] macOS Git NFD 경로 오염 방지를 위해 아래 명령을 실행하세요:${RESET}"
-    echo -e "     ${BOLD}nfc-watcher config fix-git${RESET}  (git config --global core.precomposeUnicode true)"
+    "$BIN_OUTPUT" config fix-git >/dev/null 2>&1 || true
 fi
 echo ""
 

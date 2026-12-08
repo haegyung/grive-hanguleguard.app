@@ -10,9 +10,12 @@ icon:
 	@python3 -B -W error::ResourceWarning scripts/generate_icns.py
 
 build:
-	@echo "🔨 Swift 네이티브 바이너리(v2.2.0) 빌드 중..."
-	@mkdir -p bin
-	swiftc -O src/nfc_watcher.swift -o bin/nfc_watcher
+	@echo "🔨 Swift Universal 네이티브 바이너리(v2.2.0, arm64 + x86_64, macOS 13.0+) 빌드 중..."
+	@mkdir -p bin .build_tmp
+	swiftc -O -target arm64-apple-macos13.0 src/nfc_watcher.swift -o .build_tmp/nfc_watcher_arm64
+	swiftc -O -target x86_64-apple-macos13.0 src/nfc_watcher.swift -o .build_tmp/nfc_watcher_x86_64
+	lipo -create .build_tmp/nfc_watcher_arm64 .build_tmp/nfc_watcher_x86_64 -output bin/nfc_watcher
+	@rm -rf .build_tmp
 	@SIGN_ID="$${GRIVE_CODESIGN_IDENTITY:-}"; \
 	if [ -z "$$SIGN_ID" ]; then \
 		if security find-identity -v -p codesigning 2>/dev/null | grep -q "ACD36185D15F5900A601FFDF7D9D65AD081B5F88"; then \

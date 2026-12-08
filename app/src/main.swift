@@ -173,10 +173,23 @@ class AppStateManager: ObservableObject {
     func refreshGitPrecomposeStatus() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let out = self.shell("/usr/bin/git config --global --get core.precomposeUnicode 2>/dev/null")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            let status = out.isEmpty ? "unset" : out
+            let bin = self.resolveBundledFirstWatcherPath()
+            let task = Process()
+            let pipe = Pipe()
+            task.executableURL = URL(fileURLWithPath: bin)
+            task.arguments = ["check-permissions", "--json"]
+            task.standardOutput = pipe
+            task.standardError = FileHandle.nullDevice
+            var status = "unset"
+            do {
+                try task.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let val = json["git_core_precompose_unicode"] as? String, !val.isEmpty {
+                    status = val
+                }
+            } catch {}
             DispatchQueue.main.async {
                 self.gitPrecomposeStatus = status
             }
@@ -186,7 +199,14 @@ class AppStateManager: ObservableObject {
     func enableGitPrecomposeUnicode() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            _ = self.shell("/usr/bin/git config --global core.precomposeUnicode true")
+            let bin = self.resolveBundledFirstWatcherPath()
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: bin)
+            task.arguments = ["config", "fix-git"]
+            task.standardOutput = FileHandle.nullDevice
+            task.standardError = FileHandle.nullDevice
+            try? task.run()
+            task.waitUntilExit()
             self.refreshGitPrecomposeStatus()
             DispatchQueue.main.async {
                 self.aiActionMessage = "Git 전역 설정 완료: core.precomposeUnicode = true (macOS Git NFD 경로 오염 차단)"
@@ -219,7 +239,8 @@ class AppStateManager: ObservableObject {
             let homeDir = FileManager.default.homeDirectoryForCurrentUser
             let defaultRoots = [
                 homeDir.path,
-                homeDir.appendingPathComponent("Library/CloudStorage").path
+                homeDir.appendingPathComponent("Library/CloudStorage").path,
+                homeDir.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs").path
             ].filter { FileManager.default.fileExists(atPath: $0) }
             var dict: [String: Any] = [
                 "watch_paths": defaultRoots,
@@ -246,11 +267,11 @@ class AppStateManager: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             
-            // 1. Check daemon via launchctl in background
+            // 1. Check daemon via /bin/launchctl directly (zero shell spawning, deadlock-safe pipe read)
             let task = Process()
             let pipe = Pipe()
-            task.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            task.arguments = ["-c", "launchctl list | grep '\(self.plistLabel)'"]
+            task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            task.arguments = ["list"]
             task.standardOutput = pipe
             task.standardError = FileHandle.nullDevice
             
@@ -260,18 +281,20 @@ class AppStateManager: ObservableObject {
             
             do {
                 try task.run()
-                task.waitUntilExit()
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                if let output = String(data: data, encoding: .utf8), !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    let parts = output.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
-                    if let first = parts.first, first != "-" {
-                        running = true
-                        pid = first
-                        message = "실시간 감시 데몬이 정상 작동 중입니다."
-                    } else {
-                        running = false
-                        pid = "-"
-                        message = "데몬이 등록되어 있으나 현재 대기 중입니다."
+                task.waitUntilExit()
+                if let output = String(data: data, encoding: .utf8) {
+                    if let matchedLine = output.split(separator: "\n").first(where: { $0.contains(self.plistLabel) }) {
+                        let parts = matchedLine.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                        if let first = parts.first, first != "-" {
+                            running = true
+                            pid = String(first)
+                            message = "실시간 감시 데몬이 정상 작동 중입니다."
+                        } else {
+                            running = false
+                            pid = "-"
+                            message = "데몬이 등록되어 있으나 현재 대기 중입니다."
+                        }
                     }
                 }
             } catch {
@@ -374,63 +397,77 @@ class AppStateManager: ObservableObject {
     }
     
     func runInstall(projectDir: String) {
-        isWorking = true
-        statusMessage = "시스템 설치 및 등록을 진행하고 있습니다..."
-        
-        DispatchQueue.global(qos: .userInitiated).async {
-            let scriptPath = "\(projectDir)/install.sh"
-            let task = Process()
-            task.executableURL = URL(fileURLWithPath: "/bin/bash")
-            task.arguments = [scriptPath]
-            try? task.run()
-            task.waitUntilExit()
-            
-            DispatchQueue.main.async {
-                self.isWorking = false
-                self.refreshState()
-                self.refreshAuditDB()
-            }
-        }
+        // Self-contained installation via bundled helper (works anywhere, even /Applications without Git repo)
+        runOneClickBootstrap()
     }
     
     func runUninstall(projectDir: String) {
         isWorking = true
         statusMessage = "모듈을 완전히 제거하고 있습니다..."
         
-        DispatchQueue.global(qos: .userInitiated).async {
-            let scriptPath = "\(projectDir)/uninstall.sh"
-            let task = Process()
-            let pipe = Pipe()
-            task.executableURL = URL(fileURLWithPath: "/bin/bash")
-            task.arguments = [scriptPath]
-            task.standardInput = pipe
-            
-            // Pass 'y' to delete config/logs
-            if let handle = pipe.fileHandleForWriting as FileHandle? {
-                handle.write("y\n".data(using: .utf8)!)
-                try? handle.close()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let srcHelper = self.resolveBundledFirstWatcherPath()
+            let tmpHelper = (NSTemporaryDirectory() as NSString).appendingPathComponent("grive_uninstall_\(UUID().uuidString.prefix(8))")
+            let execPath: String
+            if (try? FileManager.default.copyItem(atPath: srcHelper, toPath: tmpHelper)) != nil {
+                _ = tmpHelper.withCString { chmod($0, mode_t(0o755)) }
+                execPath = tmpHelper
+            } else {
+                execPath = srcHelper
             }
-            
+            defer {
+                if execPath == tmpHelper {
+                    try? FileManager.default.removeItem(atPath: tmpHelper)
+                }
+            }
+
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: execPath)
+            task.arguments = ["uninstall", "--purge-data"]
+            task.standardOutput = FileHandle.nullDevice
+            task.standardError = FileHandle.nullDevice
             try? task.run()
             task.waitUntilExit()
             
             DispatchQueue.main.async {
                 self.isWorking = false
+                self.isBootstrapped = false
                 self.refreshState()
                 self.refreshAuditDB()
+                self.refreshPermissionsAndBootstrap(autoOpenIfNeeded: false)
             }
         }
     }
     
+    private func runLaunchctl(_ args: [String]) -> Int32 {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        task.arguments = args
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        do {
+            try task.run()
+            task.waitUntilExit()
+            return task.terminationStatus
+        } catch {
+            return -1
+        }
+    }
+
     func toggleDaemon() {
         let uid = getuid()
         let plistTarget = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/LaunchAgents/\(plistLabel).plist").path
         
         if isDaemonRunning {
-            _ = shell("launchctl bootout gui/\(uid)/\(plistLabel) 2>/dev/null || launchctl unload '\(plistTarget)' 2>/dev/null")
+            if runLaunchctl(["bootout", "gui/\(uid)/\(plistLabel)"]) != 0 {
+                _ = runLaunchctl(["unload", plistTarget])
+            }
         } else {
-            _ = shell("launchctl bootstrap gui/\(uid) '\(plistTarget)' 2>/dev/null || launchctl load -w '\(plistTarget)' 2>/dev/null")
+            if runLaunchctl(["bootstrap", "gui/\(uid)", plistTarget]) != 0 {
+                _ = runLaunchctl(["load", "-w", plistTarget])
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             self.refreshState()
@@ -806,7 +843,7 @@ class AppStateManager: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            for rel in ["Desktop", "Documents", "Downloads", "Library/CloudStorage"] {
+            for rel in ["Desktop", "Documents", "Downloads", "Library/CloudStorage", "Library/Mobile Documents/com~apple~CloudDocs"] {
                 let p = "\(home)/\(rel)"
                 if let d = p.withCString({ opendir($0) }) {
                     closedir(d)

@@ -44,6 +44,7 @@ rm -f "$LOCAL_BIN/nfc-watcher"
 rm -f "$LOCAL_BIN/grive-scan"
 rm -f "$LOCAL_BIN/grive-ai-audit"
 rm -f "$LOCAL_BIN/grive-nfc-text"
+rm -f "$LOCAL_BIN/hangulguard-ingress"
 
 # 4. Remove Binary & Script directory
 if [[ -d "$TARGET_BIN_DIR" ]]; then

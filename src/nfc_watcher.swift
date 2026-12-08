@@ -39,6 +39,8 @@ func stripTrailingSlash(_ p: String) -> String {
 let cleanHomePath = stripTrailingSlash(homeURL.path)
 let homeLibraryPath = "\(cleanHomePath)/Library"
 let homeCloudStoragePath = "\(homeLibraryPath)/CloudStorage"
+let homeMobileDocsPath = "\(homeLibraryPath)/Mobile Documents"
+let homeICloudDocsPath = "\(homeMobileDocsPath)/com~apple~CloudDocs"
 let homeTopProtectedDirs = Set(["Applications", "VM"])
 let systemRootPrefixes = [
     "/System", "/Library", "/Applications", "/bin", "/sbin", "/usr",
@@ -230,14 +232,27 @@ func isSymlinkPath(_ path: String) -> Bool {
     return (st.st_mode & S_IFMT) == S_IFLNK
 }
 
+func isDirectoryWritable(_ dirPath: String) -> Bool {
+    return dirPath.withCString { access($0, W_OK) == 0 }
+}
+
+func xmlEscape(_ s: String) -> String {
+    return s
+        .replacingOccurrences(of: "&", with: "&amp;")
+        .replacingOccurrences(of: "<", with: "&lt;")
+        .replacingOccurrences(of: ">", with: "&gt;")
+        .replacingOccurrences(of: "\"", with: "&quot;")
+        .replacingOccurrences(of: "'", with: "&apos;")
+}
+
 func isMountPointRoot(_ path: String) -> Bool {
     let cp = stripTrailingSlash(path)
-    if cp == "/" || cp == "/Volumes" || cp == cleanHomePath || cp == homeCloudStoragePath {
+    if cp == "/" || cp == "/Volumes" || cp == cleanHomePath || cp == homeCloudStoragePath || cp == homeMobileDocsPath {
         return true
     }
     let parent = (cp as NSString).deletingLastPathComponent
-    // Protect FileProvider mount roots (e.g. ~/Library/CloudStorage/gRive-*) and /Volumes/<Drive> roots
-    if parent == homeCloudStoragePath || parent == "/Volumes" {
+    // Protect FileProvider mount roots (~/Library/CloudStorage/*), iCloud container roots (~/Library/Mobile Documents/*), and /Volumes/<Drive> roots
+    if parent == homeCloudStoragePath || parent == homeMobileDocsPath || parent == "/Volumes" {
         return true
     }
     return false
@@ -250,17 +265,20 @@ func isProtectedOSBoundary(_ path: String) -> Bool {
             return true
         }
     }
-    // 1. Protect ~/Library/* (Mail, Messages, Safari, Containers, Caches, TCC DBs) EXCEPT ~/Library/CloudStorage
+    // 1. Protect ~/Library/* (Mail, Messages, Safari, Containers, Caches, TCC DBs)
+    //    EXCEPT ~/Library/CloudStorage and ~/Library/Mobile Documents (Apple iCloud Drive)
     if cp == homeLibraryPath {
         return true
     }
     if cp.hasPrefix(homeLibraryPath + "/") {
-        if cp != homeCloudStoragePath && !cp.hasPrefix(homeCloudStoragePath + "/") {
+        let inCloudStorage = (cp == homeCloudStoragePath || cp.hasPrefix(homeCloudStoragePath + "/"))
+        let inMobileDocs = (cp == homeMobileDocsPath || cp.hasPrefix(homeMobileDocsPath + "/"))
+        if !inCloudStorage && !inMobileDocs {
             return true
         }
     }
     // 2. Protect top-level $HOME/.* hidden runtime caches/configs and ~/Applications, ~/VM
-    //    (Project-level .claude/worktrees inside workspaces or CloudStorage remain permitted)
+    //    (Project-level .claude/worktrees inside workspaces, CloudStorage, or iCloud Drive remain permitted)
     if cp.hasPrefix(cleanHomePath + "/") {
         let rel = String(cp.dropFirst(cleanHomePath.count + 1))
         let firstComp: String
@@ -357,8 +375,8 @@ func readRawDirectoryEntries(dirPath: String) -> [PosixDirEntry] {
     return entries
 }
 
-/// Resolves the TRUE on-disk catalog filename (exact UTF-8 bytes) for a given path using O(1)-lstat dirent.d_ino matching.
-/// Immune to APFS normalization-insensitive lookup illusion without N*lstat directory amplification!
+/// Resolves the TRUE on-disk catalog filename (exact UTF-8 bytes) for a given path using O(1)-lstat dirent.d_ino matching,
+/// with an unambiguous canonical-NFC fallback for SMB/NAS/FUSE mounts whose synthetic readdir d_ino differs from lstat st_ino.
 func resolveExactDiskEntry(forPath path: String) -> PosixDirEntry? {
     let cleanPath = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
     guard let st = posixLstat(cleanPath) else { return nil }
@@ -396,6 +414,13 @@ func resolveExactDiskEntry(forPath path: String) -> PosixDirEntry? {
             inode: targetIno,
             size: Int64(st.st_size)
         )
+    }
+
+    // Fallback for SMB/NAS/FUSE virtual mounts where readdir().d_ino != lstat().st_ino
+    let expectedNFC = toStrictNFC((cleanPath as NSString).lastPathComponent)
+    let matches = readRawDirectoryEntries(dirPath: cleanDir).filter { toStrictNFC($0.name) == expectedNFC }
+    if matches.count == 1 {
+        return matches[0]
     }
     return nil
 }
@@ -451,9 +476,9 @@ func collectPosixTree(
             if shouldIgnoreEntryName(entry.name, isDirectory: entry.isDirectory) {
                 continue
             }
-            // Protect FileProvider mount-point root names under ~/Library/CloudStorage (and /Volumes),
+            // Protect FileProvider mount-point root names under ~/Library/CloudStorage, ~/Library/Mobile Documents, and /Volumes,
             // while traversing into non-symlink, non-hidden mount directories.
-            if currentDir == homeCloudStoragePath || currentDir == "/Volumes" {
+            if currentDir == homeCloudStoragePath || currentDir == homeMobileDocsPath || currentDir == "/Volumes" {
                 if entry.name.hasPrefix(".") || entry.isSymlink || !entry.isDirectory {
                     continue
                 }
@@ -750,6 +775,7 @@ enum RenameResult {
     case skippedDataless
     case skippedSymlink
     case skippedProtectedBoundary
+    case skippedReadOnly
 }
 
 func safeRenameToNFCWithResult(
@@ -801,6 +827,10 @@ func safeRenameToNFCWithResult(
     }
 
     let parent = (actualPath as NSString).deletingLastPathComponent
+    guard isDirectoryWritable(parent) else {
+        log("Skipped read-only or non-writable parent directory: \(parent)")
+        return .skippedReadOnly
+    }
     let nfcName = toStrictNFC(originalName)
 
     // Distinct-inode collision guard (zero-lstat dirent.d_ino scan; protects case/norm-sensitive volumes)
@@ -941,7 +971,7 @@ func recoverOrphanTempFiles(at rootPath: String) {
         let entries = readRawDirectoryEntries(dirPath: currentDir)
         for entry in entries {
             if entry.isDataless || isProtectedOSBoundary(entry.fullPath) { continue }
-            if currentDir == homeCloudStoragePath || currentDir == "/Volumes" {
+            if currentDir == homeCloudStoragePath || currentDir == homeMobileDocsPath || currentDir == "/Volumes" {
                 if !entry.name.hasPrefix(".") && entry.isDirectory && !entry.isSymlink {
                     stack.append(entry.fullPath)
                 }
@@ -1033,38 +1063,81 @@ func isZipJunkEntry(_ entryName: String) -> Bool {
     return false
 }
 
+enum ZipDisposition: String {
+    case patched = "PATCHED"
+    case alreadyClean = "ALREADY_CLEAN"
+    case skippedZip64 = "SKIPPED_ZIP64"
+    case skippedLegacyEncoding = "SKIPPED_LEGACY_NON_UTF8"
+    case skippedTooLarge = "SKIPPED_TOO_LARGE"
+    case skippedUnreadable = "SKIPPED_UNREADABLE"
+}
+
 struct ZipRewriteSummary {
     let modified: Bool
     let flagsPatched: Int
     let filenamesNormalized: Int
     let junkRemoved: Int
+    let disposition: ZipDisposition
 }
 
-/// Structurally parses ZIP from EOCD -> Central Directory -> exact Local File Header offsets.
+let maxAutoZipRewriteBytes: Int64 = 512 * 1024 * 1024     // 512 MB cap for background FSEvents watcher
+let maxManualZipRewriteBytes: Int64 = 2 * 1024 * 1024 * 1024 // 2 GB cap for manual CLI/GUI repair
+
+func readDataU16LE(_ data: Data, _ offset: Int) -> UInt16 {
+    return UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+}
+
+func readDataU32LE(_ data: Data, _ offset: Int) -> UInt32 {
+    return UInt32(data[offset])
+        | (UInt32(data[offset + 1]) << 8)
+        | (UInt32(data[offset + 2]) << 16)
+        | (UInt32(data[offset + 3]) << 24)
+}
+
+func appendU16LE(_ v: UInt16, into out: inout Data) {
+    out.append(UInt8(v & 0xFF))
+    out.append(UInt8((v >> 8) & 0xFF))
+}
+
+func appendU32LE(_ v: UInt32, into out: inout Data) {
+    out.append(UInt8(v & 0xFF))
+    out.append(UInt8((v >> 8) & 0xFF))
+    out.append(UInt8((v >> 16) & 0xFF))
+    out.append(UInt8((v >> 24) & 0xFF))
+}
+
+/// Structurally parses ZIP from EOCD -> Central Directory -> exact Local File Header offsets via zero-copy mmap.
+/// - Zero heap allocation when archive is already clean, ZIP64, or non-UTF-8 (prevents multi-GB OOM spikes!)
 /// - Normalizes NFD entry filenames inside ZIP to pure NFC UTF-8
 /// - Strips macOS junk (__MACOSX/, .DS_Store, ._*)
 /// - Sets 0x0800 UTF-8 Language Encoding Flag on both LFH and CDH
 /// - Never scans or mutates compressed file payload bytes (immune to PK\x03\x04 inside payloads!)
-func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
-    guard !isDatalessPath(zipPath) else {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+func rewriteZipToCleanNFC(zipPath: String, maxBytes: Int64 = maxManualZipRewriteBytes) -> ZipRewriteSummary {
+    guard let st = posixLstat(zipPath), (st.st_flags & UInt32(SF_DATALESS)) == 0 else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
     }
-    guard let data = try? Data(contentsOf: URL(fileURLWithPath: zipPath)) else {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+    if Int64(st.st_size) > maxBytes {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedTooLarge)
     }
-    let bytes = [UInt8](data)
-    let totalLen = bytes.count
+    let parent = (zipPath as NSString).deletingLastPathComponent
+    guard isDirectoryWritable(parent) else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
+    }
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: zipPath), options: [.mappedIfSafe]) else {
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
+    }
+    let totalLen = data.count
     guard totalLen >= 22 else {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
     }
 
-    // 1. Locate End of Central Directory (PK\x05\x06) searching backwards
+    // 1. Locate End of Central Directory (PK\x05\x06) searching backwards over mmap'd Data
     let minEocdPos = max(0, totalLen - 65557)
     var eocdPos = -1
     var pos = totalLen - 22
     while pos >= minEocdPos {
-        if bytes[pos] == 0x50 && bytes[pos + 1] == 0x4B && bytes[pos + 2] == 0x05 && bytes[pos + 3] == 0x06 {
-            let commentLen = Int(readUInt16LE(bytes, pos + 20))
+        if data[pos] == 0x50 && data[pos + 1] == 0x4B && data[pos + 2] == 0x05 && data[pos + 3] == 0x06 {
+            let commentLen = Int(readDataU16LE(data, pos + 20))
             if pos + 22 + commentLen == totalLen {
                 eocdPos = pos
                 break
@@ -1073,36 +1146,38 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
         pos -= 1
     }
     guard eocdPos >= 0 else {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
     }
 
-    let diskNum = readUInt16LE(bytes, eocdPos + 4)
-    let cdDisk = readUInt16LE(bytes, eocdPos + 6)
-    let cdEntriesOnDisk = readUInt16LE(bytes, eocdPos + 8)
-    let cdEntryCount = readUInt16LE(bytes, eocdPos + 10)
-    let cdSize = readUInt32LE(bytes, eocdPos + 12)
-    let cdOffset = readUInt32LE(bytes, eocdPos + 16)
-    let eocdCommentLen = Int(readUInt16LE(bytes, eocdPos + 20))
+    let diskNum = readDataU16LE(data, eocdPos + 4)
+    let cdDisk = readDataU16LE(data, eocdPos + 6)
+    let cdEntriesOnDisk = readDataU16LE(data, eocdPos + 8)
+    let cdEntryCount = readDataU16LE(data, eocdPos + 10)
+    let cdSize = readDataU32LE(data, eocdPos + 12)
+    let cdOffset = readDataU32LE(data, eocdPos + 16)
+    let eocdCommentLen = Int(readDataU16LE(data, eocdPos + 20))
 
     // Guard against multi-disk or ZIP64 archives (safe no-op instead of corruption)
     if diskNum != 0 || cdDisk != 0 || cdEntriesOnDisk != cdEntryCount
         || cdEntryCount == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedZip64)
     }
 
     let cdStart = Int(cdOffset)
     let cdEnd = cdStart + Int(cdSize)
     guard cdStart >= 0 && cdEnd <= eocdPos else {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
     }
 
-    struct ParsedEntry {
-        let cdFixed: [UInt8]       // 46 bytes
-        let cdExtra: [UInt8]
-        let cdComment: [UInt8]
-        let lfhFixed: [UInt8]      // 30 bytes
-        let lfhExtra: [UInt8]
-        let payloadAndDD: [UInt8]  // untouched compressed bytes + optional data descriptor
+    struct ParsedEntryRange {
+        let cdOffset: Int
+        let cdNameLen: Int
+        let cdExtraEnd: Int
+        let cdEntryEnd: Int
+        let lfhOffset: Int
+        let lfhNameLen: Int
+        let dataStart: Int
+        let dataEnd: Int
         let finalNameBytes: [UInt8]
         let setUtf8Flag: Bool
         let nameChanged: Bool
@@ -1110,68 +1185,59 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
         let isJunk: Bool
     }
 
-    var parsed = [ParsedEntry]()
+    var parsed = [ParsedEntryRange]()
+    parsed.reserveCapacity(Int(cdEntryCount))
     var cur = cdStart
+    var sawNonUtf8Entry = false
 
     for _ in 0..<Int(cdEntryCount) {
-        guard cur + 46 <= cdEnd else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
-        }
-        guard bytes[cur] == 0x50 && bytes[cur + 1] == 0x4B && bytes[cur + 2] == 0x01 && bytes[cur + 3] == 0x02 else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        guard cur + 46 <= cdEnd,
+              data[cur] == 0x50 && data[cur + 1] == 0x4B && data[cur + 2] == 0x01 && data[cur + 3] == 0x02 else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
         }
 
-        let cdFlag = readUInt16LE(bytes, cur + 8)
-        let cdCompSize = Int(readUInt32LE(bytes, cur + 20))
-        let cdNameLen = Int(readUInt16LE(bytes, cur + 28))
-        let cdExtraLen = Int(readUInt16LE(bytes, cur + 30))
-        let cdCommentLen = Int(readUInt16LE(bytes, cur + 32))
-        let lfhOffset = Int(readUInt32LE(bytes, cur + 42))
+        let cdFlag = readDataU16LE(data, cur + 8)
+        let cdCompSize = Int(readDataU32LE(data, cur + 20))
+        let cdNameLen = Int(readDataU16LE(data, cur + 28))
+        let cdExtraLen = Int(readDataU16LE(data, cur + 30))
+        let cdCommentLen = Int(readDataU16LE(data, cur + 32))
+        let lfhOffset = Int(readDataU32LE(data, cur + 42))
 
-        let cdEntryEnd = cur + 46 + cdNameLen + cdExtraLen + cdCommentLen
+        let cdExtraStart = cur + 46 + cdNameLen
+        let cdExtraEnd = cdExtraStart + cdExtraLen
+        let cdEntryEnd = cdExtraEnd + cdCommentLen
         guard cdEntryEnd <= cdEnd else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
         }
 
-        let cdFixed = Array(bytes[cur..<(cur + 46)])
-        let rawNameBytes = Array(bytes[(cur + 46)..<(cur + 46 + cdNameLen)])
-        let cdExtra = Array(bytes[(cur + 46 + cdNameLen)..<(cur + 46 + cdNameLen + cdExtraLen)])
-        let cdComment = Array(bytes[(cur + 46 + cdNameLen + cdExtraLen)..<cdEntryEnd])
+        let rawNameBytes = [UInt8](data[(cur + 46)..<cdExtraStart])
+        let entryCdStart = cur
         cur = cdEntryEnd
 
-        // Validate Local File Header at exact lfhOffset
-        guard lfhOffset >= 0 && lfhOffset + 30 <= cdStart else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
-        }
-        guard bytes[lfhOffset] == 0x50 && bytes[lfhOffset + 1] == 0x4B && bytes[lfhOffset + 2] == 0x03 && bytes[lfhOffset + 3] == 0x04 else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        guard lfhOffset >= 0 && lfhOffset + 30 <= cdStart,
+              data[lfhOffset] == 0x50 && data[lfhOffset + 1] == 0x4B && data[lfhOffset + 2] == 0x03 && data[lfhOffset + 3] == 0x04 else {
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
         }
 
-        let lfhFlag = readUInt16LE(bytes, lfhOffset + 6)
-        let lfhNameLen = Int(readUInt16LE(bytes, lfhOffset + 26))
-        let lfhExtraLen = Int(readUInt16LE(bytes, lfhOffset + 28))
+        let lfhFlag = readDataU16LE(data, lfhOffset + 6)
+        let lfhNameLen = Int(readDataU16LE(data, lfhOffset + 26))
+        let lfhExtraLen = Int(readDataU16LE(data, lfhOffset + 28))
         let dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen
         var dataEnd = dataStart + cdCompSize
         guard dataEnd <= cdStart else {
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
         }
 
-        // Preserve trailing Data Descriptor if general purpose bit 3 (0x0008) is set
         if (lfhFlag & 0x0008) != 0 {
-            if dataEnd + 16 <= cdStart && bytes[dataEnd] == 0x50 && bytes[dataEnd + 1] == 0x4B && bytes[dataEnd + 2] == 0x07 && bytes[dataEnd + 3] == 0x08 {
+            if dataEnd + 16 <= cdStart && data[dataEnd] == 0x50 && data[dataEnd + 1] == 0x4B && data[dataEnd + 2] == 0x07 && data[dataEnd + 3] == 0x08 {
                 dataEnd += 16
             } else if dataEnd + 12 <= cdStart {
                 dataEnd += 12
             } else {
-                return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+                return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
             }
         }
 
-        let lfhFixed = Array(bytes[lfhOffset..<(lfhOffset + 30)])
-        let lfhExtra = Array(bytes[(lfhOffset + 30 + lfhNameLen)..<dataStart])
-        let payloadAndDD = Array(bytes[dataStart..<dataEnd])
-
-        // Decode UTF-8 filename cleanly; leave non-UTF-8 (e.g. legacy CP949 from Windows) untouched
         var finalNameBytes = rawNameBytes
         var isValidUtf8 = false
         var nameChanged = false
@@ -1186,16 +1252,20 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
                 finalNameBytes = nfcBytes
                 nameChanged = true
             }
+        } else {
+            sawNonUtf8Entry = true
         }
 
         let needsFlag = isValidUtf8 && (((lfhFlag & 0x0800) == 0) || ((cdFlag & 0x0800) == 0))
-        parsed.append(ParsedEntry(
-            cdFixed: cdFixed,
-            cdExtra: cdExtra,
-            cdComment: cdComment,
-            lfhFixed: lfhFixed,
-            lfhExtra: lfhExtra,
-            payloadAndDD: payloadAndDD,
+        parsed.append(ParsedEntryRange(
+            cdOffset: entryCdStart,
+            cdNameLen: cdNameLen,
+            cdExtraEnd: cdExtraEnd,
+            cdEntryEnd: cdEntryEnd,
+            lfhOffset: lfhOffset,
+            lfhNameLen: lfhNameLen,
+            dataStart: dataStart,
+            dataEnd: dataEnd,
             finalNameBytes: finalNameBytes,
             setUtf8Flag: isValidUtf8,
             nameChanged: nameChanged,
@@ -1210,20 +1280,21 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
     let flagsPatched = kept.filter { $0.flagNeeded }.count
 
     if junkRemoved == 0 && filenamesNormalized == 0 && flagsPatched == 0 {
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        let disp: ZipDisposition = sawNonUtf8Entry ? .skippedLegacyEncoding : .alreadyClean
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: disp)
     }
 
-    // Rebuild pristine ZIP archive atomically
-    var out = [UInt8]()
+    // Allocate output Data ONLY when actual header/junk modifications are required
+    var out = Data()
     out.reserveCapacity(totalLen)
     var newOffsets = [UInt32]()
     newOffsets.reserveCapacity(kept.count)
 
     for entry in kept {
         newOffsets.append(UInt32(out.count))
-        var lfh = entry.lfhFixed
+        var lfh = [UInt8](data[entry.lfhOffset..<(entry.lfhOffset + 30)])
         if entry.setUtf8Flag {
-            lfh[7] |= 0x08 // Set Bit 11 (0x0800)
+            lfh[7] |= 0x08
         }
         let nLen = UInt16(entry.finalNameBytes.count)
         lfh[26] = UInt8(nLen & 0xFF)
@@ -1231,15 +1302,20 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
 
         out.append(contentsOf: lfh)
         out.append(contentsOf: entry.finalNameBytes)
-        out.append(contentsOf: entry.lfhExtra)
-        out.append(contentsOf: entry.payloadAndDD)
+        let lfhExtraStart = entry.lfhOffset + 30 + entry.lfhNameLen
+        if lfhExtraStart < entry.dataStart {
+            out.append(data[lfhExtraStart..<entry.dataStart])
+        }
+        if entry.dataStart < entry.dataEnd {
+            out.append(data[entry.dataStart..<entry.dataEnd])
+        }
     }
 
     let newCdOffset = UInt32(out.count)
     for (idx, entry) in kept.enumerated() {
-        var cd = entry.cdFixed
+        var cd = [UInt8](data[entry.cdOffset..<(entry.cdOffset + 46)])
         if entry.setUtf8Flag {
-            cd[9] |= 0x08 // Set Bit 11 (0x0800)
+            cd[9] |= 0x08
         }
         let nLen = UInt16(entry.finalNameBytes.count)
         cd[28] = UInt8(nLen & 0xFF)
@@ -1253,49 +1329,49 @@ func rewriteZipToCleanNFC(zipPath: String) -> ZipRewriteSummary {
 
         out.append(contentsOf: cd)
         out.append(contentsOf: entry.finalNameBytes)
-        out.append(contentsOf: entry.cdExtra)
-        out.append(contentsOf: entry.cdComment)
+        let cdExtraStart = entry.cdOffset + 46 + entry.cdNameLen
+        if cdExtraStart < entry.cdEntryEnd {
+            out.append(data[cdExtraStart..<entry.cdEntryEnd])
+        }
     }
     let newCdSize = UInt32(out.count) - newCdOffset
 
-    // Write updated EOCD
     out.append(contentsOf: [0x50, 0x4B, 0x05, 0x06])
-    writeUInt16LE(0, into: &out)
-    writeUInt16LE(0, into: &out)
-    writeUInt16LE(UInt16(kept.count), into: &out)
-    writeUInt16LE(UInt16(kept.count), into: &out)
-    writeUInt32LE(newCdSize, into: &out)
-    writeUInt32LE(newCdOffset, into: &out)
-    writeUInt16LE(UInt16(eocdCommentLen), into: &out)
+    appendU16LE(0, into: &out)
+    appendU16LE(0, into: &out)
+    appendU16LE(UInt16(kept.count), into: &out)
+    appendU16LE(UInt16(kept.count), into: &out)
+    appendU32LE(newCdSize, into: &out)
+    appendU32LE(newCdOffset, into: &out)
+    appendU16LE(UInt16(eocdCommentLen), into: &out)
     if eocdCommentLen > 0 {
-        out.append(contentsOf: bytes[(eocdPos + 22)..<totalLen])
+        out.append(data[(eocdPos + 22)..<totalLen])
     }
 
-    // Atomic temp-file write + POSIX rename
     let nsZip = zipPath as NSString
-    let parent = nsZip.deletingLastPathComponent
     let baseName = toStrictNFC(nsZip.lastPathComponent)
     let candZipTmp = ".__nfc_tmp_\(UUID().uuidString)_\(baseName)"
     let safeZipTmp = candZipTmp.utf8.count <= Int(NAME_MAX) ? candZipTmp : ".__nfc_tmp_\(UUID().uuidString).zip"
     let tmpPath = "\(parent)/\(safeZipTmp)"
     do {
-        try Data(out).write(to: URL(fileURLWithPath: tmpPath), options: [])
+        try out.write(to: URL(fileURLWithPath: tmpPath), options: [])
         let rc = tmpPath.withCString { src in
             zipPath.withCString { dst in rename(src, dst) }
         }
         if rc != 0 {
             _ = tmpPath.withCString { unlink($0) }
-            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+            return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
         }
         return ZipRewriteSummary(
             modified: true,
             flagsPatched: flagsPatched,
             filenamesNormalized: filenamesNormalized,
-            junkRemoved: junkRemoved
+            junkRemoved: junkRemoved,
+            disposition: .patched
         )
     } catch {
         _ = tmpPath.withCString { unlink($0) }
-        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0)
+        return ZipRewriteSummary(modified: false, flagsPatched: 0, filenamesNormalized: 0, junkRemoved: 0, disposition: .skippedUnreadable)
     }
 }
 
@@ -1523,25 +1599,86 @@ func runScanCommand(args: [String]) -> (scanned: Int, fixed: Int, failed: Int, d
 
 // MARK: - NEW Subcommand: AI Pipeline Audit (ai-audit)
 
-func queryGitPrecomposeUnicode() -> String {
-    let task = Process()
-    let pipe = Pipe()
-    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-    task.arguments = ["config", "--global", "--get", "core.precomposeUnicode"]
-    task.standardOutput = pipe
-    task.standardError = FileHandle.nullDevice
-    do {
-        try task.run()
-        task.waitUntilExit()
-        if task.terminationStatus == 0 {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let val = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            return val.isEmpty ? "unset" : val
-        }
-        return "unset"
-    } catch {
-        return "unavailable"
+// MARK: - Zero-Popup CLT-Safe Git Resolution & Pure-Swift .gitconfig Fallback
+
+func resolveSafeGitExecutable() -> String? {
+    if let overrideGit = ProcessInfo.processInfo.environment["GRIVE_GIT_BIN"] {
+        if overrideGit == "NONE" || overrideGit.isEmpty { return nil }
+        return fm.isExecutableFile(atPath: overrideGit) ? overrideGit : nil
     }
+    // Never invoke /usr/bin/git directly without verifying real developer tools on disk,
+    // because Apple's /usr/bin/xcrun shim triggers a modal GUI install dialog on consumer Macs!
+    let realGitCandidates = [
+        "/Library/Developer/CommandLineTools/usr/bin/git",
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+        "/opt/homebrew/bin/git",
+        "/usr/local/bin/git"
+    ]
+    for cand in realGitCandidates {
+        if fm.isExecutableFile(atPath: cand) {
+            return cand
+        }
+    }
+    return nil
+}
+
+func readPureSwiftGitPrecompose(homePath: String) -> String? {
+    let gitconfigCandidates = [
+        "\(homePath)/.gitconfig",
+        "\(homePath)/.config/git/config"
+    ]
+    for cfgPath in gitconfigCandidates {
+        guard let txt = try? String(contentsOfFile: cfgPath, encoding: .utf8) else { continue }
+        var inCore = false
+        for rawLine in txt.components(separatedBy: .newlines) {
+            let line = rawLine.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first
+                .map(String.init)?
+                .split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first
+                .map(String.init)?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            if line.isEmpty { continue }
+            if line.hasPrefix("[") && line.hasSuffix("]") {
+                let sec = line.dropFirst().dropLast().trimmingCharacters(in: .whitespaces).lowercased()
+                inCore = (sec == "core")
+                continue
+            }
+            if inCore, let eq = line.firstIndex(of: "=") {
+                let k = line[..<eq].trimmingCharacters(in: .whitespaces).lowercased()
+                let v = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces).lowercased()
+                if k == "precomposeunicode" {
+                    return v
+                }
+            }
+        }
+    }
+    return nil
+}
+
+@discardableResult
+func writePureSwiftGitCoreDefaults(homePath: String) -> Bool {
+    let cfgPath = "\(homePath)/.gitconfig"
+    if isSymlinkPath(cfgPath) && !isDirectoryWritable(cfgPath) {
+        return false
+    }
+    if fm.fileExists(atPath: cfgPath) && cfgPath.withCString({ access($0, W_OK) != 0 }) {
+        return false
+    }
+    var txt = (try? String(contentsOfFile: cfgPath, encoding: .utf8)) ?? ""
+    if readPureSwiftGitPrecompose(homePath: homePath) == "true" && txt.lowercased().contains("quotepath") {
+        return true
+    }
+    if !txt.isEmpty && !txt.hasSuffix("\n") { txt += "\n" }
+    txt += "[core]\n\tprecomposeUnicode = true\n\tquotepath = false\n"
+    do {
+        try txt.write(toFile: cfgPath, atomically: true, encoding: .utf8)
+        return true
+    } catch {
+        return false
+    }
+}
+
+func queryGitPrecomposeUnicode() -> String {
+    return queryGitPrecomposeForCurrentHome()
 }
 
 func runAIAuditCommand(args: [String]) {
@@ -2195,7 +2332,8 @@ struct WatcherConfig {
 func defaultWatchPaths() -> [String] {
     return [
         cleanHomePath,
-        homeCloudStoragePath
+        homeCloudStoragePath,
+        homeMobileDocsPath
     ].filter { posixLstat($0) != nil }
 }
 
@@ -2288,7 +2426,11 @@ func autoProcessZip(path: String) {
         return
     }
 
-    let summary = rewriteZipToCleanNFC(zipPath: currentPath)
+    let summary = rewriteZipToCleanNFC(zipPath: currentPath, maxBytes: maxAutoZipRewriteBytes)
+    if summary.disposition == .skippedTooLarge {
+        log("Skipped background Auto-Clean ZIP on large archive (>512MB): \((currentPath as NSString).lastPathComponent)")
+        return
+    }
     if summary.modified {
         let zipName = (currentPath as NSString).lastPathComponent
         log("Auto-Cleaned ZIP '\(zipName)': flags=\(summary.flagsPatched), nfcNames=\(summary.filenamesNormalized), junkRemoved=\(summary.junkRemoved)")
@@ -2551,7 +2693,7 @@ func runDaemonCommand() {
     writeDaemonHealthSnapshot(monitoredPaths: pathsToWatch)
     let customNarrowTargets = pathsToWatch
         .map { stripTrailingSlash($0) }
-        .filter { $0 != cleanHomePath && $0 != homeCloudStoragePath }
+        .filter { $0 != cleanHomePath && $0 != homeCloudStoragePath && $0 != homeMobileDocsPath }
     if !customNarrowTargets.isEmpty {
         DispatchQueue.global(qos: .utility).async {
             for path in customNarrowTargets {
@@ -2583,17 +2725,22 @@ func runConfigCommand(args: [String]) {
     }
 
     if args[0] == "fix-git" {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        task.arguments = ["config", "--global", "core.precomposeUnicode", "true"]
-        do {
-            try task.run()
-            task.waitUntilExit()
-            if task.terminationStatus == 0 {
-                print("✔ Git 전역 설정 완료: core.precomposeUnicode = true")
-                return
-            }
-        } catch {}
+        if let gitBin = resolveSafeGitExecutable() {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: gitBin)
+            task.arguments = ["config", "--global", "core.precomposeUnicode", "true"]
+            do {
+                try task.run()
+                task.waitUntilExit()
+                if task.terminationStatus == 0 {
+                    print("✔ Git 전역 설정 완료: core.precomposeUnicode = true")
+                    return
+                }
+            } catch {}
+        } else if writePureSwiftGitCoreDefaults(homePath: cleanHomePath) {
+            print("✔ Git(CLT 미설치 환경) ~/.gitconfig 사전 설정 완료: core.precomposeUnicode = true")
+            return
+        }
         print("❌ Git 설정 실패")
         exit(1)
     }
@@ -2728,7 +2875,8 @@ func probeProtectedFoldersAccess() -> [String: String] {
         "desktop": probeDirAccessState("\(cleanHomePath)/Desktop"),
         "documents": probeDirAccessState("\(cleanHomePath)/Documents"),
         "downloads": probeDirAccessState("\(cleanHomePath)/Downloads"),
-        "cloud_storage": probeDirAccessState(homeCloudStoragePath)
+        "cloud_storage": probeDirAccessState(homeCloudStoragePath),
+        "icloud_drive": probeDirAccessState(homeICloudDocsPath)
     ]
 }
 
@@ -2786,25 +2934,28 @@ func checkZshrcCombiningChars() -> Bool {
 }
 
 func queryGitPrecomposeForCurrentHome() -> String {
-    let task = Process()
-    let pipe = Pipe()
-    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-    task.arguments = ["config", "--global", "--get", "core.precomposeUnicode"]
-    var env = ProcessInfo.processInfo.environment
-    env["HOME"] = cleanHomePath
-    task.environment = env
-    task.standardOutput = pipe
-    task.standardError = FileHandle.nullDevice
-    do {
-        try task.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        if let out = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           !out.isEmpty {
-            return out
-        }
-    } catch {}
-    return "unset"
+    if let gitBin = resolveSafeGitExecutable() {
+        let task = Process()
+        let pipe = Pipe()
+        task.executableURL = URL(fileURLWithPath: gitBin)
+        task.arguments = ["config", "--global", "--get", "core.precomposeUnicode"]
+        var env = ProcessInfo.processInfo.environment
+        env["HOME"] = cleanHomePath
+        task.environment = env
+        task.standardOutput = pipe
+        task.standardError = FileHandle.nullDevice
+        do {
+            try task.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            task.waitUntilExit()
+            if let out = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+               !out.isEmpty {
+                return out
+            }
+        } catch {}
+        return readPureSwiftGitPrecompose(homePath: cleanHomePath) ?? "unset"
+    }
+    return readPureSwiftGitPrecompose(homePath: cleanHomePath) ?? "git_not_installed"
 }
 
 func collectPermissionsAndBootstrapSnapshot() -> [String: Any] {
@@ -2927,8 +3078,12 @@ func resolveCurrentExecutablePath() -> String {
 }
 
 func runGitGlobalConfig(key: String, value: String) {
+    guard let gitBin = resolveSafeGitExecutable() else {
+        _ = writePureSwiftGitCoreDefaults(homePath: cleanHomePath)
+        return
+    }
     let task = Process()
-    task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    task.executableURL = URL(fileURLWithPath: gitBin)
     task.arguments = ["config", "--global", key, value]
     var env = ProcessInfo.processInfo.environment
     env["HOME"] = cleanHomePath
@@ -3042,6 +3197,7 @@ func runBootstrapCommand(args: [String]) {
     var quickActionsInstalled = 0
     let repoServicesDir = "\(inferredRoot)/services"
     let bundledQuickActionsDir = "\(inferredRoot)/Contents/Resources/QuickActions"
+    let xmlSafeHome = xmlEscape(cleanHomePath)
     if let items = try? fm.contentsOfDirectory(atPath: repoServicesDir) {
         for item in items where item.hasSuffix(".workflow") {
             let srcWf = "\(repoServicesDir)/\(item)"
@@ -3050,7 +3206,7 @@ func runBootstrapCommand(args: [String]) {
             if (try? fm.copyItem(atPath: srcWf, toPath: dstWf)) != nil {
                 let wflowDoc = "\(dstWf)/Contents/document.wflow"
                 if let xml = try? String(contentsOfFile: wflowDoc, encoding: .utf8) {
-                    let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+                    let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: xmlSafeHome)
                     try? rendered.write(toFile: wflowDoc, atomically: true, encoding: .utf8)
                 }
                 quickActionsInstalled += 1
@@ -3067,7 +3223,7 @@ func runBootstrapCommand(args: [String]) {
             try? fm.createDirectory(atPath: dstContents, withIntermediateDirectories: true)
             try? fm.copyItem(atPath: infoXml, toPath: "\(dstContents)/Info.plist")
             if let xml = try? String(contentsOfFile: docXml, encoding: .utf8) {
-                let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+                let rendered = xml.replacingOccurrences(of: "{{HOME}}", with: xmlSafeHome)
                 try? rendered.write(toFile: "\(dstContents)/document.wflow", atomically: true, encoding: .utf8)
             }
             quickActionsInstalled += 1
@@ -3083,28 +3239,57 @@ func runBootstrapCommand(args: [String]) {
         pbs.waitUntilExit()
     }
 
-    // [3/5] Configure User-Wide Default Scope ($HOME + ~/Library/CloudStorage), Git, and Zsh
-    emitStep(3, "전체 사용자 영역 기본값($HOME + CloudStorage), Git NFC, Zsh 터미널 표준 설정 중...")
+    // [3/5] Configure User-Wide Default Scope ($HOME + CloudStorage + iCloud Drive), Git, and Login Shell
+    emitStep(3, "전체 사용자 영역 기본값($HOME + CloudStorage + iCloud Drive), Git NFC, 터미널 표준 설정 중...")
     let defaultPaths = defaultWatchPaths()
     saveConfig(WatcherConfig(watchPaths: defaultPaths, autoCleanZip: true))
     runGitGlobalConfig(key: "core.precomposeUnicode", value: "true")
     runGitGlobalConfig(key: "core.quotepath", value: "false")
 
+    let userShell = (ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh").lowercased()
     let zshrcPath = "\(cleanHomePath)/.zshrc"
-    var zshContent = (try? String(contentsOfFile: zshrcPath, encoding: .utf8)) ?? ""
-    var zshMutated = false
-    if !zshContent.contains("COMBINING_CHARS") {
-        if !zshContent.isEmpty && !zshContent.hasSuffix("\n") { zshContent += "\n" }
-        zshContent += "\n# GriveHangulGuard macOS Hangul NFD terminal rendering hygiene\nsetopt COMBINING_CHARS\n"
-        zshMutated = true
-    }
-    if !zshContent.contains(".local/bin") {
-        if !zshContent.hasSuffix("\n") { zshContent += "\n" }
-        zshContent += "export PATH=\"$HOME/.local/bin:$PATH\"\n"
-        zshMutated = true
-    }
-    if zshMutated {
-        try? zshContent.write(toFile: zshrcPath, atomically: true, encoding: .utf8)
+    if userShell.hasSuffix("/zsh") || fm.fileExists(atPath: zshrcPath) {
+        let canWriteZshrc: Bool = {
+            if fm.fileExists(atPath: zshrcPath) {
+                if isSymlinkPath(zshrcPath) && zshrcPath.withCString({ access($0, W_OK) != 0 }) {
+                    return false
+                }
+                return zshrcPath.withCString { access($0, W_OK) == 0 }
+            }
+            return isDirectoryWritable(cleanHomePath)
+        }()
+        if canWriteZshrc {
+            var zshContent = (try? String(contentsOfFile: zshrcPath, encoding: .utf8)) ?? ""
+            var zshMutated = false
+            if !zshContent.contains("COMBINING_CHARS") {
+                if !zshContent.isEmpty && !zshContent.hasSuffix("\n") { zshContent += "\n" }
+                zshContent += "\n# GriveHangulGuard macOS Hangul NFD terminal rendering hygiene\nsetopt COMBINING_CHARS\n"
+                zshMutated = true
+            }
+            if !zshContent.contains(".local/bin") {
+                if !zshContent.hasSuffix("\n") { zshContent += "\n" }
+                zshContent += "export PATH=\"$HOME/.local/bin:$PATH\"\n"
+                zshMutated = true
+            }
+            if zshMutated {
+                try? zshContent.write(toFile: zshrcPath, atomically: true, encoding: .utf8)
+            }
+        }
+    } else if userShell.hasSuffix("/bash") {
+        let bashProfile = fm.fileExists(atPath: "\(cleanHomePath)/.bash_profile")
+            ? "\(cleanHomePath)/.bash_profile"
+            : "\(cleanHomePath)/.bashrc"
+        let canWriteBash = fm.fileExists(atPath: bashProfile)
+            ? bashProfile.withCString { access($0, W_OK) == 0 }
+            : isDirectoryWritable(cleanHomePath)
+        if canWriteBash {
+            var bashContent = (try? String(contentsOfFile: bashProfile, encoding: .utf8)) ?? ""
+            if !bashContent.contains(".local/bin") {
+                if !bashContent.isEmpty && !bashContent.hasSuffix("\n") { bashContent += "\n" }
+                bashContent += "\n# GriveHangulGuard CLI PATH\nexport PATH=\"$HOME/.local/bin:$PATH\"\n"
+                try? bashContent.write(toFile: bashProfile, atomically: true, encoding: .utf8)
+            }
+        }
     }
 
     // [4/5] Bootstrap or Respawn LaunchAgent Daemon for Future Real-Time NFC Protection
@@ -3121,7 +3306,7 @@ func runBootstrapCommand(args: [String]) {
             break
         }
     }
-    let renderedPlist = rawPlistTemplate.replacingOccurrences(of: "{{HOME}}", with: cleanHomePath)
+    let renderedPlist = rawPlistTemplate.replacingOccurrences(of: "{{HOME}}", with: xmlSafeHome)
     let launchAgentsDir = "\(homeLibraryPath)/LaunchAgents"
     let plistTarget = "\(launchAgentsDir)/\(launchAgentLabel).plist"
 
@@ -3226,6 +3411,95 @@ func runBootstrapCommand(args: [String]) {
     }
 }
 
+// MARK: - Subcommand: Self-Contained Native Uninstaller (Zero External Script Dependency)
+
+func runUninstallCommand(args: [String]) {
+    let purgeData = args.contains("--purge-data") || args.contains("--all")
+    let skipLaunchctl = args.contains("--skip-launchctl")
+    let jsonOut = args.contains("--json")
+
+    let uid = getuid()
+    let legacyLabel = "com.coos.korean-nfc-normalizer"
+    let launchAgentsDir = "\(homeLibraryPath)/LaunchAgents"
+    let plistPath = "\(launchAgentsDir)/\(launchAgentLabel).plist"
+    let legacyPlistPath = "\(launchAgentsDir)/\(legacyLabel).plist"
+
+    if !isCustomHomeOverride && !skipLaunchctl {
+        for (lbl, pPath) in [(launchAgentLabel, plistPath), (legacyLabel, legacyPlistPath)] {
+            let bootout = Process()
+            bootout.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            bootout.arguments = ["bootout", "gui/\(uid)/\(lbl)"]
+            bootout.standardOutput = FileHandle.nullDevice
+            bootout.standardError = FileHandle.nullDevice
+            try? bootout.run()
+            bootout.waitUntilExit()
+
+            if fm.fileExists(atPath: pPath) {
+                let unload = Process()
+                unload.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+                unload.arguments = ["unload", pPath]
+                unload.standardOutput = FileHandle.nullDevice
+                unload.standardError = FileHandle.nullDevice
+                try? unload.run()
+                unload.waitUntilExit()
+            }
+        }
+    }
+    try? fm.removeItem(atPath: plistPath)
+    try? fm.removeItem(atPath: legacyPlistPath)
+
+    let servicesDir = "\(homeLibraryPath)/Services"
+    for wf in ["윈도우 호환 압축 (ZIP).workflow", "한글 자모 결합 (NFC 변환).workflow"] {
+        try? fm.removeItem(atPath: "\(servicesDir)/\(wf)")
+    }
+    if !isCustomHomeOverride {
+        let pbs = Process()
+        pbs.executableURL = URL(fileURLWithPath: "/System/Library/CoreServices/pbs")
+        pbs.arguments = ["-update"]
+        pbs.standardOutput = FileHandle.nullDevice
+        pbs.standardError = FileHandle.nullDevice
+        try? pbs.run()
+        pbs.waitUntilExit()
+    }
+
+    let localBin = "\(cleanHomePath)/.local/bin"
+    let allLinks = ["winzip", "fix-korean-jamo", "nfc-watcher", "grive-scan", "grive-ai-audit", "grive-nfc-text", "hangulguard-ingress"]
+    var removedLinks = 0
+    for linkName in allLinks {
+        let lp = "\(localBin)/\(linkName)"
+        if posixLstat(lp) != nil {
+            if lp.withCString({ unlink($0) }) == 0 {
+                removedLinks += 1
+            }
+        }
+    }
+
+    let targetBinDir = "\(cleanHomePath)/.local/bin/finder-tools"
+    try? fm.removeItem(atPath: targetBinDir)
+
+    if purgeData {
+        try? fm.removeItem(atPath: stateDirURL.path)
+        try? fm.removeItem(atPath: configDirURL.path)
+    }
+
+    let receipt: [String: Any] = [
+        "schema": "grive-hangul-guard.uninstall.v1",
+        "engine_version": ENGINE_VERSION,
+        "purged_data": purgeData,
+        "removed_cli_links": removedLinks,
+        "plist_removed": !fm.fileExists(atPath: plistPath),
+        "binaries_removed": !fm.fileExists(atPath: targetBinDir)
+    ]
+    if jsonOut {
+        if let d = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
+           let s = String(data: d, encoding: .utf8) {
+            print(s)
+        }
+    } else {
+        print("✅ Grive한글가드 시스템 등록 해제 및 제거 완료 (CLI 링크 \(removedLinks)종 제거, 데이터 삭제=\(purgeData))")
+    }
+}
+
 // MARK: - Entry Point Router (Multi-call Binary Support)
 
 func main() {
@@ -3267,6 +3541,8 @@ func main() {
         runDaemonCommand()
     case "bootstrap", "--bootstrap":
         runBootstrapCommand(args: remainingArgs)
+    case "uninstall", "--uninstall":
+        runUninstallCommand(args: remainingArgs)
     case "check-permissions", "--check-permissions", "permissions":
         runCheckPermissionsCommand(args: remainingArgs)
     case "fix", "--fix":

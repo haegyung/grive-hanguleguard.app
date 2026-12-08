@@ -243,7 +243,7 @@ grive-hanguleguard.app/
 │   ├── storytelling_film.html                 # 8편 인터랙티브 스토리텔링 필름
 │   └── assets/                                # GitHub README 라이트·다크 적응형 SVG 시각 스테이지 (6종)
 ├── tests/
-│   ├── hermetic_subcutaneous_simulation.py    # 14/14 Acts · 13/13 Invariants 밀폐 시뮬레이션 (Direct + MAS)
+│   ├── hermetic_subcutaneous_simulation.py    # 15/15 Acts · 14/14 Invariants 밀폐 시뮬레이션 (Direct + MAS + 범용 환경)
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·5대 오픈웨이트 모델 재현 스위트
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 실측 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)

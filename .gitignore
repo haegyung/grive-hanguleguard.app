@@ -11,3 +11,6 @@ __pycache__/
 *.pyc
 .cog/
 AGENTS.md
+appstore/profiles/*.provisionprofile
+appstore/*.xcodeproj/xcuserdata/
+appstore/*.xcodeproj/project.xcworkspace/xcuserdata/

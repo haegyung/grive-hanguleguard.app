@@ -208,12 +208,21 @@ make all && make sim && make verify-report && make audit
 grive-hanguleguard.app/
 ├── README.md                                  # 프로젝트 아키텍처·실측·인터페이스 종합 문서 (v2.2.0)
 ├── CITATION.cff                               # 학술 인용 메타데이터 (GitHub Cite this repository 연동)
-├── Makefile                                   # icon / build / app / sim / verify-report / audit / test / install
+├── Makefile                                   # icon / build / app / mas / sim / verify-report / audit / test / install
 ├── install.sh / uninstall.sh                  # 권한 진단·부트스트래핑·초기 전수 수복 설치기 및 제거기
 ├── app/
-│   ├── build_app.sh                           # SwiftUI 앱 번들 + 내장 헬퍼·리소스 조립 및 Developer ID 서명
+│   ├── build_app.sh                           # Direct 에디션 SwiftUI 앱 번들 + 내장 헬퍼·Developer ID 서명
 │   ├── Resources/AppIcon.svg                  # gRive × HangulGuard 스위스 격자 벡터 아이콘 정본
-│   └── src/main.swift                         # 라이트·다크 적응형 SwiftUI 앱 & 첫 실행 온보딩 마법사
+│   ├── src/main.swift                         # Direct 에디션 SwiftUI 앱 & 첫 실행 온보딩 마법사
+│   └── src/MASSandboxApp.swift                # Mac App Store (MAS) 전용 100% App Sandbox 인프로세스 엔진
+├── appstore/
+│   ├── GriveHangulGuard.xcodeproj             # Xcode 2클릭 Archive & App Store Connect 배포 프로젝트
+│   ├── Info-MAS.plist                         # MAS 번들 메타데이터 (Developer Tools · 비암호화 수출 규정)
+│   ├── GriveHangulGuard-MAS.entitlements      # App Sandbox + Security-Scoped Bookmarks 최소 권한
+│   ├── PrivacyInfo.xcprivacy                  # Apple 필수 프라이버시 매니페스트 (Zero Tracking · ITMS-91053 대응)
+│   ├── APP_STORE_CONNECT_METADATA.md          # 국·영문 App Store Connect 등록 텍스트 & 심사관 안내문
+│   ├── MAS_RELEASE_GUIDE.md                   # Mac App Store 패키징 아키텍처 및 업로드 가이드
+│   └── screenshots/                           # 2880x1800 24-bit RGB(무알파) Retina 스크린샷 (국·영문 6종)
 ├── src/
 │   ├── nfc_watcher.swift                      # Darwin POSIX 데몬 · 구조적 ZIP · AI 감사/정화/매니페스트 엔진
 │   └── hangulguard_ingress.py                 # Zero-Dependency Python AI Ingress SDK & CLI
@@ -229,15 +238,18 @@ grive-hanguleguard.app/
 ├── docs/
 │   ├── AI_ENGINEERING_REPORT.md               # 논문 겸 AI 공학 실측 리포트 정본 (KO/EN Abstract · Exp 1–6)
 │   ├── MACOS_UNICODE_SYSTEMS_MANUAL.md        # macOS 커널·파일시스템 매뉴얼 및 SW 공학 대처 가이드
+│   ├── privacy_policy.html                    # 국·영문 개인정보 처리방침 (Zero Data Collection · On-Device)
 │   ├── brand_identity_kit.html                # gRive × xsDesignSystems 브랜드 아이덴티티 키트
 │   ├── storytelling_film.html                 # 8편 인터랙티브 스토리텔링 필름
 │   └── assets/                                # GitHub README 라이트·다크 적응형 SVG 시각 스테이지 (6종)
 ├── tests/
-│   ├── hermetic_subcutaneous_simulation.py    # 13/13 Acts · 12/12 Invariants 밀폐 시뮬레이션
+│   ├── hermetic_subcutaneous_simulation.py    # 14/14 Acts · 13/13 Invariants 밀폐 시뮬레이션 (Direct + MAS)
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·5대 오픈웨이트 모델 재현 스위트
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 실측 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)
 ├── scripts/
+│   ├── build_mas.sh                           # Universal(arm64+x86_64) MAS 앱 번들 및 서명 .pkg 빌더
+│   ├── generate_mas_screenshots.py            # 2880x1800 24-bit RGB Retina 스토어 스크린샷 생성기
 │   ├── generate_icns.py                       # AppIcon.svg -> Chrome Headless -> iconutil 변환기
 │   └── notarize_app.sh                        # Apple Developer ID 공증(notarytool) 및 스테이플링 자동화
 └── launchd/

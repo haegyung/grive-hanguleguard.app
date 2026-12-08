@@ -785,8 +785,113 @@ def act_12_post_install_permission_and_bootstrap(project_root: Path):
     ledger.record_invariant("I_post_install_permission_and_full_bootstrap", True)
 
 
+# ------------------------------------------------------------------------------
+# ACT 13: Mac App Store (MAS) Universal Sandbox Bundle, Privacy Manifest & Engine
+# ------------------------------------------------------------------------------
+def act_13_mas_appstore_sandbox_bundle_and_engine(project_root: Path):
+    import plistlib
+    import struct
+    import zipfile
+
+    print_header("ACT 13: Mac App Store (MAS) Universal 번들 · App Sandbox · PrivacyInfo · 인프로세스 엔진 단언")
+    mas_app = project_root / "dist" / "mas" / "GriveHangulGuard.app"
+    if not mas_app.exists():
+        res_build = run_cmd(["bash", str(project_root / "scripts" / "build_mas.sh")])
+        assert res_build.returncode == 0, f"MAS build failed: {res_build.stderr}\n{res_build.stdout}"
+
+    mas_bin = mas_app / "Contents" / "MacOS" / "GriveHangulGuard"
+    mas_plist_path = mas_app / "Contents" / "Info.plist"
+    mas_privacy_path = mas_app / "Contents" / "Resources" / "PrivacyInfo.xcprivacy"
+    assert mas_bin.exists() and mas_plist_path.exists() and mas_privacy_path.exists()
+
+    # 1. Verify Universal Binary (arm64 + x86_64)
+    lipo_res = run_cmd(["lipo", "-archs", str(mas_bin)])
+    assert lipo_res.returncode == 0
+    archs = set(lipo_res.stdout.strip().split())
+    assert {"arm64", "x86_64"}.issubset(archs), f"Universal binary missing archs: {archs}"
+
+    # 2. Verify Info.plist MAS keys & PrivacyInfo.xcprivacy
+    info_data = plistlib.loads(mas_plist_path.read_bytes())
+    assert info_data.get("CFBundleIdentifier") == "com.grive.hangulguard"
+    assert info_data.get("LSApplicationCategoryType") == "public.app-category.developer-tools"
+    assert info_data.get("ITSAppUsesNonExemptEncryption") is False
+
+    priv_data = plistlib.loads(mas_privacy_path.read_bytes())
+    assert priv_data.get("NSPrivacyTracking") is False
+    api_types = {item.get("NSPrivacyAccessedAPIType") for item in priv_data.get("NSPrivacyAccessedAPITypes", [])}
+    assert "NSPrivacyAccessedAPICategoryUserDefaults" in api_types
+    assert "NSPrivacyAccessedAPICategoryFileTimestamp" in api_types
+
+    # 3. Verify App Sandbox entitlements & zero forbidden non-MAS string symbols
+    ent_res = run_cmd(["codesign", "-d", "--entitlements", ":-", str(mas_app)])
+    assert ent_res.returncode == 0, ent_res.stderr
+    ent_data = plistlib.loads(ent_res.stdout.encode("utf-8"))
+    assert ent_data.get("com.apple.security.app-sandbox") is True
+    assert ent_data.get("com.apple.security.files.user-selected.read-write") is True
+    assert ent_data.get("com.apple.security.files.bookmarks.app-scope") is True
+    assert "com.apple.security.network.client" not in ent_data
+
+    str_res = run_cmd(["strings", str(mas_bin)])
+    for forbidden in ("launchctl", "LaunchAgents", "Privacy_AllFiles", "/bin/bash", "install.sh"):
+        assert forbidden not in str_res.stdout, f"Forbidden non-MAS symbol '{forbidden}' leaked into MAS binary!"
+
+    # 4. Verify 6 Retina 2880x1800 24-bit opaque RGB (color_type == 2) MAS screenshots
+    shots = list((project_root / "appstore" / "screenshots" / "ko").glob("*.png")) + \
+            list((project_root / "appstore" / "screenshots" / "en").glob("*.png"))
+    assert len(shots) == 6, f"Expected 6 MAS screenshots, found {len(shots)}"
+    for shot in shots:
+        raw = shot.read_bytes()
+        w, h, depth, ctype = struct.unpack(">IIBB", raw[16:26])
+        assert (w, h, depth, ctype) == (2880, 1800, 8, 2), f"Invalid MAS screenshot header {shot}: {(w, h, depth, ctype)}"
+
+    # 5. Execute compiled MAS binary (--mas-self-test) on a real NFD folder + NFD text + non-0x0800 ZIP
+    #    (Use an ad-hoc re-signed copy inside sandbox so macOS amfid allows local execution while keeping
+    #     dist/mas/GriveHangulGuard.app's Apple Distribution signature untouched)
+    exec_probe = ledger.sandbox_dir / "GriveHangulGuard_mas_exec_probe"
+    shutil.copy2(mas_bin, exec_probe)
+    run_cmd(["codesign", "--force", "-s", "-", str(exec_probe)])
+
+    mas_target = ledger.sandbox_dir / "act13_mas_vault_folder"
+    mas_target.mkdir(parents=True)
+    nfd_doc_name = unicodedata.normalize("NFD", "앱스토어_심사문서.md")
+    nfc_doc_name = unicodedata.normalize("NFC", "앱스토어_심사문서.md")
+    nfd_body = unicodedata.normalize("NFD", "한글 자모 분리 본문") + " ㅋㅋㅋ 수식 E=mc² 보존"
+    (mas_target / nfd_doc_name).write_text(nfd_body, encoding="utf-8")
+
+    zip_path = mas_target / unicodedata.normalize("NFD", "윈도우_전달패키지.zip")
+    nfc_zip_name = unicodedata.normalize("NFC", "윈도우_전달패키지.zip")
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("__MACOSX/._junk", b"junk")
+        zf.writestr(unicodedata.normalize("NFD", "내부보고서.txt"), "정상 본문 페이로드".encode("utf-8"))
+
+    res_mas = run_cmd(
+        [str(exec_probe), "--mas-self-test", str(mas_target)],
+        extra_env={"GRIVE_MAS_STATE_DIR": str(ledger.sandbox_dir / "act13_mas_state")},
+    )
+    assert res_mas.returncode == 0, f"MAS self-test failed: {res_mas.stderr}\n{res_mas.stdout}"
+    mas_receipt = json.loads(res_mas.stdout)
+    assert mas_receipt["passed"] is True
+    assert mas_receipt["post_audit_clean"] is True
+    assert mas_receipt["roundtrip_selftest_passed"] is True
+    assert mas_receipt["nfkc_immunity_preserved"] is True
+    assert mas_receipt["zips_patched_0x0800"] == 1
+
+    names_after = raw_disk_names(mas_target)
+    assert nfc_doc_name in names_after and nfd_doc_name not in names_after
+    assert nfc_zip_name in names_after
+    purified_text = (mas_target / nfc_doc_name).read_text(encoding="utf-8")
+    assert "ㅋㅋㅋ" in purified_text and "E=mc²" in purified_text
+    assert purified_text == unicodedata.normalize("NFC", nfd_body)
+
+    print("  ✔ [Universal & Sandbox] arm64 + x86_64 병합 · App Sandbox 3대 권한 · 비샌드박스 심볼 0건 검증")
+    print("  ✔ [Privacy & Store Kit] PrivacyInfo.xcprivacy · 스크린샷 6종(2880x1800 24-bit RGB 무알파) 규격 통과")
+    print("  ✔ [인프로세스 MAS 엔진] POSIX 파일명 NFC · 본문 Strict NFC(ㅋㅋㅋ/E=mc² 보존) · ZIP 0x0800 패치 통과")
+    ledger.record_act("ACT_13", "Mac App Store Universal Sandbox Bundle & Engine Verification", True)
+    ledger.record_invariant("I_mas_appstore_sandbox_and_store_kit_compliance", True)
+
+
 def emit_audit_receipt():
-    print_header("FINAL: 12-ACT HERMETIC AUDIT RECEIPT")
+    print_header("FINAL: 14-ACT HERMETIC AUDIT RECEIPT")
     total_acts = len(ledger.acts_executed)
     passed_acts = sum(1 for a in ledger.acts_executed if a["success"])
     total_inv = len(ledger.invariants_verified)
@@ -833,6 +938,7 @@ def main():
     act_10_live_fsevents_daemon(str(binary_path))
     act_11_user_wide_os_boundary_guard(str(binary_path))
     act_12_post_install_permission_and_bootstrap(project_root)
+    act_13_mas_appstore_sandbox_bundle_and_engine(project_root)
     emit_audit_receipt()
 
 

@@ -1,6 +1,9 @@
-.PHONY: all icon build app install uninstall test sim audit verify-report clean
+.PHONY: all icon build app mas install uninstall test sim audit verify-report clean
 
 all: build app
+
+mas:
+	@bash scripts/build_mas.sh
 
 icon:
 	@echo "🎨 AppIcon.svg -> Chrome Headless -> AppIcon.icns 생성 중..."

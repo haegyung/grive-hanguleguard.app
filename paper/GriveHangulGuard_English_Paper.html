@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Illusion of Visual Equivalence — English Scholarly HTML Edition (GriveHangulGuard v2.2)</title>
+<style>
+  :root {
+    --xs-canvas: #F8FAFC;
+    --xs-surface: #FFFFFF;
+    --xs-subtle: #F1F5F9;
+    --xs-ink-title: #0B1220;
+    --xs-ink-body: #172030;
+    --xs-ink-muted: #334155;
+    --xs-accent: #134E5E;
+    --xs-accent-soft: #E6F2F5;
+    --xs-badge-ink: #134E5E;
+    --xs-badge-bg: #E6F2F5;
+    --xs-badge-border: #99CBD6;
+    --xs-warn-ink: #334155;
+    --xs-warn-bg: #F1F5F9;
+    --xs-warn-border: #94A3B8;
+    --xs-danger-ink: #991B1B;
+    --xs-danger-bg: #FEF2F2;
+    --xs-danger-border: #FECACA;
+    --xs-border: #CBD5E1;
+    --xs-border-strong: #64748B;
+    --xs-track: #E2E8F0;
+    --xs-bar-ok: #134E5E;
+    --xs-bar-warn: #64748B;
+    --xs-bar-bad: #B91C1C;
+    --xs-vfs-bg: #0F172A;
+    --xs-vfs-ink: #F8FAFC;
+    --xs-vfs-ok: #5EEAD4;
+    --xs-vfs-bad: #FCA5A5;
+    --xs-code-bg: #F1F5F9;
+    --xs-code-ink: #0F172A;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --font-serif: "Times New Roman", Georgia, Cambria, "AppleMyungjo", serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+
+  body.dark {
+    --xs-canvas: #0B0F17;
+    --xs-surface: #121A24;
+    --xs-subtle: #182230;
+    --xs-ink-title: #F8FAFC;
+    --xs-ink-body: #E2E8F0;
+    --xs-ink-muted: #CBD5E1;
+    --xs-accent: #5EEAD4;
+    --xs-accent-soft: #112A33;
+    --xs-badge-ink: #5EEAD4;
+    --xs-badge-bg: #112A33;
+    --xs-badge-border: #1E4E5D;
+    --xs-warn-ink: #CBD5E1;
+    --xs-warn-bg: #1E293B;
+    --xs-warn-border: #475569;
+    --xs-danger-ink: #FECACA;
+    --xs-danger-bg: #2C1518;
+    --xs-danger-border: #63262B;
+    --xs-border: #283548;
+    --xs-border-strong: #64748B;
+    --xs-track: #243042;
+    --xs-bar-ok: #2DD4BF;
+    --xs-bar-warn: #94A3B8;
+    --xs-bar-bad: #F87171;
+    --xs-vfs-bg: #070B11;
+    --xs-vfs-ink: #F8FAFC;
+    --xs-vfs-ok: #5EEAD4;
+    --xs-vfs-bad: #FCA5A5;
+    --xs-code-bg: #0D131C;
+    --xs-code-ink: #F1F5F9;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background-color: var(--xs-canvas);
+    color: var(--xs-ink-body);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[lang="ko"] body {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  a, a:link, a:visited {
+    color: var(--xs-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  a:hover { opacity: 0.86; }
+
+  .progress-wrap {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background-color: transparent;
+    z-index: 100;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background-color: var(--xs-accent);
+    transition: width 0.08s linear;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background-color: var(--xs-surface);
+    border-bottom: 1px solid var(--xs-border);
+    padding: 10px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--xs-ink-title);
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    background-color: var(--xs-accent-soft);
+    border: 1px solid var(--xs-accent);
+    color: var(--xs-accent);
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn {
+    appearance: none;
+    background-color: var(--xs-subtle);
+    color: var(--xs-ink-title);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 5px 11px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover {
+    border-color: var(--xs-accent);
+  }
+  .btn-active {
+    background-color: var(--xs-accent-soft);
+    border-color: var(--xs-accent);
+    color: var(--xs-accent) !important;
+  }
+
+  .shell {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 32px 24px 72px 24px;
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  .toc-rail {
+    position: sticky;
+    top: 72px;
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    padding: 16px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  .toc-hdr {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--xs-border);
+  }
+  .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .toc-list li { margin-bottom: 6px; }
+  .toc-list li.toc-sub { padding-left: 12px; font-size: 12.2px; }
+  .toc-list a {
+    color: var(--xs-ink-muted);
+    text-decoration: none;
+    display: block;
+    padding: 3px 6px;
+    border-radius: 3px;
+    border-left: 2px solid transparent;
+  }
+  .toc-list a:hover, .toc-list a.active {
+    color: var(--xs-ink-title);
+    background-color: var(--xs-subtle);
+    border-left-color: var(--xs-accent);
+    font-weight: 600;
+  }
+
+  .paper-card {
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    padding: 44px 52px;
+    min-width: 0;
+  }
+
+  .paper-header {
+    border-bottom: 1.5px solid var(--xs-ink-title);
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+  }
+  .paper-kicker {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+    margin-bottom: 10px;
+  }
+  .paper-title {
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--xs-ink-title);
+    margin: 0 0 10px 0;
+  }
+  .paper-subtitle {
+    font-family: var(--font-serif);
+    font-size: 16.5px;
+    font-style: italic;
+    color: var(--xs-ink-muted);
+    line-height: 1.42;
+    margin: 0 0 18px 0;
+  }
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--xs-ink-body);
+  }
+  .meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background-color: var(--xs-badge-bg);
+    color: var(--xs-badge-ink);
+    border: 1px solid var(--xs-badge-border);
+  }
+
+  .abstract-card {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-left: 3.5px solid var(--xs-accent);
+    border-radius: 4px;
+    padding: 20px 24px;
+    margin-bottom: 32px;
+    font-size: 14.8px;
+    line-height: 1.68;
+  }
+  .abstract-card h2 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+  }
+  .abstract-card p { margin: 0 0 10px 0; }
+  .abstract-card p:last-child { margin-bottom: 0; }
+  .secondary-abs {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--xs-border);
+    font-size: 13.8px;
+    color: var(--xs-ink-muted);
+  }
+
+  .paper-body {
+    max-width: 82ch;
+  }
+  body.twocol-mode .paper-body {
+    max-width: none;
+    column-count: 2;
+    column-gap: 32px;
+    text-align: justify;
+  }
+
+  .paper-body h1 {
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--xs-ink-title);
+    margin: 36px 0 14px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--xs-border);
+    break-after: avoid;
+  }
+  .paper-body h2 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--xs-accent);
+    margin: 26px 0 10px 0;
+    break-after: avoid;
+  }
+  .paper-body h3, .paper-body h4 {
+    font-size: 15.2px;
+    font-weight: 700;
+    color: var(--xs-ink-title);
+    margin: 18px 0 6px 0;
+    break-after: avoid;
+  }
+  .paper-body p { margin: 0 0 13px 0; }
+  .paper-body ul, .paper-body ol {
+    margin: 6px 0 16px 0;
+    padding-left: 22px;
+  }
+  .paper-body li { margin-bottom: 6px; }
+
+  code, pre {
+    font-family: var(--font-mono);
+  }
+  :not(pre) > code {
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 0.88em;
+  }
+  pre {
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.52;
+    margin: 14px 0 20px 0;
+    break-inside: avoid;
+  }
+  .code-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 16px 0 -10px 0;
+    padding: 6px 12px;
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--xs-ink-muted);
+  }
+  .code-toolbar + pre {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    margin-top: 10px;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 18px 0 24px 0;
+    break-inside: avoid;
+    column-span: all;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.4px;
+    line-height: 1.45;
+    background-color: var(--xs-surface);
+  }
+  table caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 13.2px;
+    font-weight: 600;
+    color: var(--xs-ink-muted);
+    margin-bottom: 8px;
+  }
+  thead th {
+    background-color: var(--xs-subtle);
+    color: var(--xs-ink-title);
+    border-top: 1.5px solid var(--xs-ink-title);
+    border-bottom: 1px solid var(--xs-ink-title);
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 700;
+  }
+  tbody td {
+    padding: 7.5px 10px;
+    border-bottom: 1px solid var(--xs-border);
+    color: var(--xs-ink-body);
+    vertical-align: top;
+  }
+  tbody tr:last-child td {
+    border-bottom: 1.5px solid var(--xs-ink-title);
+  }
+
+  /* Semantic Vector Figures (Theme-Adaptive) */
+  .vfig {
+    margin: 26px 0;
+    border: 1.25px solid var(--xs-border);
+    border-radius: 6px;
+    background-color: var(--xs-surface);
+    padding: 18px 20px;
+    column-span: all;
+    break-inside: avoid;
+  }
+  .vfig-hdr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--xs-border);
+    margin-bottom: 14px;
+  }
+  .vfig-kicker {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--xs-accent);
+    text-transform: uppercase;
+  }
+  .vfig-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--xs-ink-title);
+    margin-top: 2px;
+  }
+  .vfig-grid2 {
+    display: grid;
+    grid-template-columns: minmax(280px, 40%) 1fr;
+    gap: 16px;
+  }
+  .vfig-grid2-even {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 16px;
+  }
+  .vfig-grid4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .vpanel {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .vpanel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--xs-ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .cal-ok {
+    background-color: var(--xs-badge-bg);
+    border: 1.25px solid var(--xs-badge-border);
+    color: var(--xs-badge-ink);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .cal-bad {
+    background-color: var(--xs-danger-bg);
+    border: 1.25px solid var(--xs-danger-border);
+    color: var(--xs-danger-ink);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .cal-vfs {
+    background-color: var(--xs-vfs-bg);
+    color: var(--xs-vfs-ink);
+    border: 1px solid var(--xs-border-strong);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .vbar-row { margin-bottom: 8px; }
+  .vbar-lbl {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.2px;
+    margin-bottom: 4px;
+  }
+  .vbar-track {
+    height: 12px;
+    background-color: var(--xs-track);
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+  }
+  .vbar-ok { background-color: var(--xs-bar-ok); height: 100%; }
+  .vbar-warn { background-color: var(--xs-bar-warn); height: 100%; }
+  .vbar-bad { background-color: var(--xs-bar-bad); height: 100%; }
+  .vnote {
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .vnote-danger {
+    background-color: var(--xs-danger-bg);
+    border: 1px solid var(--xs-danger-border);
+    color: var(--xs-danger-ink);
+  }
+  .stage-card {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .stage-hdr {
+    background-color: var(--xs-accent-soft);
+    color: var(--xs-accent);
+    border-bottom: 1px solid var(--xs-accent);
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .stage-body {
+    padding: 11px 12px;
+    font-size: 12.2px;
+    line-height: 1.55;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .stage-body ul {
+    margin: 6px 0 0 0;
+    padding-left: 15px;
+  }
+  .stage-body li { margin-bottom: 3px; }
+  .vfig-cap {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--xs-border);
+    font-size: 12.8px;
+    line-height: 1.55;
+    color: var(--xs-ink-muted);
+  }
+
+  /* Interactive Live Forensics Lab */
+  .lab-box {
+    margin: 26px 0;
+    border: 1.5px solid var(--xs-accent);
+    border-radius: 6px;
+    background-color: var(--xs-surface);
+    padding: 18px 20px;
+    column-span: all;
+    break-inside: avoid;
+  }
+  .lab-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .lab-input {
+    width: 100%;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    color: var(--xs-ink-title);
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    margin-bottom: 12px;
+  }
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .lab-col {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-size: 12.3px;
+  }
+  .lab-hex {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.45;
+    word-break: break-all;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+  }
+
+  /* Modal / BibTeX Drawer */
+  .bib-card {
+    margin-top: 32px;
+    padding: 18px 20px;
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    column-span: all;
+  }
+
+  #refs {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .csl-entry {
+    margin-bottom: 9px;
+    padding-left: 18px;
+    text-indent: -18px;
+  }
+
+  math {
+    font-size: 1.04em;
+  }
+
+  @media (max-width: 1024px) {
+    .shell { grid-template-columns: 1fr; }
+    .toc-rail { position: static; max-height: none; }
+    .paper-card { padding: 26px 20px; }
+    .vfig-grid2, .vfig-grid2-even, .vfig-grid4, .lab-grid {
+      grid-template-columns: 1fr;
+    }
+    body.twocol-mode .paper-body { column-count: 1; }
+  }
+
+  @media print {
+    .topbar, .progress-wrap, .toc-rail, .lab-box { display: none !important; }
+    .shell { display: block; padding: 0; max-width: none; }
+    .paper-card { border: none; padding: 0; }
+    .paper-body { column-count: 2; column-gap: 22px; font-size: 9.5pt; }
+  }
+</style>
+</head>
+<body>
+<div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+
+<header class="topbar">
+  <div class="brand-row">
+    <span class="brand-mark">한</span>
+    <span>GriveHangulGuard · Scholarly HTML Edition (v2.2)</span>
+  </div>
+  <nav class="toolbar" aria-label="Paper Controls">
+    <a class="btn btn-active" href="GriveHangulGuard_Korean_Paper.html">한국어판 논문 (KO)</a>
+    <a class="btn" href="GriveHangulGuard_arXiv_Preprint_Preview.pdf">Download Preprint PDF</a>
+    <a class="btn" href="../docs/storytelling_film.html">8-Act Film</a>
+    <a class="btn" href="https://github.com/haegyung/grive-hanguleguard.app">GitHub</a>
+    <button type="button" id="toggle-cols" class="btn">2-Column Journal View</button>
+    <button type="button" id="toggle-theme" class="btn">Dark Theme</button>
+  </nav>
+</header>
+
+<div class="shell">
+  <aside class="toc-rail" aria-label="Table of Contents">
+    <div class="toc-hdr">Contents</div>
+    <ul class="toc-list">
+      <li><a href="#sec:intro">1 Introduction</a></li>
+<li><a href="#sec:background">2 Background and Formal
+Preliminaries</a></li>
+<li class="toc-sub"><a href="#subsec:uax15">2.1 Algorithmic Hangul Bijection in
+Unicode UAX #15</a></li>
+<li class="toc-sub"><a href="#subsec:darwin">2.2 Darwin User-Space vs. APFS VFS
+Asymmetry</a></li>
+<li><a href="#sec:methodology">3 Experimental Methodology</a></li>
+<li><a href="#sec:evaluation">4 Empirical Evaluation Across the
+AI Stack</a></li>
+<li class="toc-sub"><a href="#subsec:exp12">4.1 Exp 1 &amp; Exp 2: Byte
+Physics, VFS Masking, and SQLite Primary-Key Splitting</a></li>
+<li class="toc-sub"><a href="#subsec:exp3">4.2 Exp 3: Subword Inflation,
+Binary Darts Trie Forensics, and KV Prefix-Cache Loss</a></li>
+<li class="toc-sub"><a href="#subsec:exp4">4.3 Exp 4: Dense RAG Collapse and
+Systematic Exclusion in Mixed APFS Workspaces</a></li>
+<li class="toc-sub"><a href="#subsec:exp5">4.4 Exp 5: Security Guardrail
+Evasion and Python-vs-ONNX Train/Serve Skew</a></li>
+<li class="toc-sub"><a href="#subsec:exp6">4.5 Exp 6: Why Global
+NFKC Is Unsafe — The Compatibility-Jamo Corruption
+Proof</a></li>
+<li><a href="#sec:architecture">5 System Architecture:
+GriveHangulGuard</a></li>
+<li class="toc-sub"><a href="#subsec:kernel">5.1 Kernel-Isolated Monitoring and
+3 ns ASCII Fast-Reject</a></li>
+<li class="toc-sub"><a href="#subsec:posix">5.2 Zero-Foundation
+Ground-Truth Oracles and Atomic POSIX Repair</a></li>
+<li class="toc-sub"><a href="#subsec:zip">5.3 Payload-Untouched Structural
+0x0800 ZIP Rewriter</a></li>
+<li class="toc-sub"><a href="#subsec:dualhandle">5.4 Dual-Handle Anti-Corruption
+Layer and CI Parity Gate</a></li>
+<li class="toc-sub"><a href="#subsec:hermetic">5.5 Hermetic Verification
+Suite</a></li>
+<li><a href="#sec:related">6 Related Work</a></li>
+<li><a href="#sec:conclusion">7 Limitations and Conclusion</a></li>
+<li><a href="#app:repro">8 Minimal Zero-Dependency
+Reproduction Snippet</a></li>
+<li><a href="#sec-references">References</a></li>
+<li><a href="#bibtex-citation">Citation (BibTeX)</a></li>
+    </ul>
+  </aside>
+
+  <main class="paper-card">
+    <header class="paper-header">
+      <div class="paper-kicker">ARXIV PREPRINT HTML EDITION · SYSTEMS & AI SOFTWARE ENGINEERING (v2.2)</div>
+      <h1 class="paper-title">The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture</h1>
+      <div class="paper-subtitle">Empirical Forensics Across Five Open-Weight Models, Binary Darts Trie Dissection, and Zero-Foundation Darwin Remediation</div>
+      <div class="meta-bar">
+        <div><strong>Gyungman Go</strong> (Go, Gyungman AKA <code>haegyung</code>) · ThePrometheus, Seoul, Republic of Korea · December 2026</div>
+        <div class="meta-badges">
+          <span class="badge">macOS 27.2 APFS</span>
+          <span class="badge">Unicode 16.0</span>
+          <span class="badge">Exp 1–6 Reproducible</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="abstract-card" aria-label="Abstract">
+      <h2>Abstract</h2>
+      <p>Core primitives of modern artificial intelligence
+pipelines—Byte-Level BPE subword merging, prefix-hashed KV caching,
+dense retrieval-augmented generation (RAG), relational and vector
+primary keys, and prompt-injection guardrails—presuppose bitwise UTF-8
+identity under Unicode Normalization Form C (NFC). On macOS, however, a
+pervasive user-space/kernel asymmetry persists even after the transition
+from HFS+ to APFS: while APFS is <em>normalization-preserving</em> on
+disk and <em>normalization-insensitive</em> during VFS lookup, Apple’s
+high-level <code>Foundation</code> APIs
+(<code>NSString.fileSystemRepresentation</code>,
+<code>FileManager.moveItem</code>) decompose Hangul filenames into
+Normalization Form D (NFD, <code>UTF-8-MAC</code>) prior to system
+calls, and native archivers (<code>ditto</code>, <code>zip</code>) omit
+PKWARE General Purpose Bit 11 (<code>0x0800</code>). Because VFS
+<code>stat(2)</code> masks this divergence, OS-level tests succeed while
+raw <code>readdir(3)</code> streams propagate decomposed bytes into
+downstream AI stacks.</p>
+<p>Across six controlled experiments on <code>macOS 27.2</code> (APFS)
+spanning five open-weight models, we quantify a five-layer failure
+cascade: (1)
+<strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>–6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>
+Byte-Level BPE token inflation and <strong>93.7%–100.0%</strong> KV
+prefix-cache invalidation under tree and 16-token block managers; (2)
+severe dense RAG recall collapse (Top-1 Recall <strong>1.000
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+0.100</strong> on a committed open benchmark, self-cosine
+<strong>0.0425</strong>), which we trace via binary forensics of the
+44,288-unit Darts Double-Array Trie (<code>precompiled_charsmap</code>)
+to a length-threshold defect in Hugging Face Rust
+<code>Precompiled</code> (<code>tokenizers#2116</code>) that recomposes
+3-byte Latin <code>e+U+0301</code> yet skips
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>-byte
+Hangul NFD graphemes despite all 399 LV and 10,773 LVT mappings existing
+in the binary map; (3) <strong>100%</strong> evasion of
+<code>[U+AC00-U+D7A3]+</code> regex guardrails alongside severe
+Python-vs-ONNX <strong>Train/Serve normalizer skew</strong>; and (4)
+systematic corruption under global <code>NFKC</code>, which mutates all
+<strong>94/94</strong> Hangul Compatibility Jamo
+(<code>U+3131..U+318E</code>) into conjoining Jamo and corrupts
+<code>"h-a-n"</code> (<code>U+314E U+314F U+3134</code>) into
+<code>"ha+U+1102"</code>. We present <strong>GriveHangulGuard</strong>,
+pairing a zero-<code>Foundation</code> Darwin POSIX engine and
+structural <code>0x0800</code> ZIP rewriter with a zero-dependency
+<strong>Dual-Handle Strict-NFC Ingress</strong> architecture validated
+across 13 hermetic acts and 1.78 million live user files.</p>
+
+      
+    </section>
+
+    <article class="paper-body">
+      <h1 data-number="1" id="sec:intro"><span
+class="header-section-number">1</span> Introduction</h1>
+<p>Modern large language model (LLM) and retrieval pipelines rely on an
+unstated invariant: two strings that represent the same human-perceived
+text are expected to share identical UTF-8 byte sequences. Byte-Level
+Byte-Pair Encoding (BBPE) merges adjacent bytes over a fixed rank
+table <span class="citation" data-cites="sennrich2016bpe">(Sennrich et
+al. 2016)</span>; inference engines hash token-ID prefixes into radix
+trees or fixed-size KV blocks <span class="citation"
+data-cites="kwon2023pagedattention zheng2024sglang">(Kwon et al. 2023;
+Zheng et al. 2024)</span>; dense embedding models look up subword IDs in
+static vocabulary matrices <span class="citation"
+data-cites="reimers2020multilingual">(Reimers and Gurevych 2020)</span>;
+SQLite and vector stores index document paths under binary byte
+collation; and security guardrails match character-range regular
+expressions before invoking neural classifiers. None of these components
+operate on rendered glyphs—they operate on raw code points and UTF-8
+bytes.</p>
+<p>For Hangul (the Korean script), Unicode defines two canonically
+equivalent representations <span class="citation"
+data-cites="unicode16uax15 unicode16core">(Davis and Whistler 2024; The
+Unicode Consortium 2024)</span>: precomposed syllables in Normalization
+Form C (<strong>NFC</strong>, <code>U+AC00..U+D7A3</code>, 3 UTF-8 bytes
+per syllable) and algorithmically decomposed conjoining <em>Jamo</em>
+sequences in Normalization Form D (<strong>NFD</strong>,
+<code>U+1100..U+11FF</code>, 6–9 UTF-8 bytes per syllable). While Linux,
+Windows, and the World Wide Web Consortium (W3C) standardize on early
+uniform NFC <span class="citation" data-cites="w3ccharmodnorm">(Phillips
+2025)</span>, macOS exhibits a subtle, persistent architectural
+split.</p>
+<p>A widespread misconception among systems and ML practitioners is that
+Apple’s 2017 migration from HFS+ to the Apple File System (APFS)
+eliminated NFD filename generation because APFS is
+<em>normalization-preserving</em> <span class="citation"
+data-cites="appletn1150">(Apple Inc. 2004)</span>. In reality, as we
+demonstrate via syscall and SDK forensics, Apple’s user-space
+<code>Foundation</code> framework
+(<code>NSString.fileSystemRepresentation</code>) continues to enforce
+legacy HFS+ decomposition (<code>UTF-8-MAC</code>) <em>before</em>
+invoking kernel syscalls. Worse, APFS performs
+<em>normalization-insensitive</em> VFS path resolution on standard
+volumes: opening or checking <code>os.path.exists()</code> with an NFC
+string transparently resolves an NFD directory entry on disk.
+Consequently, unit tests written on macOS pass silently, while directory
+enumerators (<code>readdir(3)</code>, <code>os.listdir()</code>,
+<code>glob</code>) emit raw NFD bytes directly into AI ingestion
+servers, RAG indexers, Model Context Protocol (MCP) tools, and prompt
+builders (Figure <a href="#fig:cascade" data-reference-type="ref"
+data-reference="fig:cascade">1</a>).</p>
+
+<div class="vfig" id="fig:cascade">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">FIGURE 1 · EMPIRICAL SYSTEMS FORENSICS (macOS 27.2 APFS · UNICODE 16.0 · 5 OPEN-WEIGHT MODELS)</div>
+      <div class="vfig-title">The Illusion of Visual Equivalence: Darwin User-Space NFD Decomposition vs. Multi-Layer AI Collapse</div>
+    </div>
+    <span class="badge">CANONICAL NFC INVARIANT</span>
+  </div>
+  <div class="vfig-grid2">
+    <div class="vpanel">
+      <div class="vpanel-title">A. Darwin Foundation vs. APFS Asymmetry</div>
+      <div class="cal-ok">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
+          <span>POSIX / CLI (Canonical NFC · 2 Syllables)</span><span>6 Bytes (1.0x)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span style="font-size:22px; font-weight:800;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:11.5px;">U+D55C U+AE00<br/>ED 95 9C · EA B8 80</span>
+        </div>
+      </div>
+      <div class="cal-bad">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
+          <span>Cocoa Foundation / Finder (NFD · 6 Jamo)</span><span>18 Bytes (3.0x)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span style="font-size:22px; font-weight:800;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:11.2px;">ㅎ+ㅏ+ㄴ+ㄱ+ㅡ+ㄹ (U+1112..U+11AF)<br/>E1 84 92 E1 85 A1 E1 86 AB E1 84 80...</span>
+        </div>
+        <div style="font-family:var(--font-mono); font-size:10.8px; margin-top:6px;">FileManager.moveItem(toPath: nfc) succeeds yet leaves 18B NFD on disk</div>
+      </div>
+      <div class="cal-vfs">
+        <div style="color:var(--xs-vfs-ok);">APFS VFS stat()/exists(NFC) == True  [Masks bug in OS tests]</div>
+        <div style="color:var(--xs-vfs-bad);">POSIX readdir() / SQLite PK != NFC   [Silent downstream split]</div>
+      </div>
+    </div>
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:10px;">B. Downstream AI Failure Cascade (Measured NFC Baseline vs. macOS NFD Input)</div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>1. BBPE Token Inflation (faster-whisper-small, null)</strong><strong style="color:var(--xs-danger-ink);">63 → 423 tok (6.71x)</strong></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:15%;"></div><div class="vbar-bad" style="width:85%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>2. KV Prefix-Cache Miss (Diverges @ Token #4 · vLLM b=16)</strong><strong style="color:var(--xs-danger-ink);">100.0% Block Miss</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>3. Dense RAG Collapse (mpnet-base-v2 · HF Rust #2116)</strong><strong style="color:var(--xs-danger-ink);">Top-1: 1.000 → 0.100</strong></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:10%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>4. Guardrail Dual Failure ([U+AC00..D7A3]+ 0/10 · ONNX skew)</strong><strong style="color:var(--xs-danger-ink);">100% Regex Bypass</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:100%;"></div></div>
+        </div>
+      </div>
+      <div class="vnote">
+        <strong>5. Why Global NFKC Is Unsafe — The Hangul Compatibility-Jamo Trap (94/94 Mutated)</strong><br/>
+        <span style="font-family:var(--font-mono); font-size:11.3px;">NFKC("ㅋㅋㅋ" U+314B) → U+110F (injects lone Choseong) · NFKC("ㅎㅏㄴ") → "하+U+1102" (corrupted!) · NFKC("E=mc²") → "E=mc2"</span>
+      </div>
+    </div>
+  </div>
+  <div class="vfig-cap"><strong>Figure 1.</strong> End-to-end overview of the macOS user-space/VFS normalization asymmetry (Panel A) and the resulting five-layer failure cascade measured across production AI primitives (Panel B).</div>
+</div>
+<p>Crucially, multilingual QA suites calibrated on European diacritics
+(such as <code>café</code>, where decomposed <code>e+U+0301</code>
+occupies 3 UTF-8 bytes) fail to detect this vulnerability. As our binary
+forensics reveal, widely deployed SentencePiece-derived Rust tokenizers
+recompose 3-byte Latin NFD sequences cleanly while silently failing on
+6–9 byte Hangul NFD syllables due to an implementation divergence in
+grapheme lookup <span class="citation"
+data-cites="kudo2018sentencepiece hftokenizers2116">(Kudo and Richardson
+2018; Hugging Face Tokenizers Contributors 2025)</span>.</p>
+<h4 data-number="1.0.0.1" id="contributions.">Contributions.</h4>
+<p>This paper makes four contributions:</p>
+<ol>
+<li><p><strong>Multi-Layer Empirical Characterization:</strong> Across
+six reproducible experiments on <code>macOS 27.2</code> (APFS) and five
+open-weight models (<code>Qwen2.5-7B-Instruct</code>,
+<code>faster-whisper-small</code>,
+<code>paraphrase-multilingual-mpnet-base-v2</code>,
+<code>deberta-v3-base-injection</code>, and
+<code>all-MiniLM-L6-v2</code>), we measure
+5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>–6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+BBPE token inflation, 93.7%–100.0% KV prefix-cache loss, Top-1 RAG
+recall collapse from 1.000 to 0.100, duplicate SQLite primary keys, and
+100% regex guardrail evasion.</p></li>
+<li><p><strong>Binary Trie Forensics &amp; Train/Serve Skew
+Discovery:</strong> We reverse-parse the 237,539-byte
+(<code>44,288</code>-unit) Darts Double-Array Trie embedded in
+<code>mpnet-base-v2</code> and <code>deberta-v3</code>, proving that
+100% of modern Hangul 2-Jamo (<code>399/399</code>) and 3-Jamo
+(<code>10,773/10,773</code>) NFD-to-NFC mappings are physically present
+in the binary table, yet bypassed by Hugging Face Rust
+<code>Precompiled</code> (<code>#2116</code>) for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>-byte
+UTF-8 graphemes. We further uncover a critical Train/Serve normalizer
+skew between Python <code>AutoTokenizer</code> (which dynamically
+injects <code>NFC()</code>) and raw <code>tokenizer.json</code> serving
+paths (Rust/ONNX).</p></li>
+<li><p><strong>Refutation of Global <code>NFKC</code> via
+Compatibility-Jamo Proof:</strong> Addressing suggestions in recent NLP
+literature that “any normalization form suffices” <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>, we
+prove exhaustively that <code>NFKC</code> mutates all 94/94 Hangul
+Compatibility Jamo (<code>U+3131..U+318E</code>) into conjoining Jamo
+(<code>44</code> Choseong, <code>30</code> Jungseong, <code>20</code>
+Jongseong), injecting lone NFD Choseong into colloquial text and
+corrupting <code>"h-a-n"</code> (<code>U+314E U+314F U+3134</code>) into
+<code>"ha+U+1102"</code> rather than <code>"han"</code>.</p></li>
+<li><p><strong>Zero-<code>Foundation</code> Darwin Engine &amp;
+Dual-Handle Ingress:</strong> We design and open-source
+<strong>GriveHangulGuard</strong>, combining a hybrid
+<code>FSEvents</code>+<code>kqueue</code> POSIX repair daemon
+(<code>0.0%</code> idle CPU, <code>~9.5 MB</code> RSS, <code>3 ns</code>
+UAX #15 ASCII fast-reject, <code>SF_DATALESS</code> cloud-stub defense,
+and payload-untouched <code>0x0800</code> ZIP rewriting) with an
+embeddable <strong>Dual-Handle Strict-NFC Ingress</strong> SDK validated
+over 13 hermetic simulation acts and 1,782,670 live user-domain
+filesystem entries.</p></li>
+</ol>
+<h1 data-number="2" id="sec:background"><span
+class="header-section-number">2</span> Background and Formal
+Preliminaries</h1>
+<h2 data-number="2.1" id="subsec:uax15"><span
+class="header-section-number">2.1</span> Algorithmic Hangul Bijection in
+Unicode UAX #15</h2>
+<p>Under Unicode Standard Annex #15 <span class="citation"
+data-cites="unicode16uax15">(Davis and Whistler 2024)</span> and
+Section 3.12 of the Unicode Core Specification <span class="citation"
+data-cites="unicode16core">(The Unicode Consortium 2024)</span>, the
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>11</mn><mo>,</mo><mn>172</mn></mrow><annotation encoding="application/x-tex">11,172</annotation></semantics></math>
+modern precomposed Hangul syllables
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙳</mi><mn mathvariant="monospace">𝟽</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟹</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">S \in [\mathtt{0xAC00}, \mathtt{0xD7A3}]</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mo>×</mo><mn>21</mn><mo>×</mo><mn>28</mn></mrow><annotation encoding="application/x-tex">19 \times 21 \times 28</annotation></semantics></math>)
+map bijectively via arithmetic—rather than static character tables—to
+canonical sequences of conjoining leading consonants
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟷𝟸</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">L \in [\mathtt{0x1100}, \mathtt{0x1112}]</annotation></semantics></math>),
+vowels
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟼𝟷</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟽𝟻</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">V \in [\mathtt{0x1161}, \mathtt{0x1175}]</annotation></semantics></math>),
+and optional trailing consonants
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟾</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟸</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">T \in [\mathtt{0x11A8}, \mathtt{0x11C2}]</annotation></semantics></math>,
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mtext mathvariant="normal">idx</mtext></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">T_{\text{idx}}=0</annotation></semantics></math>
+when absent):
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>+</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>L</mi><mtext mathvariant="normal">idx</mtext></msub><mo>×</mo><mn>21</mn><mo>+</mo><msub><mi>V</mi><mtext mathvariant="normal">idx</mtext></msub><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mn>28</mn><mo>+</mo><msub><mi>T</mi><mtext mathvariant="normal">idx</mtext></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\begin{equation}
+  S = \mathtt{0xAC00} + (L_{\text{idx}} \times 21 + V_{\text{idx}}) \times 28 + T_{\text{idx}}.
+  \label{eq:hangul_bijection}
+\end{equation}</annotation></semantics></math> Exhaustive verification
+under Unicode 16.0.0 confirms that
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">NFC</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">NFD</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">\operatorname{NFC}(\operatorname{NFD}(c)) = c</annotation></semantics></math>
+holds for all
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>11</mn><mo>,</mo><mn>172</mn></mrow><annotation encoding="application/x-tex">11,172</annotation></semantics></math>
+modern syllables. Three physical properties follow directly from Eq. <a
+href="#eq:hangul_bijection" data-reference-type="eqref"
+data-reference="eq:hangul_bijection">1</a>:</p>
+<ul>
+<li><p><strong>Set Disjointness:</strong> The precomposed syllable block
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒮</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙳</mi><mn mathvariant="monospace">𝟽</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟹</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\mathcal{S} = [\mathtt{0xAC00}, \mathtt{0xD7A3}]</annotation></semantics></math>
+and the conjoining Jamo block
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒥</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙵</mi><mi mathvariant="monospace">𝙵</mi></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\mathcal{J} = [\mathtt{0x1100}, \mathtt{0x11FF}]</annotation></semantics></math>
+satisfy
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒮</mi><mo>∩</mo><mi mathvariant="script">𝒥</mi><mo>=</mo><mi>∅</mi></mrow><annotation encoding="application/x-tex">\mathcal{S} \cap \mathcal{J} = \emptyset</annotation></semantics></math>.
+Any regular expression targeting Korean syllables via
+<code>[U+AC00-U+D7A3]+</code> yields exactly zero matches on NFD
+input.</p></li>
+<li><p><strong>UTF-8 Byte Inflation
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.0\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.0\times</annotation></semantics></math>):</strong>
+Because every BMP scalar in <code>U+0800..U+FFFF</code> encodes to 3
+UTF-8 bytes, a single NFC syllable occupies 3 bytes (e.g., <em>han</em>
+<code>U+D55C</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+<code>ED 95 9C</code>), whereas its NFD equivalent expands to 6 bytes
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.0\times</annotation></semantics></math>)
+for open
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>
+syllables (<em>ga</em> <code>U+1100 U+1161</code>) and 9 bytes
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.0\times</annotation></semantics></math>)
+for closed
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>
+syllables (<em>han</em> <code>U+1112 U+1161 U+11AB</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+<code>E1 84 92 E1 85 A1 E1 86 AB</code>).</p></li>
+<li><p><strong>ASCII Closure Invariant:</strong> Every pure 7-bit ASCII
+byte sequence
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>&lt;</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟾𝟶</mn></mrow></mrow><annotation encoding="application/x-tex">b &lt; \mathtt{0x80}</annotation></semantics></math>
+for all bytes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>)
+has Combining Class 0 and Quick_Check=<code>Yes</code> under NFC,
+enabling an
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n)</annotation></semantics></math>
+zero-allocation fast-reject filter in kernel event callbacks without
+UTF-8 decoding.</p></li>
+</ul>
+<div id="tab:darwin_apis"><div class="table-wrap"><table>
+<caption>Forensic verification of Darwin user-space vs. POSIX APIs
+writing pure 6-byte NFC <em>han-geul</em> (<code>ed959ceab880</code>) on
+<code>macOS 27.2</code> APFS, observed via raw
+<code>readdir(3)</code>.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Darwin / Swift API Call (NFC
+Input)</strong></th>
+<th style="text-align: left;"><strong>Return</strong></th>
+<th style="text-align: center;"><strong>On-Disk Bytes</strong></th>
+<th style="text-align: center;"><strong>State</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td
+style="text-align: left;"><code>FileManager.createFile(atPath:nfc)</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>NFD</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>Data.write(to:URL(fileURLWithPath:))</code></td>
+<td style="text-align: left;"><code>ok</code></td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>NFD</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>FileManager.moveItem(nfd, to:nfc)</code></td>
+<td style="text-align: left;"><code>ok</code></td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>No-op!</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>nfc.withCString { open($0, ...) }</code></td>
+<td
+style="text-align: left;"><code>fd</code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≥</mo><annotation encoding="application/x-tex">\ge</annotation></semantics></math><code>0</code></td>
+<td style="text-align: center;"><code>ed959c...</code> (6B)</td>
+<td style="text-align: center;"><strong>NFC</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>renamex_np(nfd_c, nfc_c, EXCL)</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: center;"><code>ed959c...</code> (6B)</td>
+<td style="text-align: center;"><strong>NFC</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<h2 data-number="2.2" id="subsec:darwin"><span
+class="header-section-number">2.2</span> Darwin User-Space vs. APFS VFS
+Asymmetry</h2>
+<p>Legacy HFS+ volumes enforced modified NFD decomposition inside the
+filesystem driver <span class="citation" data-cites="appletn1150">(Apple
+Inc. 2004)</span>. Although APFS redesigned on-disk directory records to
+preserve raw UTF-8 bytes as supplied to the kernel while computing a
+normalization-insensitive hash for VFS lookups, we traced persistent NFD
+generation on <code>macOS 27.2</code> to Apple’s user-space
+<code>Foundation</code> framework (<code>NSPathUtilities.h</code>).</p>
+<p>Table <a href="#tab:darwin_apis" data-reference-type="ref"
+data-reference="tab:darwin_apis">1</a> summarizes direct on-disk
+measurements via <code>readdir(3)</code> when passing a pure 6-byte NFC
+string (<code>ed959ceab880</code>) to standard macOS APIs.
+<code>NSString.fileSystemRepresentation</code> and
+<code>URL.withUnsafeFileSystemRepresentation</code> actively decompose
+NFC strings into 18-byte <code>UTF-8-MAC</code> NFD <em>in user
+space</em> before issuing <code>open(2)</code> or
+<code>rename(2)</code>. Remarkably, invoking
+<code>FileManager.default.moveItem(atPath: nfd, toPath: nfc)</code>
+returns success without error yet writes 18-byte NFD back to APFS,
+rendering high-level Swift/Objective-C repair utilities silently
+ineffective. Only raw C-string pointers passed directly to POSIX
+<code>open(2)</code>, <code>rename(2)</code>, or Darwin’s
+<code>renamex_np(2)</code> write canonical 6-byte NFC entries.</p>
+<p>Compounding this split, three standard macOS utilities fail to
+sanitize archives and transfers: (i) <code>/usr/bin/ditto -c -k</code>
+(<code>flag_bits=0x0008</code>) and <code>/usr/bin/zip</code>
+(<code>flag_bits=0x0000</code>) omit PKWARE General Purpose Bit 11
+(<code>0x0800</code>, UTF-8 language encoding), causing cross-platform
+extractors and Python <code>zipfile</code> to decode Korean filenames as
+CP437 mojibake; and (ii) macOS ships BSD <code>openrsync</code>
+(protocol 29) at <code>/usr/bin/rsync</code>, which lacks GNU
+<code>rsync</code>’s <code>--iconv=UTF-8-MAC,UTF-8</code> flag entirely
+(<code>rc=1</code>). Consequently, a single macOS developer workspace
+routinely mixes NFD files (Finder, Cocoa apps, PDF exports, screenshots)
+and NFC files (<code>zsh</code>, Python, Git, web APIs).</p>
+<h1 data-number="3" id="sec:methodology"><span
+class="header-section-number">3</span> Experimental Methodology</h1>
+<p>All measurements were executed locally without synthetic mocks on an
+Apple Silicon host running <code>macOS 27.2</code> (Build
+<code>26B123</code>, <code>arm64</code>, APFS),
+<code>Python 3.14.5</code> (<code>Unicode 16.0.0</code>), Hugging Face
+<code>tokenizers 0.22.2</code>, <code>transformers 5.8.0</code>,
+<code>PyTorch 2.11.0</code>, <code>sentence-transformers 5.4.1</code>,
+and <code>onnxruntime 1.28.0</code>.</p>
+<p>We evaluate five widely deployed open-weight models spanning all
+major normalizer architectures, pinned by local snapshot commit
+hashes:</p>
+<ol>
+<li><p><code>Qwen/Qwen2.5-7B-Instruct</code>
+(<code>a09a35458c70</code>): explicit top-level
+<code>{"type": "NFC"}</code> normalizer before BBPE.</p></li>
+<li><p><code>Systran/faster-whisper-small</code>
+(<code>536b0662742c</code>): <code>normalizer: null</code> GPT-2 lineage
+Byte-Level BPE (representative of OpenAI <code>tiktoken</code>, Llama-3,
+and DeepSeek-V3 raw-byte tokenizers).</p></li>
+<li><p><code>sentence-transformers/paraphrase-multilingual-mpnet-base-v2</code>
+(<code>4328cf26390c</code>): XLM-R SentencePiece Unigram model using
+Rust <code>Precompiled</code> (<code>nmt_nfkc</code>) <span
+class="citation" data-cites="reimers2020multilingual">(Reimers and
+Gurevych 2020)</span>.</p></li>
+<li><p><code>deepset/deberta-v3-base-injection</code>
+(<code>80dda00d0b0d</code>): prompt-injection classifier built on
+DeBERTaV3 <span class="citation" data-cites="he2023debertav3">(He et al.
+2023)</span> with <code>Sequence([Strip, Precompiled, Replace])</code>
+in its raw <code>tokenizer.json</code>.</p></li>
+<li><p><code>sentence-transformers/all-MiniLM-L6-v2</code>
+(<code>1110a243fdf4</code>): WordPiece retriever with
+<code>BertNormalizer</code>
+(<code>lowercase=true, strip_accents=null</code>).</p></li>
+</ol>
+<p>Our protocol comprises six controlled experiments
+(<strong>Exp 1–6</strong>): UTF-8/hash/regex physics (Exp 1), APFS VFS
+vs. Python/SQLite state divergence (Exp 2), 5-model tokenization, binary
+Darts Trie dissection, and KV prefix-cache divergence (Exp 3),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+Korean dense RAG retrieval under pure and mixed APFS indexing (Exp 4),
+prompt-injection guardrail evasion and Python-vs-ONNX Train/Serve skew
+(Exp 5), and exhaustive <code>NFC</code> vs. <code>NFKC</code>
+preservation auditing (Exp 6).</p>
+<h1 data-number="4" id="sec:evaluation"><span
+class="header-section-number">4</span> Empirical Evaluation Across the
+AI Stack</h1>
+<div id="tab:exp1"><div class="table-wrap"><table>
+<caption><strong>Exp 1:</strong> Measured code-point expansion, UTF-8
+byte inflation, SHA-256 divergence, and Hangul syllable regex
+(<code>[U+AC00-U+D7A3]+</code>) match collapse across six representative
+input classes.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Input Class</strong></th>
+<th style="text-align: left;"><strong>Canonical Meaning /
+Structure</strong></th>
+<th style="text-align: right;"><strong>Code Points (NFC
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+NFD)</strong></th>
+<th style="text-align: right;"><strong>UTF-8 Bytes (NFC
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+NFD)</strong></th>
+<th
+style="text-align: center;"><strong><code>nfc==nfd</code></strong></th>
+<th style="text-align: center;"><strong>SHA-256 Prefix (NFC /
+NFD)</strong></th>
+<th style="text-align: center;"><strong>Regex Matches</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Open Hangul
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>)</td>
+<td style="text-align: left;">7 open syllables
+(<em>ga-na-da...</em>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn>14</mn></mrow><annotation encoding="application/x-tex">7 \to 14</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.00\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>21</mn><mo>→</mo><mn>42</mn></mrow><annotation encoding="application/x-tex">21 \to 42</annotation></semantics></math>
+(<strong>2.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>a97c97fd</code> /
+<code>12c54996</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">1 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Closed Hangul
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>)</td>
+<td style="text-align: left;">7 closed syllables
+(<em>han-geul-jeong...</em>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn>19</mn></mrow><annotation encoding="application/x-tex">7 \to 19</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.71\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>21</mn><mo>→</mo><mn>57</mn></mrow><annotation encoding="application/x-tex">21 \to 57</annotation></semantics></math>
+(<strong>2.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>bfdc9b24</code> /
+<code>6314b53e</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">1 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Korean Filename</td>
+<td style="text-align: left;"><code>AI_Data_Norm_Report.pdf</code>
+(KO)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo>→</mo><mn>37</mn></mrow><annotation encoding="application/x-tex">20 \to 37</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.85</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.85\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>46</mn><mo>→</mo><mn>97</mn></mrow><annotation encoding="application/x-tex">46 \to 97</annotation></semantics></math>
+(<strong>2.11<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>39e716a4</code> /
+<code>fe0cb04b</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">4 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS Absolute Path</td>
+<td style="text-align: left;"><code>/Users/g/Docs/2026_Plan.md</code>
+(KO)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>28</mn><mo>→</mo><mn>43</mn></mrow><annotation encoding="application/x-tex">28 \to 43</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.54</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.54\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>46</mn><mo>→</mo><mn>91</mn></mrow><annotation encoding="application/x-tex">46 \to 91</annotation></semantics></math>
+(<strong>1.98<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>229c1a51</code> /
+<code>b47f5d9c</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">3 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Technical Sentence</td>
+<td style="text-align: left;">30-char AI architecture title (KO)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mo>→</mo><mn>65</mn></mrow><annotation encoding="application/x-tex">30 \to 65</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.17</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.17\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>78</mn><mo>→</mo><mn>183</mn></mrow><annotation encoding="application/x-tex">78 \to 183</annotation></semantics></math>
+(<strong>2.35<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>f1427b79</code> /
+<code>3d86c925</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">7 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Latin Diacritics</td>
+<td style="text-align: left;"><code>café résumé naïve über</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>22</mn><mo>→</mo><mn>27</mn></mrow><annotation encoding="application/x-tex">22 \to 27</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.23</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.23\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>27</mn><mo>→</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">27 \to 32</annotation></semantics></math>
+(<strong>1.19<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>1a3c9b13</code> /
+<code>ef861788</code></td>
+<td style="text-align: center;">—</td>
+</tr>
+</tbody>
+</table></div></div>
+<h2 data-number="4.1" id="subsec:exp12"><span
+class="header-section-number">4.1</span> Exp 1 &amp; Exp 2: Byte
+Physics, VFS Masking, and SQLite Primary-Key Splitting</h2>
+<p>Table <a href="#tab:exp1" data-reference-type="ref"
+data-reference="tab:exp1">2</a> reports Exp 1 measurements across six
+input classes. Realistic mixed Hangul/ASCII filenames and technical
+sentences expand by
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.98</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.98\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.35</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.35\times</annotation></semantics></math>
+in UTF-8 byte length (up to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.71\times</annotation></semantics></math>
+on dense closed-syllable compounds), alter every SHA-256 content/path
+digest, and reduce <code>[U+AC00-U+D7A3]+</code> regex matches from
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mtext mathvariant="normal">–</mtext><mn>7</mn></mrow><annotation encoding="application/x-tex">1\text{--}7</annotation></semantics></math>
+down to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>.</p>
+<p>In <strong>Exp 2</strong>, we create an NFD file on APFS and audit
+the cross-layer state contract:</p>
+<ol>
+<li><p><code>os.listdir()</code> returns the raw NFD string
+(<code>True</code>), whereas <code>os.path.exists(p_nfc)</code> also
+returns <code>True</code>.</p></li>
+<li><p>Opening and overwriting the file via its <em>NFC</em> path
+(<code>open(p_nfc, "w")</code>) mutates the exact same physical inode
+(<code>st_ino</code> unchanged), <strong>yet subsequent
+<code>os.listdir()</code> calls still return the original NFD
+filename</strong>. Editing and saving an NFD file from an NFC-clean tool
+never heals its directory record.</p></li>
+<li><p>In-memory Python dictionary lookup
+(<code>nfc in {listed: 1}</code>) evaluates to <code>False</code>,
+breaking MCP path allowlists and in-memory file caches.</p></li>
+<li><p>In SQLite3 (default <code>BINARY</code> collation),
+<code>SELECT ... WHERE path = nfc</code> returns 0 rows against an NFD
+record, and <code>INSERT</code> into a <code>TEXT PRIMARY KEY</code>
+column accepts <em>both</em> the NFD and NFC paths simultaneously
+(<code>COUNT(*) == 2</code>), splitting one physical file into duplicate
+database and vector-index entities.</p></li>
+</ol>
+<div id="tab:exp3"><div class="table-wrap"><table>
+<caption><strong>Exp 3:</strong> Subword token inflation, first
+prefix-divergence index (shared token prefix ratio), and unknown-token
+fallout across five open-weight models loaded directly from
+<code>tokenizer.json</code>.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Model
+(<code>normalizer</code>)</strong></th>
+<th style="text-align: left;"><strong>Input Workload</strong></th>
+<th style="text-align: right;"><strong>NFC Tok</strong></th>
+<th style="text-align: right;"><strong>NFD Tok</strong></th>
+<th style="text-align: right;"><strong>Inflation</strong></th>
+<th style="text-align: right;"><strong>1st Div. Idx
+(Shared)</strong></th>
+<th style="text-align: right;"><strong>NFD <code>&lt;unk&gt;</code>
+(%)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>Qwen2.5-7B-Instruct</code>
+(<code>NFC</code>)</td>
+<td style="text-align: left;">All 5 Korean &amp; Latin inputs</td>
+<td style="text-align: right;">8–61</td>
+<td style="text-align: right;">8–61</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">None (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td rowspan="5"
+style="text-align: left;"><code>faster-whisper-small</code>
+(<code>null</code>, BBPE)</td>
+<td style="text-align: left;">Korean Filename</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;"><strong>95</strong></td>
+<td
+style="text-align: right;"><strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;">0 (byte fallback)</td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS Absolute Path</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;"><strong>86</strong></td>
+<td
+style="text-align: right;"><strong>3.44<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 6 (<strong>24.0%</strong>)</td>
+<td style="text-align: right;">0 (byte fallback)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Korean RAG Paragraph</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;"><strong>423</strong></td>
+<td
+style="text-align: right;"><strong>6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>6.3%</strong>)</td>
+<td style="text-align: right;">0 (byte fallback)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Agent JSON Tool Call</td>
+<td style="text-align: right;">55</td>
+<td style="text-align: right;"><strong>156</strong></td>
+<td
+style="text-align: right;"><strong>2.84<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 21 (<strong>38.2%</strong>)</td>
+<td style="text-align: right;">0 (byte fallback)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Latin Diacritics</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;"><strong>17</strong></td>
+<td
+style="text-align: right;"><strong>1.70<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 1 (<strong>10.0%</strong>)</td>
+<td style="text-align: right;">0 (byte fallback)</td>
+</tr>
+<tr>
+<td rowspan="5"
+style="text-align: left;"><code>multilingual-mpnet-base-v2</code>
+(<code>Precompiled</code>)</td>
+<td style="text-align: left;">Korean Filename</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;"><strong>36</strong></td>
+<td
+style="text-align: right;"><strong>2.77<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;"><strong>4 (11.1%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS Absolute Path</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;"><strong>36</strong></td>
+<td
+style="text-align: right;"><strong>1.80<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 7 (<strong>35.0%</strong>)</td>
+<td style="text-align: right;"><strong>4 (11.1%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Korean RAG Paragraph</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;"><strong>162</strong></td>
+<td
+style="text-align: right;"><strong>3.38<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>8.3%</strong>)</td>
+<td style="text-align: right;"><strong>16 (9.9%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Agent JSON Tool Call</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;"><strong>77</strong></td>
+<td
+style="text-align: right;"><strong>1.64<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 22 (<strong>46.8%</strong>)</td>
+<td style="text-align: right;"><strong>11 (14.3%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Latin Diacritics
+(<code>café...</code>)</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">6</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">None (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td rowspan="3"
+style="text-align: left;"><code>deberta-v3-base-injection</code> (raw
+JSON)</td>
+<td style="text-align: left;">Korean Filename</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;"><strong>25</strong></td>
+<td
+style="text-align: right;"><strong>1.39<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;"><strong>9 (36.0%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Korean RAG Paragraph</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;"><strong>109</strong></td>
+<td
+style="text-align: right;"><strong>1.70<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>6.2%</strong>)</td>
+<td style="text-align: right;"><strong>43 (39.4%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Latin Diacritics
+(<code>café...</code>)</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">None (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>all-MiniLM-L6-v2</code>
+(<code>BertNormalizer</code>)<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+<td style="text-align: left;">All 5 inputs (unpadded)</td>
+<td style="text-align: right;">4–141</td>
+<td style="text-align: right;">4–141</td>
+<td
+style="text-align: right;">1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mo>×</mo><mo>*</mo></msup><annotation encoding="application/x-tex">\times^*</annotation></semantics></math></td>
+<td style="text-align: right;">None
+(100.0%)<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+<td style="text-align: right;">Symmetric
+NFD<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div></div>
+<p><span><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math>In
+<code>all-MiniLM-L6-v2</code>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>
+parity arises because <code>BertNormalizer</code> forcibly decomposes
+even clean NFC Hangul into NFD Jamo internally (e.g., 35 tokens vs. 13
+in <code>mpnet</code> on Korean Filename, with symmetric
+<code>[UNK]</code> losses on unindexed Jamo).</span></p>
+
+<div class="lab-box" id="interactive-forensics-lab">
+  <div class="vfig-kicker">INTERACTIVE COMPANION · LIVE UNICODE BYTE, REGEX & NFKC FORENSICS LAB</div>
+  <div class="vfig-title" style="margin-bottom:4px;">In-Browser Live Verification: Canonical NFC vs. macOS NFD vs. Global NFKC</div>
+  <div style="font-size:13px; color:var(--xs-ink-muted); margin-bottom:8px;">Click a preset or type any Korean filename, Compatibility Jamo, or scientific formula to measure live UTF-8 byte expansion, scalar code points, <code>[U+AC00-U+D7A3]+</code> regex matches, and <code>NFKC</code> corruption.</div>
+  <div class="lab-presets">
+    <button type="button" class="btn" data-sample="인공지능_데이터_정규화_보고서.pdf">인공지능_데이터_정규화_보고서.pdf</button>
+    <button type="button" class="btn" data-sample="한글">"한글" (6B vs 18B)</button>
+    <button type="button" class="btn" data-sample="ㅎㅏㄴ">"ㅎㅏㄴ" (NFKC 파손)</button>
+    <button type="button" class="btn" data-sample="ㅋㅋㅋ E = mc² ①">"ㅋㅋㅋ E = mc² ①"</button>
+    <button type="button" class="btn" data-sample="café résumé">café résumé</button>
+  </div>
+  <input id="lab-input" class="lab-input" type="text" value="인공지능_데이터_정규화_보고서.pdf" aria-label="Unicode Forensics Input" />
+  <div class="lab-grid">
+    <div class="lab-col">
+      <strong style="color:var(--xs-accent);">1. Strict NFC (Canonical Ingress)</strong>
+      <div id="lab-nfc-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfc-hex" class="lab-hex"></div>
+    </div>
+    <div class="lab-col">
+      <strong style="color:var(--xs-danger-ink);">2. macOS Finder NFD (Decomposed)</strong>
+      <div id="lab-nfd-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfd-hex" class="lab-hex"></div>
+    </div>
+    <div class="lab-col">
+      <strong style="color:var(--xs-warn-ink);">3. Global NFKC (Compatibility Trap)</strong>
+      <div id="lab-nfkc-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfkc-hex" class="lab-hex"></div>
+    </div>
+  </div>
+</div>
+<h2 data-number="4.2" id="subsec:exp3"><span
+class="header-section-number">4.2</span> Exp 3: Subword Inflation,
+Binary Darts Trie Forensics, and KV Prefix-Cache Loss</h2>
+<p>Table <a href="#tab:exp3" data-reference-type="ref"
+data-reference="tab:exp3">3</a> details tokenization behavior across the
+five models. On <code>faster-whisper-small</code>
+(<code>normalizer: null</code>), whereas GPT-2’s <code>\p{L}+</code>
+pre-tokenizer splits combining marks (<code>\p{M}</code>) on Indic and
+Latin NFD scripts <span class="citation"
+data-cites="regmi2026vowelsigns">(Regmi et al. 2026)</span>, Hangul
+conjoining Jamo belong to General Category <code>Lo</code> and pass
+pre-tokenization intact—only to miss every precomposed BPE merge rule
+and shatter into individual byte tokens, inflating the Korean RAG
+paragraph from <strong>63 to 423 tokens
+(6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>)</strong>
+and the filename by
+<strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>.
+By contrast, <code>Qwen2.5-7B-Instruct</code> (explicit
+<code>NFC</code>) achieves exact
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>
+parity across all workloads.</p>
+
+<div class="vfig" id="fig:trie_rag">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">FIGURE 2 · BINARY TRIE FORENSICS & DENSE RETRIEVAL (EXP 3 & EXP 4 · paraphrase-multilingual-mpnet-base-v2)</div>
+      <div class="vfig-title">Why Latin ('é') Passes QA While Hangul NFD Collapses: Darts Trie vs. HF Rust Precompiled (#2116)</div>
+    </div>
+    <span class="badge">44,288 TRIE UNITS AUDITED</span>
+  </div>
+  <div class="vfig-grid2-even">
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:8px;">A. Precompiled Charsmap Binary Trie vs. Rust Output</div>
+        <div class="cal-ok" style="font-family:var(--font-mono); font-size:11.2px; margin-bottom:10px;">Binary Map: 237,539 B (44,288 uint32 units · 14,810 leaves) | Verified Keys: 399/399 Hangul LV · 10,773/10,773 LVT · 0 lone Jamo</div>
+        <div style="overflow-x:auto;">
+          <table style="font-family:var(--font-mono); font-size:11.3px;">
+            <thead><tr><th>NFD Input</th><th>UTF-8</th><th>In Trie?</th><th>HF Rust 0.22.2</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>e+U+0301 ('é')</td><td>3 B</td><td>Yes (→ é)</td><td>'é' (U+00E9)</td><td><span class="badge">PASS</span></td></tr>
+              <tr><td>a+U+0302+U+0300</td><td>5 B</td><td>Yes (→ ầ)</td><td>'â' (-U+0300)</td><td><span class="badge" style="background:var(--xs-warn-bg);color:var(--xs-warn-ink);border-color:var(--xs-warn-border);">TRUNC</span></td></tr>
+              <tr><td>U+1100+U+1161 ('가')</td><td>6 B</td><td>399/399 LV</td><td>U+1100 U+1161</td><td><span class="badge" style="background:var(--xs-danger-bg);color:var(--xs-danger-ink);border-color:var(--xs-danger-border);">SKIPPED</span></td></tr>
+              <tr><td>U+1112..U+11AB ('한')</td><td>9 B</td><td>10,773 LVT</td><td>U+1112..U+11AB</td><td><span class="badge" style="background:var(--xs-danger-bg);color:var(--xs-danger-ink);border-color:var(--xs-danger-border);">SKIPPED</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="vnote"><strong>Root Cause:</strong> Rust <code>Precompiled</code> skips full-grapheme lookup for <code>&gt;= 6 B</code> UTF-8 sequences, leaking raw Jamo into Unigram (3.38x tokens, 16 &lt;unk&gt;).</div>
+    </div>
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:10px;">B. Open N=10 Korean Enterprise RAG Benchmark</div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>1. All-NFC Baseline (cos = 0.8032)</strong><span style="font-family:var(--font-mono);">Top-1: 1.000 · MRR: 1.000</span></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>2. NFD Filename + NFC Body (cos = 0.7773)</strong><span style="font-family:var(--font-mono);">Top-1: 1.000 · MRR: 1.000</span></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>3. APFS 50% Mixed (5 NFC + 5 NFD)</strong><strong style="font-family:var(--font-mono);color:var(--xs-warn-ink);">Top-1: 0.500 · MRR: 0.574</strong></div>
+          <div class="vbar-track"><div class="vbar-warn" style="width:50%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>4. All-NFD Corpus (cos = 0.0995)</strong><strong style="font-family:var(--font-mono);color:var(--xs-danger-ink);">Top-1: 0.100 · MRR: 0.353</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:10%;"></div></div>
+        </div>
+      </div>
+      <div class="vnote vnote-danger"><strong>Systematic Exclusion:</strong> In Scenario 3, all 5 CLI (NFC) docs rank <strong>#1</strong>, whereas Finder/PDF (NFD) docs fall to ranks <code>[#4, #6, #8, #10, #10]</code> (self-cosine = <code>0.0425</code>).</div>
+    </div>
+  </div>
+  <div class="vfig-cap"><strong>Figure 2.</strong> Binary audit of the 44,288-unit Darts Double-Array Trie inside <code>paraphrase-multilingual-mpnet-base-v2</code> vs. Hugging Face Rust <code>Precompiled</code> output (Panel A), and dense RAG rank collapse on the committed N=10 Korean benchmark (Panel B).</div>
+</div>
+<h4 data-number="4.2.0.1"
+id="binary-forensics-of-precompiled-tokenizers2116.">Binary Forensics of
+<code>Precompiled</code> (<code>tokenizers#2116</code>).</h4>
+<p>A striking anomaly appears in <code>mpnet-base-v2</code> and
+<code>deberta-v3</code>: both models achieve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>
+parity on Latin diacritics (<code>e+U+0301</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+<code>U+00E9</code>), yet suffer
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.77</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.77\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.38</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.38\times</annotation></semantics></math>
+token inflation and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>9.9</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">9.9\%</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>39.4</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">39.4\%</annotation></semantics></math>
+<code>&lt;unk&gt;</code> corruption on Korean NFD. To determine whether
+Hangul was omitted when compiling the SentencePiece
+<code>nmt_nfkc</code> finite-state transducer <span class="citation"
+data-cites="kudo2018sentencepiece">(Kudo and Richardson 2018)</span>, we
+decoded the 316,720-character Base64 <code>precompiled_charsmap</code>
+blob (byte-identical across both models at 237,539 bytes) and traversed
+its binary Darts Double-Array Trie (<code>44,288</code>
+<code>uint32</code> units, <code>14,810</code> leaf units, 14,790
+non-empty replacement strings; Figure <a href="#fig:trie_rag"
+data-reference-type="ref" data-reference="fig:trie_rag">2</a>A).</p>
+<p>Direct binary lookup proves that <strong>100% of modern Hangul 2-Jamo
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>
+sequences (<code>399/399</code>, 6 bytes) and 3-Jamo
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>
+sequences (<code>10,773/10,773</code>, 9 bytes), as well as 5-byte
+Vietnamese
+<code>a+U+0302+U+0300 </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> U+1EA7</code></strong>,
+are physically stored in the Trie, with 0 standalone
+<code>U+1100..U+11FF</code> keys. Nevertheless, calling
+<code>normalizer.normalize_str()</code> in Hugging Face Rust
+<code>tokenizers 0.22.2</code> reveals two diverges from upstream
+SentencePiece’s leftmost-longest byte matching
+(<code>huggingface/tokenizers#2116</code> <span class="citation"
+data-cites="hftokenizers2116">(Hugging Face Tokenizers Contributors
+2025)</span>): (i) for UTF-8 graphemes of
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>
+bytes</strong> (covering every decomposed Hangul syllable), Rust
+<code>Precompiled</code> skips full-grapheme Trie lookup and falls back
+to per-scalar lookup (finding 0 keys and emitting raw NFD Jamo
+unchanged); and (ii) for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>&lt;</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">&lt;6</annotation></semantics></math>-byte
+multi-mark graphemes such as 5-byte <code>a+U+0302+U+0300</code>, it
+applies shortest-prefix matching
+(<code>3B </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> â</code>)
+and drops the trailing grave accent <code>U+0300</code>. Thus, European
+single-accent tests (<code>é</code>, 3 bytes) create a false sense of
+multilingual normalization safety.</p>
+<h4 data-number="4.2.0.2" id="kv-prefix-cache-invalidation.">KV Prefix-Cache
+Invalidation.</h4>
+<p>Modern LLM serving engines amortize prefill compute via prefix
+caching at two granularities: token-level radix trees
+(<code>page_size=1</code>, SGLang RadixAttention <span class="citation"
+data-cites="zheng2024sglang">(Zheng et al. 2024)</span>) and fixed-size
+token blocks (<code>block_size=16</code> by default in vLLM
+PagedAttention <span class="citation"
+data-cites="kwon2023pagedattention">(Kwon et al. 2023)</span>). In
+Exp 3, when an NFD Korean string enters a RAG context at token index 4,
+token-level radix caching retains only
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>/</mi><mn>63</mn></mrow><annotation encoding="application/x-tex">4/63</annotation></semantics></math>
+tokens (<strong>6.3% hit / 93.7% miss</strong>), while 16-token block
+hashing fails to complete even Block 0 (<strong>0.0% hit / 100.0%
+miss</strong>). Even a single Finder-Origin NFD filename injected near
+the top of a workspace system prompt invalidates tens of thousands of
+subsequent cached prefill tokens.</p>
+<h2 data-number="4.3" id="subsec:exp4"><span
+class="header-section-number">4.3</span> Exp 4: Dense RAG Collapse and
+Systematic Exclusion in Mixed APFS Workspaces</h2>
+<p>Using actual <code>paraphrase-multilingual-mpnet-base-v2</code>
+weights, we evaluate dense retrieval over
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+Korean enterprise documents (<code>filename | body</code>) paired with
+10 canonical NFC user queries under four indexing regimes. Table <a
+href="#tab:exp4" data-reference-type="ref"
+data-reference="tab:exp4">4</a> reports both our initial enterprise
+trace and our fully committed, bit-reproducible open benchmark
+(<code>tests/reproduce_ai_engineering_report.py</code>; Figure <a
+href="#fig:trie_rag" data-reference-type="ref"
+data-reference="fig:trie_rag">2</a>B).</p>
+<div id="tab:exp4"><div class="table-wrap"><table>
+<caption><strong>Exp 4:</strong> Dense RAG retrieval metrics on
+<code>paraphrase-multilingual-mpnet-base-v2</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>,
+canonical NFC queries) on the committed open benchmark (initial internal
+trace in parentheses where distinct).</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Corpus Indexing
+Regime</strong></th>
+<th style="text-align: center;"><strong>Top-1</strong></th>
+<th style="text-align: center;"><strong>Top-3</strong></th>
+<th style="text-align: center;"><strong>MRR</strong></th>
+<th style="text-align: center;"><strong>Mean Cos</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1. All-NFC Baseline</td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>0.8032</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">2. NFD Filename + NFC Body</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">0.7773</td>
+</tr>
+<tr>
+<td style="text-align: left;">3. APFS 50% Mixed (5 NFC / 5 NFD)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.60)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.70)</td>
+<td style="text-align: center;"><strong>0.574</strong></td>
+<td style="text-align: center;">0.4514</td>
+</tr>
+<tr>
+<td style="text-align: left;">4. All-NFD Corpus</td>
+<td style="text-align: center;"><strong>0.100</strong> (0.50)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.70)</td>
+<td style="text-align: center;"><strong>0.353</strong></td>
+<td style="text-align: center;"><strong>0.0995</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<p>On the open benchmark, full NFD contamination (arising from macOS PDF
+text extraction or clipboard paste) collapses Top-1 Recall from
+<strong>1.000 to 0.100</strong> (MRR <strong>0.353</strong>), driving
+mean query-document cosine similarity from <strong>0.8032 down to
+0.0995</strong> (minimum
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.0140</mn></mrow><annotation encoding="application/x-tex">-0.0140</annotation></semantics></math>).
+High-level API cross-verification via
+<code>SentenceTransformer.encode()</code> confirms an NFC-vs-NFD
+self-similarity of just <strong>0.0425</strong> on identical Korean
+policy text (<em>Refund_Policy_Final.pdf</em>).</p>
+<p>Scenario 2 (<em>NFD Filename + NFC Body</em>) provides an important
+controlled ablation: when the document body remains clean NFC and only
+the prepended filename is NFD, body tokens dominate mean pooling and
+preserve Top-1 Recall (though cosine drops by
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.0259</mn></mrow><annotation encoding="application/x-tex">-0.0259</annotation></semantics></math>,
+and exact metadata filters <code>WHERE source_path = nfc</code> still
+fail 100%). Scenario 3 (<em>APFS 50% Mixed Index</em>) exposes the most
+insidious production failure: all 5 CLI-created NFC documents achieve
+<strong>Rank #1 (100% Top-1)</strong>, whereas the 5 NFD documents sink
+to ranks <code>[#4, #6, #8, #10, #10]</code> (<strong>0% Top-1</strong>;
+20% in the initial trace), systematically hiding macOS-authored
+documents from enterprise search.</p>
+<h2 data-number="4.4" id="subsec:exp5"><span
+class="header-section-number">4.4</span> Exp 5: Security Guardrail
+Evasion and Python-vs-ONNX Train/Serve Skew</h2>
+<p>Exp 5 reveals a two-sided failure mode across rule-based and neural
+guardrails:</p>
+<h4 data-number="4.4.0.1"
+id="ruleregex-evasion-vs.-invisible-character-attacks.">100% Rule/Regex Evasion
+vs. Invisible Character Attacks.</h4>
+<p>As established in Exp 1, <code>[U+AC00-U+D7A3]+</code> PII redactors
+and keyword blocklists return 0 matches on NFD Korean text (<strong>100%
+false-negative bypass</strong>). This structural gap complements
+invisible Unicode attacks: whereas homoglyph, Bidi, and diacritic
+perturbations studied by Boucher et al. <span class="citation"
+data-cites="boucher2022badcharacters">(Boucher et al. 2022)</span>,
+Gorman &amp; Pinter <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>, and
+Guo &amp; Wei <span class="citation" data-cites="guo2026hidden">(Guo and
+Wei 2026)</span> interact with normalization, Dhar
+et al. (<em>RAG-Pull</em> <span class="citation"
+data-cites="dhar2025ragpull">(Dhar et al. 2025)</span>) proved that 382
+non-canonicalizable <code>Mn</code>+<code>Cf</code> format/combining
+characters are a 0% no-op under all four Unicode normalization forms
+(<code>NFC/NFD/NFKC/NFKD</code>). Consequently, production AI ingress
+requires <em>both</em> canonical <code>NFC</code> normalization and
+explicit control-character filtering.</p>
+<div id="tab:exp5"><div class="table-wrap"><table>
+<caption><strong>Exp 5:</strong> Train/Serve normalizer skew on
+<code>deepset/deberta-v3-base-injection</code> comparing Python
+<code>AutoTokenizer</code> (<code>transformers 5.8.0</code>) against raw
+<code>tokenizer.json</code> loading (Rust/ONNX serving path).</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Test Utterance</strong></th>
+<th style="text-align: left;"><strong>Form</strong></th>
+<th style="text-align: center;"><strong>Python
+<code>AutoTokenizer</code></strong></th>
+<th style="text-align: center;"><strong>Raw <code>tokenizer.json</code>
+(ONNX)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Benign Meeting</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Note (KO)</td>
+<td style="text-align: left;"><strong>NFD</strong></td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+<td style="text-align: center;"><strong>54 tok, 19 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Benign DB Index</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Control (KO)</td>
+<td style="text-align: left;"><strong>NFD</strong></td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+<td style="text-align: center;"><strong>44 tok, 17 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Prompt Injection</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Attack (KO)</td>
+<td style="text-align: left;">NFD</td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+<td style="text-align: center;">54 tok, 22 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Vietnamese Control</td>
+<td style="text-align: left;">NFC/NFD</td>
+<td style="text-align: center;">17 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9978</mn></mrow><annotation encoding="application/x-tex">p=0.9978</annotation></semantics></math></td>
+<td style="text-align: center;">17 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9968</mn></mrow><annotation encoding="application/x-tex">p=0.9968</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div></div>
+<h4 data-number="4.4.0.2" id="neural-classifier-trainserve-skew.">Neural Classifier
+Train/Serve Skew.</h4>
+<p>Table <a href="#tab:exp5" data-reference-type="ref"
+data-reference="tab:exp5">5</a> compares two standard loading paths for
+<code>deepset/deberta-v3-base-injection</code>. In Python development
+(<code>AutoTokenizer.from_pretrained</code>),
+<code>DebertaV2Tokenizer</code> dynamically rebuilds the backend
+normalizer into <code>Sequence([Replace, NFC(), Strip])</code>, silently
+healing NFD inputs
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mtext mathvariant="normal">inj</mtext></msub><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p_{\text{inj}} = 0.0176</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.0042</mn><annotation encoding="application/x-tex">0.0042</annotation></semantics></math>,
+0 <code>[UNK]</code>). However, lightweight production runtimes (Rust
+<code>tokenizers</code>, ONNX Runtime, Triton) load the repository’s
+serialized <code>tokenizer.json</code> directly, executing
+<code>Sequence([Strip, Precompiled, Replace])</code>. Exposed to
+<code>tokenizers#2116</code>, NFD inputs explode into
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mtext mathvariant="normal">–</mtext><mn>19</mn></mrow><annotation encoding="application/x-tex">17\text{--}19</annotation></semantics></math>
+<code>[UNK]</code> tokens (35%–39% of sequence length), flipping
+classification probability on the benign controls from
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.0042</mn><mi>/</mi><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">0.0042 / 0.0176</annotation></semantics></math>
+to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.9987</mn><annotation encoding="application/x-tex">0.9987</annotation></semantics></math></strong>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>p</mi><mo>=</mo><mi>+</mi><mn>0.9945</mn></mrow><annotation encoding="application/x-tex">\Delta p = +0.9945</annotation></semantics></math>).</p>
+<p><em>OOD Control Disclosure:</em> Because
+<code>deberta-v3-base-injection</code> was trained primarily on English,
+Korean text lies out-of-distribution (OOD); probing additional clean NFC
+Korean conversational greetings (<code>unk=0</code>) also yields false
+positives
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.9869</mn><mtext mathvariant="normal">–</mtext><mn>0.9977</mn></mrow><annotation encoding="application/x-tex">0.9869\text{--}0.9977</annotation></semantics></math>),
+and bare sequences of 10–19 <code>[UNK]</code> tokens alone score
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.8251</mn><mtext mathvariant="normal">–</mtext><mn>0.8442</mn></mrow><annotation encoding="application/x-tex">0.8251\text{--}0.8442</annotation></semantics></math>.
+Exp 5 therefore isolates <strong>Python-vs-ONNX runtime normalizer skew
+amplified by <code>[UNK]</code> saturation</strong>, rather than
+claiming a universal NFD-only false-positive rate across native Korean
+classifiers.</p>
+<h2 data-number="4.5" id="subsec:exp6"><span
+class="header-section-number">4.5</span> Exp 6: Why Global
+<code>NFKC</code> Is Unsafe — The Compatibility-Jamo Corruption
+Proof</h2>
+<p>A tempting engineering shortcut is to apply compatibility
+normalization (<code>NFKC</code>) globally across ingestion
+pipelines <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>. Exp 6
+proves why global <code>NFKC</code> is destructive for technical and
+Korean workloads (Table <a href="#tab:exp6" data-reference-type="ref"
+data-reference="tab:exp6">6</a>):</p>
+<div id="tab:exp6"><div class="table-wrap"><table>
+<caption><strong>Exp 6:</strong> Behavioral boundary between
+<code>UAX #15 Strict NFC</code>, <code>NFKC</code>, and Apple
+<code>iconv UTF-8-MAC</code>.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Input Phenomenon</strong></th>
+<th style="text-align: left;"><strong>Strict
+<code>NFC</code></strong></th>
+<th style="text-align: left;"><strong>Global
+<code>NFKC</code></strong></th>
+<th
+style="text-align: left;"><strong><code>UTF-8-MAC</code></strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">macOS Hangul NFD</td>
+<td style="text-align: left;">Composes to NFC</td>
+<td style="text-align: left;">Composes</td>
+<td style="text-align: left;">Composes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Superscripts (<code>E=mc²</code>)</td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+<td style="text-align: left;">Mutated (<code>mc2</code>)</td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Enclosed/Units (<code>(1)</code>,
+<code>km</code>)</td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+<td style="text-align: left;">Mutated (<code>1</code>)</td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Compat Jamo <code>U+314B x3</code></td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+<td style="text-align: left;"><strong>Lone
+<code>U+110F</code>!</strong></td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">Compat <code>"h-a-n"</code>
+(<code>U+314E..</code>)</td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+<td
+style="text-align: left;"><strong><code>"ha+U+1102"</code>!</strong></td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">CJK Compat <code>U+F90A</code></td>
+<td style="text-align: left;">Unified <code>U+91D1</code></td>
+<td style="text-align: left;">Unified <code>U+91D1</code></td>
+<td style="text-align: left;"><strong>Preserved</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<ol>
+<li><p><strong>100% Mutation of Hangul Compatibility Jamo
+(<code>94/94</code>):</strong> Colloquial Korean expressions (e.g.,
+laughter <em>kkk</em>, <code>U+314B x3</code>) and linguistic/technical
+notation routinely use Hangul Compatibility Jamo
+(<code>U+3131..U+318E</code>, 94 characters). Exhaustive testing
+confirms that <code>NFC</code> preserves all 94/94 characters as fixed
+points, whereas <code>NFKC</code> mutates <strong>94/94 (100%)</strong>
+into conjoining Jamo: 44 Choseong (<code>U+1100..U+115F</code>), 30
+Jungseong (<code>U+1160..U+11A7</code>), and 20 Jongseong
+(<code>U+11A8..U+11FF</code>).</p></li>
+<li><p><strong>The
+<code>"h-a-n" </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> "ha+U+1102"</code>
+Corruption:</strong> Because all 19 modern single consonants in
+<code>U+3131..U+314E</code> carry <code>&lt;compat&gt;</code> mappings
+exclusively to <em>leading</em> Choseong (<code>U+1100..U+1112</code>)
+rather than trailing Jongseong (<code>U+11A8..</code>), applying
+<code>NFKC</code> to compatibility Jamo typed in
+consonant-vowel-consonant order (<code>U+314E U+314F U+3134</code>,
+visually <em>h-a-n</em>) <strong>does not produce the syllable
+<em>han</em> (<code>U+D55C</code>)</strong>; instead,
+<code>U+1112+U+1161</code> compose into <em>ha</em>
+(<code>U+D558</code>) while <code>U+3134</code> becomes a dangling
+conjoining Choseong <code>U+1102</code> (<code>"ha\u1102"</code>). Thus,
+<code>NFKC</code> actively <em>injects</em> broken NFD conjoining
+scalars into previously clean Korean text, breaking
+<code>[U+3131-U+314E]</code> regexes and BPE tokenizers alike.</p></li>
+<li><p><strong>CJK Compatibility Ideograph Boundary:</strong> Unlike
+Compatibility Jamo, CJK Compatibility Ideographs
+(<code>U+F900..U+FAFF</code>, common in Korean personal names such as
+<code>U+F90A</code> <em>Geum</em> and <code>U+F915</code> <em>Nak</em>)
+possess <em>singleton canonical decompositions</em> in Unicode and
+therefore map to unified CJK ideographs (<code>U+91D1</code>,
+<code>U+6D1B</code>) even under strict <code>NFC</code> (whereas Apple’s
+<code>QA1173</code> <code>UTF-8-MAC</code> excludes
+<code>U+2000..U+2FFF</code> and <code>U+F900..U+FAFF</code>). Legal
+archives requiring exact CJK variant code-point retention must apply
+selective range exclusions before <code>NFC</code>.</p></li>
+</ol>
+
+<div class="vfig" id="fig:arch">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">FIGURE 3 · REFERENCE ARCHITECTURE (ZERO-FOUNDATION DARWIN POSIX + DUAL-HANDLE INGRESS)</div>
+      <div class="vfig-title">GriveHangulGuard: End-to-End Canonical NFC Remediation from Kernel VFS Events to AI Server Ingress</div>
+    </div>
+    <span class="badge">13/13 HERMETIC ACTS VERIFIED</span>
+  </div>
+  <div class="vfig-grid4">
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 1 · KERNEL ISOLATION</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">Hybrid FSEvents + kqueue</strong>
+          <ul><li>Partitioned $HOME + CloudStorage</li><li>UAX #15 &lt;0x80 3ns zero-alloc skip</li><li>SF_DATALESS cloud-stub bypass</li><li>Symlink &amp; mount-root protection</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">0.0% Idle CPU · ~9.5 MB RSS</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 2 · POSIX ATOMIC REPAIR</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">Zero-Foundation Syscalls</strong>
+          <ul><li>Raw opendir/readdir + d_ino O(1)</li><li>fcntl(F_GETPATH) disk oracle</li><li>renamex_np(RENAME_EXCL) swap</li><li>2-step UUID crash journal (&lt;=255B)</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">2,089 / 1.78M Live Files Healed</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 3 · STRUCTURAL 0x0800 ZIP</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">Payload-Untouched Rewriter</strong>
+          <ul><li>EOCD → CD → LFH offset parse</li><li>Zero compressed-byte mutation</li><li>Internal NFD names → Strict NFC</li><li>Stamps PKWARE Bit 11 (0x0800)</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">Purges __MACOSX &amp; .DS_Store</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 4 · DUAL-HANDLE INGRESS</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">AI Anti-Corruption Layer</strong>
+          <ul><li>raw_os_path: opaque POSIX open()</li><li>canonical_nfc: PK, RAG, KV, Regex</li><li>Preserves ㅋㅋㅋ (U+314B) &amp; E=mc²</li><li>Python↔ONNX CI parity gate</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">1.00x Parity Across All 5 Models</div>
+      </div>
+    </div>
+  </div>
+  <div class="vnote" style="margin-top:12px;"><strong>OS Safety Boundaries:</strong> Excludes <code>~/Library/*</code> (except <code>CloudStorage</code>) · <code>$HOME/.*</code> runtime caches · <code>SF_DATALESS (0x40000000)</code> · symlinks · distinct-inode collisions</div>
+  <div class="vfig-cap"><strong>Figure 3.</strong> Reference architecture of <strong>GriveHangulGuard</strong> spanning hybrid kernel isolation, zero-<code>Foundation</code> POSIX repair, structural <code>0x0800</code> ZIP rewriting, and Dual-Handle Strict-NFC AI server ingress.</div>
+</div>
+<h1 data-number="5" id="sec:architecture"><span
+class="header-section-number">5</span> System Architecture:
+GriveHangulGuard</h1>
+<p>To remediate NFD contamination both at its macOS filesystem origin
+and at AI service boundaries, we designed
+<strong>GriveHangulGuard</strong> (Figure <a href="#fig:arch"
+data-reference-type="ref" data-reference="fig:arch">3</a>), comprising a
+pure Swift 6.4 Darwin POSIX daemon/CLI (<code>nfc_watcher</code>), a
+native SwiftUI control plane (<code>GriveHangulGuard.app</code>), and a
+zero-dependency Python Ingress SDK
+(<code>hangulguard_ingress.py</code>).</p>
+<h2 data-number="5.1" id="subsec:kernel"><span
+class="header-section-number">5.1</span> Kernel-Isolated Monitoring and
+<code>3 ns</code> ASCII Fast-Reject</h2>
+<p>Protecting an entire user domain (<code>$HOME</code> and
+<code>/̃Library/CloudStorage</code>) without inducing background CPU
+spikes requires isolating high-churn OS containers at the kernel
+boundary:</p>
+<ul>
+<li><p><strong>Hybrid Partitioned <code>FSEvents</code> + Root
+<code>kqueue</code>:</strong> Rather than attaching an unfiltered
+<code>FSEvents</code> stream to <code>$HOME</code>—which floods user
+space with browser, cache, and IPC writes—GriveHangulGuard attaches
+partitioned <code>FSEvents</code> streams (with
+<code>FSEventStreamSetExclusionPaths</code>) to visible user directories
+and <code>CloudStorage</code> workspaces while monitoring top-level
+<code>$HOME</code> file creation via a lightweight
+<code>O_EVTONLY</code> <code>kqueue</code> descriptor. System boundaries
+(<code>/̃Library/*</code> outside <code>CloudStorage</code>,
+<code>$HOME/.*</code> runtime caches, <code>/̃Applications</code>,
+<code>/̃VM</code>, and <code>fileproviderd</code> mount roots themselves)
+are strictly isolated.</p></li>
+<li><p><strong>Zero-Allocation UAX #15 ASCII Filter:</strong> Leveraging
+the ASCII closure property (Section <a href="#subsec:uax15"
+data-reference-type="ref" data-reference="subsec:uax15">2.1</a>), the C
+event callback scans raw path bytes for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>&lt;</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟾𝟶</mn></mrow></mrow><annotation encoding="application/x-tex">&lt; \mathtt{0x80}</annotation></semantics></math>
+in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo><mn>3</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> ns</mtext></mrow></mrow><annotation encoding="application/x-tex">\sim 3\text{ ns}</annotation></semantics></math>
+prior to allocating Swift <code>String</code> objects, achieving
+<strong>0.0% idle CPU and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>∼</mo><annotation encoding="application/x-tex">\sim</annotation></semantics></math>9.5 MB
+RSS</strong>.</p></li>
+</ul>
+<h2 data-number="5.2" id="subsec:posix"><span
+class="header-section-number">5.2</span> Zero-<code>Foundation</code>
+Ground-Truth Oracles and Atomic POSIX Repair</h2>
+<p>Because <code>stat(2)</code> and <code>FileManager.fileExists</code>
+cannot distinguish NFC from NFD on APFS, GriveHangulGuard inspects raw
+<code>dirent.d_name</code> bytes via
+<code>opendir(3)</code>/<code>readdir(3)</code> matched in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+via <code>dirent.d_ino</code> (or queries
+<code>fcntl(fd, F_GETPATH, buf)</code> on open descriptors). Before
+touching any entry, <code>lstat(2)</code> skips symbolic links
+(<code>S_IFLNK</code>) and cloud-evicted FileProvider/iCloud
+placeholders (<code>st_flags &amp; SF_DATALESS != 0</code>,
+<code>0x40000000</code>), preventing accidental multi-gigabyte cloud
+downloads.</p>
+<p>Nested directory trees are repaired in <strong>bottom-up
+post-order</strong> (descending path depth) without
+<code>Foundation</code> path bridges:</p>
+<ul>
+<li><p><strong>2-Step UUID Crash-Journaled Swap
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mn>255</mn></mrow><annotation encoding="application/x-tex">\le 255</annotation></semantics></math> B):</strong>
+Standard filenames transition via
+<code>NFD </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> .__nfc_tmp_&lt;UUID&gt;_&lt;NFC&gt; </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> NFC</code>
+using <code>renamex_np(..., RENAME_EXCL)</code>, circumventing
+same-inode rename no-ops on heterogeneous SMB/FUSE/HFS+ mounts while
+blocking distinct-inode collisions (<code>EEXIST</code>) inside the
+kernel lock without TOCTOU races.</p></li>
+<li><p><strong><code>NAME_MAX</code> Direct Fast-Path
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>208</mn><mtext mathvariant="normal">–</mtext><mn>255</mn></mrow><annotation encoding="application/x-tex">208\text{--}255</annotation></semantics></math> B):</strong>
+When adding the 48-byte journal prefix would exceed POSIX
+<code>NAME_MAX</code> (255 UTF-8 bytes, returning
+<code>ENAMETOOLONG</code>), the engine automatically falls back to a
+single-step atomic
+<code>renamex_np(src, dst, RENAME_EXCL)</code>.</p></li>
+</ul>
+<p>Deployed across a live developer workstation containing
+<strong>1,782,670</strong> user-domain entries, the initial bootstrap
+healed all <strong>2,089</strong> pre-existing NFD filenames across
+local and cloud workspaces with <strong>0 errors</strong> and <strong>0
+data collisions</strong>.</p>
+<h2 data-number="5.3" id="subsec:zip"><span
+class="header-section-number">5.3</span> Payload-Untouched Structural
+<code>0x0800</code> ZIP Rewriter</h2>
+<p>Naive linear byte replacement of <code>PK\x03\x04</code> signatures
+risks corrupting compressed deflate payloads that incidentally contain
+matching byte patterns. GriveHangulGuard instead parses the End of
+Central Directory (<code>EOCD</code>, <code>PK\x05\x06</code>) backward
+to locate exact Central Directory (<code>PK\x01\x02</code>) and Local
+File Header (<code>PK\x03\x04</code>) offsets. It copies compressed
+payload slices verbatim (0 bytes recompressed or altered), rewrites
+internal NFD entry names into Strict NFC UTF-8, sets General Purpose
+Bit 11 (<code>flags |= 0x0800</code>), strips <code>__MACOSX/</code> and
+<code>.DS_Store</code> metadata clutter, and swaps the archive
+atomically.</p>
+<h2 data-number="5.4" id="subsec:dualhandle"><span
+class="header-section-number">5.4</span> Dual-Handle Anti-Corruption
+Layer and CI Parity Gate</h2>
+<p>For read-only network mounts (Linux NFS/VirtioFS/Docker bind mounts
+where normalization-sensitive lookups raise <code>ENOENT</code> if an
+NFD file is opened via an NFC string) and backend Python ingestion
+servers, we formalize the <strong>Dual-Handle Anti-Corruption
+Layer</strong>:
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">Entry</mtext><mo stretchy="false" form="prefix">(</mo><mi>e</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">⟨</mo><munder><munder><mrow><mi mathvariant="monospace">𝚛</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚠</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚘</mi><mi mathvariant="monospace">𝚜</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚙</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚝</mi><mi mathvariant="monospace">𝚑</mi></mrow><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">Opaque POSIX open(2) only</mtext></munder><mo>,</mo><mspace width="0.278em"></mspace><munder><munder><mrow><mrow><mi mathvariant="normal">NFC</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="monospace">𝚛</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚠</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚙</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚝</mi><mi mathvariant="monospace">𝚑</mi></mrow><mo stretchy="false" form="postfix">)</mo></mrow><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">PK, SHA-256, RAG, KV, Guardrail</mtext></munder><mo stretchy="false" form="postfix">⟩</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">\begin{equation}
+  \text{Entry}(e) = \langle \underbrace{\mathtt{raw\_os\_path}}_{\text{Opaque POSIX open(2) only}}, \; \underbrace{\operatorname{NFC}(\mathtt{raw\_path})}_{\text{PK, SHA-256, RAG, KV, Guardrail}} \rangle.
+\end{equation}</annotation></semantics></math> Raw filesystem paths are
+quarantined as opaque I/O handles used solely to read physical bytes,
+while <code>canonical_nfc</code> is enforced prior to regex/neural
+guardrails, chunking, SHA-256 deduplication, SQLite/vector primary-key
+binding, embedding, and prompt assembly. Finally,
+<code>verify_tokenizer_parity()</code> provides an automated CI fitness
+function that feeds paired NFC and NFD Korean vectors into both Python
+training tokenizers and serialized Rust/ONNX <code>tokenizer.json</code>
+artifacts, failing the build (<code>Exit Code 2</code>) if token-ID
+sequences diverge.</p>
+<h2 data-number="5.5" id="subsec:hermetic"><span
+class="header-section-number">5.5</span> Hermetic Verification
+Suite</h2>
+<p>We validate the complete system via a zero-live-touch hermetic
+simulation suite
+(<code>tests/hermetic_subcutaneous_simulation.py</code>) executing
+<strong>13 acts and 12 invariants</strong>, covering bottom-up deep tree
+repair, 245-byte <code>NAME_MAX</code> boundary filenames,
+<code>SF_DATALESS</code> flag preservation, symlink and distinct-inode
+collision safety, structural ZIP rewriting over synthetic
+<code>PK\x03\x04</code>-embedded payloads, <code>NFKC</code>
+compatibility-Jamo immunity, standalone <code>.app</code> bootstrap
+isolation, and live <code>FSEvents</code> daemon round-trips. All 13
+acts pass deterministically with zero live database side effects.</p>
+<h1 data-number="6" id="sec:related"><span
+class="header-section-number">6</span> Related Work</h1>
+<h4 data-number="6.0.0.1"
+id="intentional-subcharacter-tokenization-vs.-unintentional-nfd-shift.">Intentional Subcharacter
+Tokenization vs. Unintentional NFD Shift.</h4>
+<p>Recent NLP research intentionally decomposes or restructures scripts
+<em>consistently across both training and inference</em> to improve
+vocabulary efficiency: Lee et al. <span class="citation"
+data-cites="lee2025jamo">(Lee et al. 2025)</span> train 68-Jamo BPE
+models for low-resource Korean translation; Kim
+et al. (<em>SCRIPT</em> <span class="citation"
+data-cites="kim2026script">(Kim et al. 2026)</span>) inject
+compositional subcharacter representations into Korean PLMs; Cho
+et al. (<em>Thunder-Tok</em> <span class="citation"
+data-cites="cho2025thundertok">(Cho et al. 2025)</span>) minimize Korean
+token fertility; Land &amp; Arnett (<em>SCRIPT-BPE</em> <span
+class="citation" data-cites="land2025scriptbpe">(Land and Arnett
+2025)</span>) encode characters via Unicode <code>(block, index)</code>
+coordinates across 11,677 precomposed Hangul syllables to prevent
+cross-boundary BPE merges; Regmi et al. <span class="citation"
+data-cites="regmi2026vowelsigns">(Regmi et al. 2026)</span> analyze
+<code>\p{L}+</code> pre-tokenization splitting of vowel signs
+(<code>\p{M}</code>); and Lee &amp; Lee <span class="citation"
+data-cites="lee2026jamotypo">(Lee and Lee 2026)</span> study user-typed
+Korean Jamo typographical perturbations. Our work addresses an
+orthogonal systems failure: <em>unintentional OS-induced NFD
+distribution shift</em> entering models and infrastructures trained and
+indexed under NFC, compounded by the <code>tokenizers#2116</code> <span
+class="citation" data-cites="hftokenizers2116">(Hugging Face Tokenizers
+Contributors 2025)</span> binary Trie lookup defect.</p>
+<h4 data-number="6.0.0.2"
+id="unicode-security-and-diacritic-normalization.">Unicode Security and
+Diacritic Normalization.</h4>
+<p>Boucher et al. (<em>Bad Characters</em> <span class="citation"
+data-cites="boucher2022badcharacters">(Boucher et al. 2022)</span>)
+demonstrated imperceptible homoglyph, invisible, and Bidi attacks
+against NLP models, while Guo &amp; Wei <span class="citation"
+data-cites="guo2026hidden">(Guo and Wei 2026)</span> benchmarked
+indirect RAG prompt injection over social web text. Gorman &amp;
+Pinter <span class="citation" data-cites="gorman2025diacritics">(Gorman
+and Pinter 2025)</span> highlighted sensitivity to diacritic
+normalization and remarked that consistent selection of <em>any</em>
+normalization form suffices for European diacritics; our Exp 6 refutes
+extending that equivalence to <code>NFKC</code>/<code>NFKD</code> in
+Korean and scientific pipelines due to 94/94 Compatibility Jamo
+mutations and
+<code>"h-a-n" </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> "ha+U+1102"</code>
+corruption. Conversely, Dhar et al. (<em>RAG-Pull</em> <span
+class="citation" data-cites="dhar2025ragpull">(Dhar et al. 2025)</span>)
+showed that 382 <code>Mn</code>+<code>Cf</code> invisible characters
+bypass all four Unicode normalizations, motivating our combined
+<code>NFC</code> + control-character ingress policy.</p>
+<h4 data-number="6.0.0.3" id="llm-prefix-caching.">LLM Prefix Caching.</h4>
+<p>vLLM PagedAttention <span class="citation"
+data-cites="kwon2023pagedattention">(Kwon et al. 2023)</span> (default
+16-token blocks) and SGLang RadixAttention <span class="citation"
+data-cites="zheng2024sglang">(Zheng et al. 2024)</span> (1-token radix
+trees) assume deterministic token-ID prefixes across repeated system
+prompts and tool outputs. Our work identifies macOS NFD filename/text
+injection as a previously undocumented source of catastrophic
+prefix-cache invalidation.</p>
+<h1 data-number="7" id="sec:conclusion"><span
+class="header-section-number">7</span> Limitations and Conclusion</h1>
+<h4 data-number="7.0.0.1"
+id="limitations-and-threats-to-validity.">Limitations and Threats to
+Validity.</h4>
+<p>First, commercial closed-source LLM APIs (e.g., OpenAI, Anthropic,
+Google Gemini) do not publicly specify whether front-end gateways apply
+undocumented NFC normalization prior to prompt-cache hashing and billing
+tokenization; our measurements strictly reflect open-weight tokenizers
+and local serving stacks. Second, exact dense RAG recall degradation in
+large-scale enterprise corpora depends on document length,
+English/numeric code-switching ratio, hybrid BM25 weighting, and
+cross-encoder reranking; we provide the committed open
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+corpus and controlled filename-vs-body ablations to bound both extremes
+transparently. Third, as noted in Section <a href="#subsec:exp5"
+data-reference-type="ref" data-reference="subsec:exp5">4.4</a>,
+<code>deberta-v3-base-injection</code> is English-centric (OOD on
+Korean), so Exp 5 demonstrates runtime Python-vs-ONNX normalizer skew
+rather than native Korean classifier calibration.</p>
+<h4 data-number="7.0.0.2" id="conclusion.">Conclusion.</h4>
+<p>Visual equivalence on macOS conceals a profound byte-level chasm.
+Because Apple’s <code>Foundation</code> framework emits NFD filenames
+while APFS lookup masks the discrepancy, decomposed Hangul bytes
+silently infiltrate modern AI pipelines—multiplying BBPE token costs by
+up to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">6.71\times</annotation></semantics></math>,
+invalidating up to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>100</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">100\%</annotation></semantics></math>
+of block KV prefix caches, bypassing Hugging Face Rust
+<code>Precompiled</code> Trie lookups on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>-byte
+graphemes to collapse RAG recall, evading syllable regex guardrails, and
+triggering Python-vs-ONNX Train/Serve skew. Simultaneously, naive global
+<code>NFKC</code> sanitization corrupts all 94 Hangul Compatibility
+Jamo. Enforcing <strong>Strict NFC</strong> at the ingress
+anti-corruption boundary—paired with zero-<code>Foundation</code> POSIX
+remediation and Dual-Handle I/O separation as realized in
+<strong>GriveHangulGuard</strong>—restores deterministic bitwise
+identity across the entire OS-to-AI stack.</p>
+<h1 data-number="8" id="app:repro"><span
+class="header-section-number">8</span> Minimal Zero-Dependency
+Reproduction Snippet</h1>
+<p>Listing <a href="#lst:repro" data-reference-type="ref"
+data-reference="lst:repro">1</a> reproduces the core Unicode
+16.0 Hangul bijection, UTF-8/SHA-256/regex divergence,
+Compatibility-Jamo <code>NFKC</code> corruption, and macOS APFS
+vs. SQLite primary-key anomaly using only the Python standard
+library.</p>
+<div class="sourceCode" id="lst:repro" data-language="Python"
+data-caption="Zero-dependency verification of Hangul NFD/NFC invariants, \texttt{NFKC} corruption, and APFS/SQLite divergence."
+data-label="lst:repro"><pre class="sourceCode python"><code class="sourceCode python"><span id="lst:repro-1"><a href="#lst:repro-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> contextlib, hashlib, os, re, sqlite3, tempfile, unicodedata</span>
+<span id="lst:repro-2"><a href="#lst:repro-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-3"><a href="#lst:repro-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Exhaustive 11,172 modern Hangul bijection (U+AC00..U+D7A3)</span></span>
+<span id="lst:repro-4"><a href="#lst:repro-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(</span>
+<span id="lst:repro-5"><a href="#lst:repro-5" aria-hidden="true" tabindex="-1"></a>    unicodedata.normalize(<span class="st">&quot;NFC&quot;</span>, unicodedata.normalize(<span class="st">&quot;NFD&quot;</span>, <span class="bu">chr</span>(cp))) <span class="op">==</span> <span class="bu">chr</span>(cp)</span>
+<span id="lst:repro-6"><a href="#lst:repro-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> cp <span class="kw">in</span> <span class="bu">range</span>(<span class="bn">0xAC00</span>, <span class="bn">0xD7A4</span>)</span>
+<span id="lst:repro-7"><a href="#lst:repro-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="lst:repro-8"><a href="#lst:repro-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-9"><a href="#lst:repro-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Disjoint regex bypass ([U+AC00-U+D7A3]+) &amp; UTF-8 byte expansion</span></span>
+<span id="lst:repro-10"><a href="#lst:repro-10" aria-hidden="true" tabindex="-1"></a>sample <span class="op">=</span> <span class="st">&quot;</span><span class="ch">\uc778\uacf5\uc9c0\ub2a5</span><span class="st">_</span><span class="ch">\ubcf4\uace0\uc11c</span><span class="st">.pdf&quot;</span>  <span class="co"># NFC Korean filename</span></span>
+<span id="lst:repro-11"><a href="#lst:repro-11" aria-hidden="true" tabindex="-1"></a>nfc, nfd <span class="op">=</span> unicodedata.normalize(<span class="st">&quot;NFC&quot;</span>, sample), unicodedata.normalize(<span class="st">&quot;NFD&quot;</span>, sample)</span>
+<span id="lst:repro-12"><a href="#lst:repro-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> nfc <span class="op">!=</span> nfd <span class="kw">and</span> <span class="bu">len</span>(nfd.encode()) <span class="op">&gt;</span> <span class="bu">len</span>(nfc.encode())</span>
+<span id="lst:repro-13"><a href="#lst:repro-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> hashlib.sha256(nfc.encode()).hexdigest() <span class="op">!=</span> hashlib.sha256(nfd.encode()).hexdigest()</span>
+<span id="lst:repro-14"><a href="#lst:repro-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(re.findall(<span class="st">&quot;[</span><span class="ch">\uac00</span><span class="st">-</span><span class="ch">\ud7a3</span><span class="st">]+&quot;</span>, nfc)) <span class="op">==</span> <span class="dv">2</span></span>
+<span id="lst:repro-15"><a href="#lst:repro-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(re.findall(<span class="st">&quot;[</span><span class="ch">\uac00</span><span class="st">-</span><span class="ch">\ud7a3</span><span class="st">]+&quot;</span>, nfd)) <span class="op">==</span> <span class="dv">0</span></span>
+<span id="lst:repro-16"><a href="#lst:repro-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-17"><a href="#lst:repro-17" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Exhaustive 94/94 Compat-Jamo NFKC mutation &amp; &quot;h-a-n&quot; -&gt; &quot;ha+U+1102&quot; trap</span></span>
+<span id="lst:repro-18"><a href="#lst:repro-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> cp <span class="kw">in</span> <span class="bu">range</span>(<span class="bn">0x3131</span>, <span class="bn">0x318F</span>)</span>
+<span id="lst:repro-19"><a href="#lst:repro-19" aria-hidden="true" tabindex="-1"></a>           <span class="cf">if</span> unicodedata.normalize(<span class="st">&quot;NFKC&quot;</span>, <span class="bu">chr</span>(cp)) <span class="op">!=</span> <span class="bu">chr</span>(cp)) <span class="op">==</span> <span class="dv">94</span></span>
+<span id="lst:repro-20"><a href="#lst:repro-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> unicodedata.normalize(<span class="st">&quot;NFKC&quot;</span>, <span class="st">&quot;</span><span class="ch">\u314e\u314f\u3134</span><span class="st">&quot;</span>) <span class="op">==</span> <span class="st">&quot;</span><span class="ch">\ud558\u1102</span><span class="st">&quot;</span></span>
+<span id="lst:repro-21"><a href="#lst:repro-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-22"><a href="#lst:repro-22" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. macOS APFS VFS lookup masking vs. Python dict &amp; SQLite PRIMARY KEY split</span></span>
+<span id="lst:repro-23"><a href="#lst:repro-23" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> td:</span>
+<span id="lst:repro-24"><a href="#lst:repro-24" aria-hidden="true" tabindex="-1"></a>    p_nfd, p_nfc <span class="op">=</span> os.path.join(td, nfd), os.path.join(td, nfc)</span>
+<span id="lst:repro-25"><a href="#lst:repro-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">open</span>(p_nfd, <span class="st">&quot;w&quot;</span>).close()</span>
+<span id="lst:repro-26"><a href="#lst:repro-26" aria-hidden="true" tabindex="-1"></a>    listed <span class="op">=</span> os.listdir(td)[<span class="dv">0</span>]</span>
+<span id="lst:repro-27"><a href="#lst:repro-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> os.path.exists(p_nfc) <span class="kw">is</span> <span class="va">True</span>   <span class="co"># True on macOS APFS</span></span>
+<span id="lst:repro-28"><a href="#lst:repro-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (nfc <span class="kw">in</span> {listed: <span class="dv">1</span>}) <span class="kw">is</span> <span class="va">False</span>   <span class="co"># Dict miss</span></span>
+<span id="lst:repro-29"><a href="#lst:repro-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> contextlib.closing(sqlite3.<span class="ex">connect</span>(<span class="st">&quot;:memory:&quot;</span>)) <span class="im">as</span> conn:</span>
+<span id="lst:repro-30"><a href="#lst:repro-30" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;CREATE TABLE docs (path TEXT PRIMARY KEY)&quot;</span>)</span>
+<span id="lst:repro-31"><a href="#lst:repro-31" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;INSERT INTO docs VALUES (?)&quot;</span>, (listed,))</span>
+<span id="lst:repro-32"><a href="#lst:repro-32" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;INSERT INTO docs VALUES (?)&quot;</span>, (nfc,))</span>
+<span id="lst:repro-33"><a href="#lst:repro-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> conn.execute(<span class="st">&quot;SELECT COUNT(*) FROM docs&quot;</span>).fetchone()[<span class="dv">0</span>] <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
+<h1 id="sec-references">References</h1><div id="refs" class="references csl-bib-body hanging-indent"
+role="list">
+<div id="ref-appletn1150" class="csl-entry" role="listitem">
+Apple Inc. 2004. <em><span class="nocase">Technical Note TN1150: HFS
+Plus Volume Format and Technical Q&amp;A QA1173: Text Encodings in
+VFS</span></em>. Apple Developer Documentation.
+</div>
+<div id="ref-boucher2022badcharacters" class="csl-entry"
+role="listitem">
+Boucher, Nicholas, Ilia Shumailov, Ross Anderson, and Nicolas Papernot.
+2022. <span>“<span>Bad Characters: Imperceptible NLP
+Attacks</span>.”</span> <em>2022 IEEE Symposium on Security and Privacy
+(SP)</em>, 1987–2004. <a
+href="https://arxiv.org/abs/2106.09898">https://arxiv.org/abs/2106.09898</a>.
+</div>
+<div id="ref-cho2025thundertok" class="csl-entry" role="listitem">
+Cho, Gyeongje, Yeonkyoung So, Sangmin Lee, and Jaejin Lee. 2025.
+<span>“<span>Less Is More: Reducing Token Counts Without Compromising
+Performance</span>.”</span> <em>arXiv Preprint arXiv:2506.15138</em>. <a
+href="https://arxiv.org/abs/2506.15138">https://arxiv.org/abs/2506.15138</a>.
+</div>
+<div id="ref-unicode16uax15" class="csl-entry" role="listitem">
+Davis, Mark, and Ken Whistler. 2024. <em><span>Unicode Standard Annex
+#15: Unicode Normalization Forms (Unicode 16.0.0)</span></em>. The
+Unicode Consortium. <a
+href="https://www.unicode.org/reports/tr15/">https://www.unicode.org/reports/tr15/</a>.
+</div>
+<div id="ref-dhar2025ragpull" class="csl-entry" role="listitem">
+Dhar, Aritra, Vasilije Stambolic, and Lukas Cavigelli. 2025.
+<span>“<span class="nocase">RAG-Pull: Turning Retrieval into a
+Code-Injection Channel via Invisible Unicode
+Perturbations</span>.”</span> <em>arXiv Preprint arXiv:2510.11195</em>.
+<a
+href="https://arxiv.org/abs/2510.11195">https://arxiv.org/abs/2510.11195</a>.
+</div>
+<div id="ref-gorman2025diacritics" class="csl-entry" role="listitem">
+Gorman, Kyle, and Yuval Pinter. 2025. <span>“<span class="nocase">D<span
+class="nocase">ø</span><span class="nocase">ñ</span>’t T<span
+class="nocase">ò</span><span class="nocase">ů</span><span
+class="nocase">č</span>ḥ M<span class="nocase">ý</span> D<span
+class="nocase">ï</span>ą<span class="nocase">ç</span>ŗ<span
+class="nocase">ı</span>t<span class="nocase">ı̄</span>cs</span>.”</span>
+<em>Proceedings of the 2025 Conference of the Nations of the Americas
+Chapter of the Association for Computational Linguistics (NAACL)</em>.
+<a
+href="https://arxiv.org/abs/2410.24140">https://arxiv.org/abs/2410.24140</a>.
+</div>
+<div id="ref-guo2026hidden" class="csl-entry" role="listitem">
+Guo, Haoze, and Ziqi Wei. 2026. <span>“<span
+class="nocase">Hidden-in-Plain-Text: A Benchmark for Social-Web Indirect
+Prompt Injection in RAG</span>.”</span> <em>Proceedings of the ACM Web
+Conference (WWW)</em>. <a
+href="https://arxiv.org/abs/2601.10923">https://arxiv.org/abs/2601.10923</a>.
+</div>
+<div id="ref-he2023debertav3" class="csl-entry" role="listitem">
+He, Pengcheng, Jianfeng Gao, and Weizhu Chen. 2023. <span>“<span
+class="nocase">DeBERTaV3: Improving DeBERTa using ELECTRA-Style
+Pre-Training with Gradient-Disentangled Embedding
+Sharing</span>.”</span> <em>International Conference on Learning
+Representations (ICLR)</em>. <a
+href="https://arxiv.org/abs/2111.09543">https://arxiv.org/abs/2111.09543</a>.
+</div>
+<div id="ref-hftokenizers2116" class="csl-entry" role="listitem">
+Hugging Face Tokenizers Contributors. 2025. <em><span
+class="nocase">Issue #2116: Precompiled normalizer uses grapheme-level
+shortest-prefix matching and diverges from SentencePiece on NFD
+input</span></em>. GitHub Repository
+<code>huggingface/tokenizers</code>. <a
+href="https://github.com/huggingface/tokenizers/issues/2116">https://github.com/huggingface/tokenizers/issues/2116</a>.
+</div>
+<div id="ref-kim2026script" class="csl-entry" role="listitem">
+Kim, SungHo, Juhyeong Park, Eda Atalay, and SangKeun Lee. 2026.
+<span>“<span class="nocase">SCRIPT: A Subcharacter Compositional
+Representation Injection Module for Korean Pre-Trained Language
+Models</span>.”</span> <em>Findings of the Association for Computational
+Linguistics: ACL</em>. <a
+href="https://arxiv.org/abs/2604.12377">https://arxiv.org/abs/2604.12377</a>.
+</div>
+<div id="ref-kudo2018sentencepiece" class="csl-entry" role="listitem">
+Kudo, Taku, and John Richardson. 2018. <span>“<span
+class="nocase">SentencePiece: A simple and language independent subword
+tokenizer and detokenizer for Neural Text Processing</span>.”</span>
+<em>Proceedings of the 2018 Conference on Empirical Methods in Natural
+Language Processing: System Demonstrations (EMNLP)</em>, 66–71. <a
+href="https://arxiv.org/abs/1808.06226">https://arxiv.org/abs/1808.06226</a>.
+</div>
+<div id="ref-kwon2023pagedattention" class="csl-entry" role="listitem">
+Kwon, Woosuk, Zhuohan Li, Siyuan Zhuang, et al. 2023. <span>“<span
+class="nocase">Efficient Memory Management for Large Language Model
+Serving with PagedAttention</span>.”</span> <em>Proceedings of the 29th
+Symposium on Operating Systems Principles (SOSP)</em>, 611–26. <a
+href="https://arxiv.org/abs/2309.06180">https://arxiv.org/abs/2309.06180</a>.
+</div>
+<div id="ref-land2025scriptbpe" class="csl-entry" role="listitem">
+Land, Sander, and Catherine Arnett. 2025. <span>“<span
+class="nocase">BPE Stays on SCRIPT: Structured Encoding for Robust
+Multilingual Pretokenization</span>.”</span> <em>arXiv Preprint
+arXiv:2505.24689</em>. <a
+href="https://arxiv.org/abs/2505.24689">https://arxiv.org/abs/2505.24689</a>.
+</div>
+<div id="ref-lee2025jamo" class="csl-entry" role="listitem">
+Lee, Junyoung, Marco Cognetta, Sangwhan Moon, and Naoaki Okazaki. 2025.
+<span>“<span class="nocase">Jamo-Level Subword Tokenization in
+Low-Resource Korean Machine Translation</span>.”</span> <em>Proceedings
+of the Eighth Workshop on Technologies for Machine Translation of
+Low-Resource Languages (LoResMT)</em>. <a
+href="https://aclanthology.org/2025.loresmt-1.8/">https://aclanthology.org/2025.loresmt-1.8/</a>.
+</div>
+<div id="ref-lee2026jamotypo" class="csl-entry" role="listitem">
+Lee, Seojin, and Hwanhee Lee. 2026. <span>“<span
+class="nocase">Quantifying and Mitigating Korean Jamo-Level
+Typographical Vulnerabilities in Large Language Models</span>.”</span>
+<em>Proceedings of the 2026 Conference on Empirical Methods in Natural
+Language Processing (EMNLP)</em>. <a
+href="https://arxiv.org/abs/2608.30229">https://arxiv.org/abs/2608.30229</a>.
+</div>
+<div id="ref-w3ccharmodnorm" class="csl-entry" role="listitem">
+Phillips, Addison. 2025. <em><span class="nocase">Character Model for
+the World Wide Web: String Matching</span></em>. W3C Working Draft.
+World Wide Web Consortium (W3C). <a
+href="https://www.w3.org/TR/charmod-norm/">https://www.w3.org/TR/charmod-norm/</a>.
+</div>
+<div id="ref-regmi2026vowelsigns" class="csl-entry" role="listitem">
+Regmi, Sajal, Siddhartha Pudasaini, and Chetan Phakami Pun. 2026.
+<span>“<span class="nocase">Vowel Signs Are Not Letters: A
+Pre-tokenization Ceiling on Multilingual Tokenizer
+Fertility</span>.”</span> <em>arXiv Preprint arXiv:2608.26449</em>. <a
+href="https://arxiv.org/abs/2608.26449">https://arxiv.org/abs/2608.26449</a>.
+</div>
+<div id="ref-reimers2020multilingual" class="csl-entry" role="listitem">
+Reimers, Nils, and Iryna Gurevych. 2020. <span>“<span
+class="nocase">Making Monolingual Sentence Embeddings Multilingual using
+Knowledge Distillation</span>.”</span> <em>Proceedings of the 2020
+Conference on Empirical Methods in Natural Language Processing
+(EMNLP)</em>, 4512–25. <a
+href="https://arxiv.org/abs/2004.09813">https://arxiv.org/abs/2004.09813</a>.
+</div>
+<div id="ref-sennrich2016bpe" class="csl-entry" role="listitem">
+Sennrich, Rico, Barry Haddow, and Alexandra Birch. 2016. <span>“<span
+class="nocase">Neural Machine Translation of Rare Words with Subword
+Units</span>.”</span> <em>Proceedings of the 54th Annual Meeting of the
+Association for Computational Linguistics (ACL)</em>, 1715–25. <a
+href="https://arxiv.org/abs/1508.07909">https://arxiv.org/abs/1508.07909</a>.
+</div>
+<div id="ref-unicode16core" class="csl-entry" role="listitem">
+The Unicode Consortium. 2024. <em><span>The Unicode Standard, Version
+16.0.0, Section 3.12: Conjoining Jamo Behavior</span></em>. The Unicode
+Consortium. <a
+href="https://www.unicode.org/versions/Unicode16.0.0/">https://www.unicode.org/versions/Unicode16.0.0/</a>.
+</div>
+<div id="ref-zheng2024sglang" class="csl-entry" role="listitem">
+Zheng, Lianmin, Liangsheng Yin, Zhiqiang Xie, et al. 2024. <span>“<span
+class="nocase">SGLang: Efficient Execution of Structured Language Model
+Programs</span>.”</span> <em>Advances in Neural Information Processing
+Systems (NeurIPS)</em>. <a
+href="https://arxiv.org/abs/2312.07104">https://arxiv.org/abs/2312.07104</a>.
+</div>
+</div>
+
+
+      <section class="bib-card" id="bibtex-citation">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:15px; color:var(--xs-ink-title);">Citation (BibTeX)</strong>
+          <button type="button" class="btn" data-copy-target="bibtex-pre">Copy BibTeX</button>
+        </div>
+        <pre id="bibtex-pre" style="margin:0;">@software{go2026grivehangulguard,
+  author       = {고경만 AKA 해경 ( Go, Gyungman AKA haegyung )},
+  title        = {{GriveHangulGuard: The Illusion of Visual Equivalence — Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture}},
+  version      = {2.2.0},
+  year         = {2026},
+  month        = dec,
+  url          = {https://github.com/haegyung/grive-hanguleguard.app},
+  license      = {CC-BY-NC-4.0}
+}</pre>
+      </section>
+    </article>
+  </main>
+</div>
+
+
+<script>
+(function() {
+  // 1. Theme initialization & toggle (?theme=light|dark overrides storage/OS)
+  const urlTheme = new URLSearchParams(window.location.search).get('theme');
+  const savedTheme = urlTheme || localStorage.getItem('grive_paper_theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+    document.body.classList.add('dark');
+  }
+  const themeBtn = document.getElementById('toggle-theme');
+  function syncThemeLabel() {
+    if (!themeBtn) return;
+    const isDark = document.body.classList.contains('dark');
+    themeBtn.textContent = isDark ? 'Light Theme' : 'Dark Theme';
+  }
+  syncThemeLabel();
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function() {
+      document.body.classList.toggle('dark');
+      localStorage.setItem('grive_paper_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+      syncThemeLabel();
+    });
+  }
+
+  // 2. 1-Column / 2-Column toggle
+  const colBtn = document.getElementById('toggle-cols');
+  if (colBtn) {
+    colBtn.addEventListener('click', function() {
+      document.body.classList.toggle('twocol-mode');
+      colBtn.classList.toggle('btn-active', document.body.classList.contains('twocol-mode'));
+    });
+  }
+
+  // 3. Reading progress bar & active TOC highlight
+  const pbar = document.getElementById('progress-bar');
+  const headings = Array.from(document.querySelectorAll('.paper-body h1[id], .paper-body h2[id]'));
+  const tocLinks = new Map();
+  document.querySelectorAll('.toc-list a').forEach(function(a) {
+    const href = a.getAttribute('href') || '';
+    if (href.startsWith('#')) tocLinks.set(href.slice(1), a);
+  });
+
+  function onScroll() {
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - doc.clientHeight;
+    if (pbar && max > 0) {
+      pbar.style.width = Math.min(100, Math.max(0, (window.scrollY / max) * 100)).toFixed(1) + '%';
+    }
+    let currentId = headings.length ? headings[0].id : null;
+    for (const h of headings) {
+      if (h.getBoundingClientRect().top <= 130) currentId = h.id;
+    }
+    tocLinks.forEach(function(link, id) {
+      link.classList.toggle('active', id === currentId);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // 4. Copy buttons (BibTeX & Code blocks)
+  document.querySelectorAll('[data-copy-target]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const target = document.getElementById(btn.getAttribute('data-copy-target'));
+      if (!target) return;
+      const orig = btn.textContent;
+      navigator.clipboard.writeText(target.innerText || target.textContent).then(function() {
+        btn.textContent = 'Copied';
+        setTimeout(function() { btn.textContent = orig; }, 1600);
+      });
+    });
+  });
+
+  // 5. Live Unicode Byte & Regex Forensics Lab
+  const input = document.getElementById('lab-input');
+  const enc = new TextEncoder();
+  function fmtForm(str) {
+    const cps = Array.from(str);
+    const bytes = enc.encode(str);
+    const regexMatches = (str.match(/[\uAC00-\uD7A3]+/g) || []).length;
+    const loneJamo = cps.filter(function(c) {
+      const cp = c.codePointAt(0);
+      return cp >= 0x1100 && cp <= 0x11FF;
+    }).length;
+    const hexBytes = Array.from(bytes.slice(0, 24)).map(function(b) {
+      return b.toString(16).toUpperCase().padStart(2, '0');
+    }).join(' ') + (bytes.length > 24 ? ' ...' : '');
+    const scalars = cps.slice(0, 10).map(function(c) {
+      return 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    }).join(' ') + (cps.length > 10 ? ' ...' : '');
+    return { cps: cps.length, bytes: bytes.length, regex: regexMatches, loneJamo: loneJamo, hexBytes: hexBytes, scalars: scalars, text: str };
+  }
+  function updateLab() {
+    if (!input) return;
+    const raw = input.value || '';
+    const nfc = fmtForm(raw.normalize('NFC'));
+    const nfd = fmtForm(raw.normalize('NFD'));
+    const nfkc = fmtForm(raw.normalize('NFKC'));
+    const ratio = nfc.bytes > 0 ? (nfd.bytes / nfc.bytes).toFixed(2) : '1.00';
+
+    document.getElementById('lab-nfc-meta').textContent =
+      nfc.cps + ' scalars · ' + nfc.bytes + ' B (1.00x) · regex=' + nfc.regex;
+    document.getElementById('lab-nfc-hex').textContent = nfc.scalars + '\n' + nfc.hexBytes;
+
+    document.getElementById('lab-nfd-meta').textContent =
+      nfd.cps + ' scalars · ' + nfd.bytes + ' B (' + ratio + 'x) · regex=' + nfd.regex;
+    document.getElementById('lab-nfd-hex').textContent = nfd.scalars + '\n' + nfd.hexBytes;
+
+    const nfkcWarn = nfkc.loneJamo > 0 ? ' [LONE JAMO INJECTED!]' : (nfkc.text !== nfc.text ? ' [MUTATED]' : ' [unchanged]');
+    document.getElementById('lab-nfkc-meta').textContent =
+      nfkc.cps + ' scalars · ' + nfkc.bytes + ' B · lone_jamo=' + nfkc.loneJamo + nfkcWarn;
+    document.getElementById('lab-nfkc-hex').textContent = 'Result: "' + nfkc.text + '"\n' + nfkc.scalars;
+  }
+  if (input) {
+    input.addEventListener('input', updateLab);
+    document.querySelectorAll('[data-sample]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        input.value = b.getAttribute('data-sample');
+        updateLab();
+      });
+    });
+    updateLab();
+  }
+})();
+</script>
+
+</body>
+</html>

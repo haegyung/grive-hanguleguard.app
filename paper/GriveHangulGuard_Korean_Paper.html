@@ -1,0 +1,2643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>시각적 등가성의 함정 — 한국어판 웹 학술 논문 (GriveHangulGuard v2.2)</title>
+<style>
+  :root {
+    --xs-canvas: #F8FAFC;
+    --xs-surface: #FFFFFF;
+    --xs-subtle: #F1F5F9;
+    --xs-ink-title: #0B1220;
+    --xs-ink-body: #172030;
+    --xs-ink-muted: #334155;
+    --xs-accent: #134E5E;
+    --xs-accent-soft: #E6F2F5;
+    --xs-badge-ink: #134E5E;
+    --xs-badge-bg: #E6F2F5;
+    --xs-badge-border: #99CBD6;
+    --xs-warn-ink: #334155;
+    --xs-warn-bg: #F1F5F9;
+    --xs-warn-border: #94A3B8;
+    --xs-danger-ink: #991B1B;
+    --xs-danger-bg: #FEF2F2;
+    --xs-danger-border: #FECACA;
+    --xs-border: #CBD5E1;
+    --xs-border-strong: #64748B;
+    --xs-track: #E2E8F0;
+    --xs-bar-ok: #134E5E;
+    --xs-bar-warn: #64748B;
+    --xs-bar-bad: #B91C1C;
+    --xs-vfs-bg: #0F172A;
+    --xs-vfs-ink: #F8FAFC;
+    --xs-vfs-ok: #5EEAD4;
+    --xs-vfs-bad: #FCA5A5;
+    --xs-code-bg: #F1F5F9;
+    --xs-code-ink: #0F172A;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --font-serif: "Times New Roman", Georgia, Cambria, "AppleMyungjo", serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+
+  body.dark {
+    --xs-canvas: #0B0F17;
+    --xs-surface: #121A24;
+    --xs-subtle: #182230;
+    --xs-ink-title: #F8FAFC;
+    --xs-ink-body: #E2E8F0;
+    --xs-ink-muted: #CBD5E1;
+    --xs-accent: #5EEAD4;
+    --xs-accent-soft: #112A33;
+    --xs-badge-ink: #5EEAD4;
+    --xs-badge-bg: #112A33;
+    --xs-badge-border: #1E4E5D;
+    --xs-warn-ink: #CBD5E1;
+    --xs-warn-bg: #1E293B;
+    --xs-warn-border: #475569;
+    --xs-danger-ink: #FECACA;
+    --xs-danger-bg: #2C1518;
+    --xs-danger-border: #63262B;
+    --xs-border: #283548;
+    --xs-border-strong: #64748B;
+    --xs-track: #243042;
+    --xs-bar-ok: #2DD4BF;
+    --xs-bar-warn: #94A3B8;
+    --xs-bar-bad: #F87171;
+    --xs-vfs-bg: #070B11;
+    --xs-vfs-ink: #F8FAFC;
+    --xs-vfs-ok: #5EEAD4;
+    --xs-vfs-bad: #FCA5A5;
+    --xs-code-bg: #0D131C;
+    --xs-code-ink: #F1F5F9;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background-color: var(--xs-canvas);
+    color: var(--xs-ink-body);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[lang="ko"] body {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  a, a:link, a:visited {
+    color: var(--xs-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  a:hover { opacity: 0.86; }
+
+  .progress-wrap {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background-color: transparent;
+    z-index: 100;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background-color: var(--xs-accent);
+    transition: width 0.08s linear;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background-color: var(--xs-surface);
+    border-bottom: 1px solid var(--xs-border);
+    padding: 10px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--xs-ink-title);
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    background-color: var(--xs-accent-soft);
+    border: 1px solid var(--xs-accent);
+    color: var(--xs-accent);
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn {
+    appearance: none;
+    background-color: var(--xs-subtle);
+    color: var(--xs-ink-title);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 5px 11px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover {
+    border-color: var(--xs-accent);
+  }
+  .btn-active {
+    background-color: var(--xs-accent-soft);
+    border-color: var(--xs-accent);
+    color: var(--xs-accent) !important;
+  }
+
+  .shell {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 32px 24px 72px 24px;
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  .toc-rail {
+    position: sticky;
+    top: 72px;
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    padding: 16px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  .toc-hdr {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--xs-border);
+  }
+  .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .toc-list li { margin-bottom: 6px; }
+  .toc-list li.toc-sub { padding-left: 12px; font-size: 12.2px; }
+  .toc-list a {
+    color: var(--xs-ink-muted);
+    text-decoration: none;
+    display: block;
+    padding: 3px 6px;
+    border-radius: 3px;
+    border-left: 2px solid transparent;
+  }
+  .toc-list a:hover, .toc-list a.active {
+    color: var(--xs-ink-title);
+    background-color: var(--xs-subtle);
+    border-left-color: var(--xs-accent);
+    font-weight: 600;
+  }
+
+  .paper-card {
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    padding: 44px 52px;
+    min-width: 0;
+  }
+
+  .paper-header {
+    border-bottom: 1.5px solid var(--xs-ink-title);
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+  }
+  .paper-kicker {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+    margin-bottom: 10px;
+  }
+  .paper-title {
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--xs-ink-title);
+    margin: 0 0 10px 0;
+  }
+  .paper-subtitle {
+    font-family: var(--font-serif);
+    font-size: 16.5px;
+    font-style: italic;
+    color: var(--xs-ink-muted);
+    line-height: 1.42;
+    margin: 0 0 18px 0;
+  }
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--xs-ink-body);
+  }
+  .meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background-color: var(--xs-badge-bg);
+    color: var(--xs-badge-ink);
+    border: 1px solid var(--xs-badge-border);
+  }
+
+  .abstract-card {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-left: 3.5px solid var(--xs-accent);
+    border-radius: 4px;
+    padding: 20px 24px;
+    margin-bottom: 32px;
+    font-size: 14.8px;
+    line-height: 1.68;
+  }
+  .abstract-card h2 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--xs-accent);
+  }
+  .abstract-card p { margin: 0 0 10px 0; }
+  .abstract-card p:last-child { margin-bottom: 0; }
+  .secondary-abs {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--xs-border);
+    font-size: 13.8px;
+    color: var(--xs-ink-muted);
+  }
+
+  .paper-body {
+    max-width: 82ch;
+  }
+  body.twocol-mode .paper-body {
+    max-width: none;
+    column-count: 2;
+    column-gap: 32px;
+    text-align: justify;
+  }
+
+  .paper-body h1 {
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--xs-ink-title);
+    margin: 36px 0 14px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--xs-border);
+    break-after: avoid;
+  }
+  .paper-body h2 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--xs-accent);
+    margin: 26px 0 10px 0;
+    break-after: avoid;
+  }
+  .paper-body h3, .paper-body h4 {
+    font-size: 15.2px;
+    font-weight: 700;
+    color: var(--xs-ink-title);
+    margin: 18px 0 6px 0;
+    break-after: avoid;
+  }
+  .paper-body p { margin: 0 0 13px 0; }
+  .paper-body ul, .paper-body ol {
+    margin: 6px 0 16px 0;
+    padding-left: 22px;
+  }
+  .paper-body li { margin-bottom: 6px; }
+
+  code, pre {
+    font-family: var(--font-mono);
+  }
+  :not(pre) > code {
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 0.88em;
+  }
+  pre {
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.52;
+    margin: 14px 0 20px 0;
+    break-inside: avoid;
+  }
+  .code-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 16px 0 -10px 0;
+    padding: 6px 12px;
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--xs-ink-muted);
+  }
+  .code-toolbar + pre {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    margin-top: 10px;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 18px 0 24px 0;
+    break-inside: avoid;
+    column-span: all;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.4px;
+    line-height: 1.45;
+    background-color: var(--xs-surface);
+  }
+  table caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 13.2px;
+    font-weight: 600;
+    color: var(--xs-ink-muted);
+    margin-bottom: 8px;
+  }
+  thead th {
+    background-color: var(--xs-subtle);
+    color: var(--xs-ink-title);
+    border-top: 1.5px solid var(--xs-ink-title);
+    border-bottom: 1px solid var(--xs-ink-title);
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 700;
+  }
+  tbody td {
+    padding: 7.5px 10px;
+    border-bottom: 1px solid var(--xs-border);
+    color: var(--xs-ink-body);
+    vertical-align: top;
+  }
+  tbody tr:last-child td {
+    border-bottom: 1.5px solid var(--xs-ink-title);
+  }
+
+  /* Semantic Vector Figures (Theme-Adaptive) */
+  .vfig {
+    margin: 26px 0;
+    border: 1.25px solid var(--xs-border);
+    border-radius: 6px;
+    background-color: var(--xs-surface);
+    padding: 18px 20px;
+    column-span: all;
+    break-inside: avoid;
+  }
+  .vfig-hdr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--xs-border);
+    margin-bottom: 14px;
+  }
+  .vfig-kicker {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--xs-accent);
+    text-transform: uppercase;
+  }
+  .vfig-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--xs-ink-title);
+    margin-top: 2px;
+  }
+  .vfig-grid2 {
+    display: grid;
+    grid-template-columns: minmax(280px, 40%) 1fr;
+    gap: 16px;
+  }
+  .vfig-grid2-even {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 16px;
+  }
+  .vfig-grid4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .vpanel {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .vpanel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--xs-ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .cal-ok {
+    background-color: var(--xs-badge-bg);
+    border: 1.25px solid var(--xs-badge-border);
+    color: var(--xs-badge-ink);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .cal-bad {
+    background-color: var(--xs-danger-bg);
+    border: 1.25px solid var(--xs-danger-border);
+    color: var(--xs-danger-ink);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .cal-vfs {
+    background-color: var(--xs-vfs-bg);
+    color: var(--xs-vfs-ink);
+    border: 1px solid var(--xs-border-strong);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .vbar-row { margin-bottom: 8px; }
+  .vbar-lbl {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.2px;
+    margin-bottom: 4px;
+  }
+  .vbar-track {
+    height: 12px;
+    background-color: var(--xs-track);
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+  }
+  .vbar-ok { background-color: var(--xs-bar-ok); height: 100%; }
+  .vbar-warn { background-color: var(--xs-bar-warn); height: 100%; }
+  .vbar-bad { background-color: var(--xs-bar-bad); height: 100%; }
+  .vnote {
+    background-color: var(--xs-surface);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .vnote-danger {
+    background-color: var(--xs-danger-bg);
+    border: 1px solid var(--xs-danger-border);
+    color: var(--xs-danger-ink);
+  }
+  .stage-card {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .stage-hdr {
+    background-color: var(--xs-accent-soft);
+    color: var(--xs-accent);
+    border-bottom: 1px solid var(--xs-accent);
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .stage-body {
+    padding: 11px 12px;
+    font-size: 12.2px;
+    line-height: 1.55;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .stage-body ul {
+    margin: 6px 0 0 0;
+    padding-left: 15px;
+  }
+  .stage-body li { margin-bottom: 3px; }
+  .vfig-cap {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--xs-border);
+    font-size: 12.8px;
+    line-height: 1.55;
+    color: var(--xs-ink-muted);
+  }
+
+  /* Interactive Live Forensics Lab */
+  .lab-box {
+    margin: 26px 0;
+    border: 1.5px solid var(--xs-accent);
+    border-radius: 6px;
+    background-color: var(--xs-surface);
+    padding: 18px 20px;
+    column-span: all;
+    break-inside: avoid;
+  }
+  .lab-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .lab-input {
+    width: 100%;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    color: var(--xs-ink-title);
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    margin-bottom: 12px;
+  }
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .lab-col {
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-size: 12.3px;
+  }
+  .lab-hex {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.45;
+    word-break: break-all;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    background-color: var(--xs-code-bg);
+    color: var(--xs-code-ink);
+    border: 1px solid var(--xs-border);
+  }
+
+  /* Modal / BibTeX Drawer */
+  .bib-card {
+    margin-top: 32px;
+    padding: 18px 20px;
+    background-color: var(--xs-subtle);
+    border: 1px solid var(--xs-border);
+    border-radius: 6px;
+    column-span: all;
+  }
+
+  #refs {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .csl-entry {
+    margin-bottom: 9px;
+    padding-left: 18px;
+    text-indent: -18px;
+  }
+
+  math {
+    font-size: 1.04em;
+  }
+
+  @media (max-width: 1024px) {
+    .shell { grid-template-columns: 1fr; }
+    .toc-rail { position: static; max-height: none; }
+    .paper-card { padding: 26px 20px; }
+    .vfig-grid2, .vfig-grid2-even, .vfig-grid4, .lab-grid {
+      grid-template-columns: 1fr;
+    }
+    body.twocol-mode .paper-body { column-count: 1; }
+  }
+
+  @media print {
+    .topbar, .progress-wrap, .toc-rail, .lab-box { display: none !important; }
+    .shell { display: block; padding: 0; max-width: none; }
+    .paper-card { border: none; padding: 0; }
+    .paper-body { column-count: 2; column-gap: 22px; font-size: 9.5pt; }
+  }
+</style>
+</head>
+<body>
+<div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+
+<header class="topbar">
+  <div class="brand-row">
+    <span class="brand-mark">한</span>
+    <span>GriveHangulGuard · Scholarly HTML Edition (v2.2)</span>
+  </div>
+  <nav class="toolbar" aria-label="Paper Controls">
+    <a class="btn btn-active" href="GriveHangulGuard_English_Paper.html">English HTML (arXiv)</a>
+    <a class="btn" href="GriveHangulGuard_Korean_Paper.pdf">한국어 PDF 다운로드</a>
+    <a class="btn" href="../docs/storytelling_film.html">8편 필름</a>
+    <a class="btn" href="https://github.com/haegyung/grive-hanguleguard.app">GitHub</a>
+    <button type="button" id="toggle-cols" class="btn">2단 학술지 조판</button>
+    <button type="button" id="toggle-theme" class="btn">Dark Theme</button>
+  </nav>
+</header>
+
+<div class="shell">
+  <aside class="toc-rail" aria-label="Table of Contents">
+    <div class="toc-hdr">논문 목차 (Contents)</div>
+    <ul class="toc-list">
+      <li><a href="#sec:intro">1 서론</a></li>
+<li><a href="#sec:background">2 이론적 배경 및 문제 정의</a></li>
+<li class="toc-sub"><a href="#subsec:uax15">2.1 유니코드 UAX #15 한글 산술
+전단사 합성과 물리적 성질</a></li>
+<li class="toc-sub"><a href="#subsec:darwin">2.2 Darwin 유저스페이스 대 APFS
+커널 비대칭</a></li>
+<li><a href="#sec:methodology">3 실험 설계 및 계측 환경</a></li>
+<li><a href="#sec:evaluation">4 AI 스택 계층별 실측 결과 및
+포렌식 분석</a></li>
+<li class="toc-sub"><a href="#subsec:exp12">4.1 [실험 1 &amp; 2] 바이트 물리학,
+APFS VFS 은폐 착시, SQLite 기본키 분열</a></li>
+<li class="toc-sub"><a href="#subsec:exp3">4.2 [실험 3] 서브워드 폭발, Darts
+이진 Trie 역공학, KV 프리픽스 캐시 단절</a></li>
+<li class="toc-sub"><a href="#subsec:exp4">4.3 [실험 4] 다국어 RAG 재현율
+붕괴와 APFS 혼재 워크스페이스의 체계적 배제</a></li>
+<li class="toc-sub"><a href="#subsec:exp5">4.4 [실험 5] 보안 가드레일 양면
+실패: 정규식 100% 우회와 학습·서빙 스큐</a></li>
+<li class="toc-sub"><a href="#subsec:exp6">4.5 [실험 6] 왜 NFKC가
+아니라 NFC인가: 호환 자모 역오염 증명</a></li>
+<li><a href="#sec:architecture">5 시스템 설계 및 구현:
+Grive한글가드</a></li>
+<li class="toc-sub"><a href="#subsec:kernel">5.1 분할 커널 이벤트 격리 및
+3 ns ASCII 무할당 필터</a></li>
+<li class="toc-sub"><a href="#subsec:posix">5.2 Foundation 배제
+POSIX 오라클과 원자적 수복</a></li>
+<li class="toc-sub"><a href="#subsec:zip">5.3 페이로드 무접촉 구조적
+0x0800 클린 ZIP 재작성기</a></li>
+<li class="toc-sub"><a href="#subsec:dualhandle">5.4 Dual-Handle 입구 반부패 계층 및
+CI 패리티 게이트</a></li>
+<li class="toc-sub"><a href="#subsec:hermetic">5.5 13-Act 밀폐형 시뮬레이션
+검증</a></li>
+<li><a href="#sec:related">6 관련 연구</a></li>
+<li><a href="#sec:conclusion">7 한계점 및 결론</a></li>
+<li><a href="#app:repro">8 최소 재현 코드 (Python 표준
+라이브러리)</a></li>
+<li><a href="#sec-references">참고문헌 (References)</a></li>
+<li><a href="#bibtex-citation">학술 인용 (BibTeX)</a></li>
+    </ul>
+  </aside>
+
+  <main class="paper-card">
+    <header class="paper-header">
+      <div class="paper-kicker">RESEARCH PAPER · SYSTEMS & AI SOFTWARE ENGINEERING (KOREAN HTML EDITION · v2.2)</div>
+      <h1 class="paper-title">시각적 등가성의 함정: macOS NFD 비대칭이 현대 AI 파이프라인에 유발하는 다계층 연쇄 장애와 정준 Dual-Handle 입구 아키텍처</h1>
+      <div class="paper-subtitle">The Illusion of Visual Equivalence: Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture</div>
+      <div class="meta-bar">
+        <div><strong>고경만 AKA 해경 ( Go, Gyungman AKA haegyung )</strong> · 더프로메테우스 (ThePrometheus), 서울특별시 · 2026년 12월</div>
+        <div class="meta-badges">
+          <span class="badge">macOS 27.2 APFS</span>
+          <span class="badge">Unicode 16.0</span>
+          <span class="badge">Exp 1–6 Reproducible</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="abstract-card" aria-label="Abstract">
+      <h2>요 약 ( 국 문 초 록 )</h2>
+      <p>현대 인공지능 파이프라인의 핵심 연산—바이트 수준 BPE(Byte-Level BPE)
+병합, 프리픽스 해시 기반 KV 캐싱, 고밀도 검색 증강 생성(Dense RAG),
+관계형 및 벡터 데이터베이스 기본키(Primary Key), 프롬프트 인젝션 보안
+가드레일—은 모두 유니코드 완성형(<strong>NFC</strong>, Normalization
+Form C) 아래에서의 바이트 단위 일치(Bitwise UTF-8 Identity)를 전제로
+동작한다. 그러나 macOS에서는 파일시스템이 HFS+에서 APFS로 전환된
+이후에도 커널과 유저스페이스 사이의 구조적 비대칭이 지속되고 있다.
+APFS는 디스크에 최초 전달된 바이트를 그대로
+보존(<em>normalization-preserving</em>)하면서도 VFS 경로 조회에서는
+정규화를 구분하지 않는(<em>normalization-insensitive</em>) 반면, Apple의
+상위 <code>Foundation</code>
+프레임워크(<code>NSString.fileSystemRepresentation</code>,
+<code>FileManager.moveItem</code>)는 시스템 콜 호출 직전에 한글 파일명을
+분해형(<strong>NFD</strong>, <code>UTF-8-MAC</code>)으로 강제 변환하고
+내장 압축 도구(<code>ditto</code>, <code>zip</code>)는 PKWARE UTF-8
+비트(<code>0x0800</code>)를 누락한다. VFS <code>stat(2)</code> 조회가 이
+불일치를 은폐하기 때문에 운영체제 수준의 파일 열기 테스트는 모두
+통과하지만, 원시 <code>readdir(3)</code> 디렉터리 스트림을 통해 분해된
+NFD 바이트열이 하위 AI 스택으로 조용히 유입된다.</p>
+<p>본 논문은 <code>macOS 27.2</code> (APFS) 환경에서 오픈웨이트 모델
+5종을 대상으로 수행한 6단계 통제 실험을 통해 5중 연쇄 장애를 정량적으로
+규명한다. 첫째, 무정규화 BBPE 토크나이저에서 토큰 수가
+<strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>–6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>
+팽창하고 트리 및 16토큰 블록 기반 KV 프리픽스 캐시의
+<strong>93.7%–100.0%</strong>가 무효화된다. 둘째, 공개 재현 벤치마크에서
+다국어 Dense RAG의 Top-1 Recall이 <strong>1.000
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+0.100</strong>(자기유사도 <strong>0.0425</strong>)으로 붕괴한다. 본
+연구는 44,288유닛 규모의 Darts 이중 배열
+Trie(<code>precompiled_charsmap</code>) 바이너리 역공학을 통해, 현대
+한글 2자모(<code>399/399</code>) 및 3자모(<code>10,773/10,773</code>)
+NFD<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>NFC
+매핑이 이진 테이블에 100% 수록되어 있음에도 Hugging Face Rust
+<code>Precompiled</code> 백엔드(<code>tokenizers#2116</code>)가 3바이트
+라틴 악센트(<code>é</code>)만 합성하고 6바이트 이상 한글 그래핌 조회를
+생략하는 결함이 직접 원인임을 증명한다. 셋째, <code>[가-힣]+</code>
+정규식 가드레일이 <strong>100% 우회</strong>됨과 동시에 Python 개발
+환경(<code>AutoTokenizer</code>)과 Rust/ONNX 서빙
+환경(<code>tokenizer.json</code>) 사이의 <strong>학습·서빙 정규화기
+스큐(Train/Serve Skew)</strong>를 실측한다. 넷째, 전역 <code>NFKC</code>
+정규화가 한글 호환 자모 94자(<code>U+3131..U+318E</code>) 전수를 조합형
+자모로 변질시키고 <code>"ㅎㅏㄴ"</code>을 <code>"하+U+1102"</code>로
+파손함을 전수 증명한다. 마지막으로 <code>Foundation</code>을 완전히
+배제한 Darwin POSIX 상시 수복 데몬, 페이로드 무접촉 <code>0x0800</code>
+구조적 ZIP 재작성기, 외부 의존성 없는 <strong>Dual-Handle Strict-NFC
+입구 반부패 계층</strong>을 통합한
+<strong>Grive한글가드(GriveHangulGuard)</strong>를 제안하고, 13단계 밀폐
+시뮬레이션과 실사용 워크스테이션 178만 개 파일 전수 수복으로 무결성을
+검증한다.</p>
+<p><strong>핵심어:</strong> 유니코드 정규화, NFC, NFD, macOS APFS,
+서브워드 토큰화, KV 프리픽스 캐시, 검색 증강 생성(RAG), 가드레일
+학습·서빙 스큐</p>
+
+      <div class="secondary-abs"><strong>Abstract (EN) —</strong> <p>Core primitives of modern artificial intelligence
+pipelines—Byte-Level BPE subword merging, prefix-hashed KV caching,
+dense retrieval-augmented generation (RAG), relational and vector
+primary keys, and prompt-injection guardrails—presuppose bitwise UTF-8
+identity under Unicode Normalization Form C (NFC). On macOS, however, a
+pervasive user-space/kernel asymmetry persists even after the transition
+from HFS+ to APFS: while APFS is <em>normalization-preserving</em> on
+disk and <em>normalization-insensitive</em> during VFS lookup, Apple’s
+high-level <code>Foundation</code> APIs
+(<code>NSString.fileSystemRepresentation</code>,
+<code>FileManager.moveItem</code>) decompose Hangul filenames into
+Normalization Form D (NFD, <code>UTF-8-MAC</code>) prior to system
+calls, and native archivers (<code>ditto</code>, <code>zip</code>) omit
+PKWARE General Purpose Bit 11 (<code>0x0800</code>). Because VFS
+<code>stat(2)</code> masks this divergence, OS-level tests succeed while
+raw <code>readdir(3)</code> streams propagate decomposed bytes into
+downstream AI stacks.</p>
+<p>Across six controlled experiments on <code>macOS 27.2</code> (APFS)
+spanning five open-weight models, we quantify a five-layer failure
+cascade: (1)
+<strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>–6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>
+Byte-Level BPE token inflation and <strong>93.7%–100.0%</strong> KV
+prefix-cache invalidation under tree and 16-token block managers; (2)
+severe dense RAG recall collapse (Top-1 Recall <strong>1.000
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+0.100</strong> on a committed open benchmark, self-cosine
+<strong>0.0425</strong>), which we trace via binary forensics of the
+44,288-unit Darts Double-Array Trie (<code>precompiled_charsmap</code>)
+to a length-threshold defect in Hugging Face Rust
+<code>Precompiled</code> (<code>tokenizers#2116</code>) that recomposes
+3-byte Latin <code>e+U+0301</code> yet skips
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\ge 6</annotation></semantics></math>-byte
+Hangul NFD graphemes despite all 399 LV and 10,773 LVT mappings existing
+in the binary map; (3) <strong>100%</strong> evasion of
+<code>[U+AC00-U+D7A3]+</code> regex guardrails alongside severe
+Python-vs-ONNX <strong>Train/Serve normalizer skew</strong>; and (4)
+systematic corruption under global <code>NFKC</code>, which mutates all
+<strong>94/94</strong> Hangul Compatibility Jamo
+(<code>U+3131..U+318E</code>) into conjoining Jamo and corrupts
+<code>"h-a-n"</code> (<code>U+314E U+314F U+3134</code>) into
+<code>"ha+U+1102"</code>. We present <strong>GriveHangulGuard</strong>,
+pairing a zero-<code>Foundation</code> Darwin POSIX engine and
+structural <code>0x0800</code> ZIP rewriter with a zero-dependency
+<strong>Dual-Handle Strict-NFC Ingress</strong> architecture validated
+across 13 hermetic acts and 1.78 million live user files.</p>
+</div>
+    </section>
+
+    <article class="paper-body">
+      <h1 data-number="1" id="sec:intro"><span
+class="header-section-number">1</span> 서론</h1>
+<p>현대 대규모 언어 모델(LLM)과 검색 증강 생성(RAG) 시스템은 사람이
+화면에서 같은 글자로 읽는 두 문자열이 메모리와 디스크에서도 동일한 UTF-8
+바이트열을 가진다는 암묵적 전제 위에 설계되어 있다. 바이트 수준
+BPE(Byte-Level BPE)는 고정된 병합 순위표에 따라 인접 바이트를
+결합하며 <span class="citation" data-cites="sennrich2016bpe">(Sennrich
+et al. 2016)</span>, 추론 엔진은 토큰 ID 접두사를 기수 트리(Radix
+Tree)나 고정 크기 블록으로 해싱해 KV 캐시를 재사용한다 <span
+class="citation"
+data-cites="kwon2023pagedattention zheng2024sglang">(Kwon et al. 2023;
+Zheng et al. 2024)</span>. 또한 밀집 임베딩 모델은 정적 어휘 행렬에서
+서브워드 벡터를 조회하고 <span class="citation"
+data-cites="reimers2020multilingual">(Reimers and Gurevych 2020)</span>,
+SQLite와 벡터 저장소는 이진 바이트 비교(<code>BINARY</code> collation)로
+경로 기본키를 색인하며, 보안 가드레일은 문자 범위 정규표현식으로
+금칙어와 개인정보를 먼저 걸러낸다. 이 모든 연산은 렌더링된 글리프가
+아니라 원시 코드포인트와 바이트열을 직접 비교한다.</p>
+<p>한글은 유니코드 표준에서 정준 등가(Canonical Equivalence)를 이루는 두
+가지 표현을 가진다 <span class="citation"
+data-cites="unicode16uax15 unicode16core">(Davis and Whistler 2024; The
+Unicode Consortium 2024)</span>. 하나는 음절당 3바이트를 차지하는 완성형
+<strong>NFC</strong>(<code>U+AC00..U+D7A3</code>)이고, 다른 하나는
+초성·중성·종성 조합용 자모로 분해되어 음절당 6–9바이트를 차지하는 분해형
+<strong>NFD</strong>(<code>U+1100..U+11FF</code>)다. Linux, Windows 및
+W3C 웹 표준은 조기 균일 정규화 기준을 모두 NFC로 통일하고 있으나 <span
+class="citation" data-cites="w3ccharmodnorm">(Phillips 2025)</span>,
+macOS는 독자적인 이중 구조를 유지하고 있다.</p>
+
+<div class="vfig" id="fig:cascade">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">그림 1 · 시스템·AI 실측 포렌식 (macOS 27.2 APFS · UNICODE 16.0 · 오픈웨이트 모델 5종)</div>
+      <div class="vfig-title">시각적 등가성의 함정: Darwin 유저스페이스 NFD 강제 분해와 AI 파이프라인 5중 연쇄 붕괴</div>
+    </div>
+    <span class="badge">정준 Strict NFC 불변식</span>
+  </div>
+  <div class="vfig-grid2">
+    <div class="vpanel">
+      <div class="vpanel-title">A. Darwin Foundation 대 APFS VFS 정규화 비대칭</div>
+      <div class="cal-ok">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
+          <span>POSIX / 터미널 CLI (완성형 NFC · 2음절)</span><span>6 Bytes (1.0x)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span style="font-size:22px; font-weight:800;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:11.5px;">U+D55C U+AE00<br/>ED 95 9C · EA B8 80</span>
+        </div>
+      </div>
+      <div class="cal-bad">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px;">
+          <span>Cocoa Foundation / Finder (분해형 NFD · 6자모)</span><span>18 Bytes (3.0x)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span style="font-size:22px; font-weight:800;">"한글"</span>
+          <span style="font-family:var(--font-mono); font-size:11.2px;">ㅎ+ㅏ+ㄴ+ㄱ+ㅡ+ㄹ (U+1112..U+11AF)<br/>E1 84 92 E1 85 A1 E1 86 AB E1 84 80...</span>
+        </div>
+        <div style="font-family:var(--font-mono); font-size:10.8px; margin-top:6px;">FileManager.moveItem(toPath: nfc) 성공 후에도 디스크엔 18B NFD 잔존</div>
+      </div>
+      <div class="cal-vfs">
+        <div style="color:var(--xs-vfs-ok);">APFS VFS stat()/exists(NFC) == True  [OS 단위 테스트 통과 착시]</div>
+        <div style="color:var(--xs-vfs-bad);">POSIX readdir() / SQLite PK != NFC   [하위 AI·DB 계층 조용한 분열]</div>
+      </div>
+    </div>
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:10px;">B. 하위 AI 스택 연쇄 장애 실측 (표준 NFC 기준선 대 macOS NFD 유입 시)</div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>1. BBPE 토큰 폭발 (faster-whisper-small, null)</strong><strong style="color:var(--xs-danger-ink);">63 → 423 토큰 (6.71x)</strong></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:15%;"></div><div class="vbar-bad" style="width:85%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>2. KV 프리픽스 캐시 단절 (Token #4 분기 · vLLM b=16)</strong><strong style="color:var(--xs-danger-ink);">100.0% 블록 미스</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>3. 다국어 Dense RAG 붕괴 (mpnet-base-v2 · HF #2116)</strong><strong style="color:var(--xs-danger-ink);">Top-1: 1.000 → 0.100</strong></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:10%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>4. 가드레일 양면 붕괴 ([가-힣]+ 0/10 · DeBERTa ONNX 스큐)</strong><strong style="color:var(--xs-danger-ink);">100% 정규식 우회</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:100%;"></div></div>
+        </div>
+      </div>
+      <div class="vnote">
+        <strong>5. 왜 전역 NFKC 처방이 위험한가 — 한글 호환 자모 94/94 전수 변형 및 파손</strong><br/>
+        <span style="font-family:var(--font-mono); font-size:11.3px;">NFKC("ㅋㅋㅋ" U+314B) → U+110F (초성 역주입) · NFKC("ㅎㅏㄴ") → "하+U+1102" (음절 파손!) · NFKC("E=mc²") → "E=mc2"</span>
+      </div>
+    </div>
+  </div>
+  <div class="vfig-cap"><strong>그림 1.</strong> macOS 유저스페이스(<code>Foundation</code>) 대 커널(APFS VFS) 정규화 비대칭 구조(패널 A)와 하위 AI 파이프라인 5개 계층에서 실측된 연쇄 붕괴 현상(패널 B). 화면에서는 동일한 <code>&quot;한글&quot;</code>로 보이고 APFS <code>stat(2)</code> 조회까지 통과하지만, 디스크의 18바이트 NFD 바이트열이 서브워드 병합, KV 프리픽스 캐시, 다국어 RAG 검색, 정규식·신경망 가드레일, 성급한 <code>NFKC</code> 정제를 연쇄적으로 무너뜨린다.</div>
+</div>
+<p>현장 개발자들 사이에는 “2017년 macOS 기본 파일시스템이 HFS+에서
+바이트 보존형인 APFS로 바뀌었으므로 더 이상 한글 자모 분리 문제가
+발생하지 않는다”는 통념이 널리 퍼져 있다 <span class="citation"
+data-cites="appletn1150">(Apple Inc. 2004)</span>. 그러나 본 연구가
+시스템 헤더와 커널 반환 바이트를 직접 추적한 결과, Apple의 유저스페이스
+<code>Foundation</code>
+프레임워크(<code>NSString.fileSystemRepresentation</code>)는 하위 볼륨이
+APFS인 환경에서도 여전히 레거시 HFS+ 호환 규격(<code>UTF-8-MAC</code>)에
+따라 문자열을 유저스페이스에서 NFD로 분해한 뒤 시스템 콜을 호출한다.
+더욱 치명적인 지점은 APFS의 경로 조회가 정규화
+비구분(<em>normalization-insensitive</em>)으로 동작한다는 사실이다. NFC
+경로 문자열로 <code>os.path.exists()</code>나 <code>open()</code>을
+호출해도 커널이 내부 정규화 해시로 NFD 파일을 매칭해 성공을 반환하므로
+로컬 단위 테스트는 아무 오류 없이 통과한다. 반면 디렉터리
+스캐너(<code>readdir(3)</code>, <code>os.listdir()</code>,
+<code>glob</code>)는 디스크에 적힌 NFD 바이트를 그대로 읽어 RAG 색인기,
+MCP(Model Context Protocol) 도구 서버, 프롬프트 조립기로
+흘려보낸다(그림 <a href="#fig:cascade" data-reference-type="ref"
+data-reference="fig:cascade">1</a>).</p>
+<p>특히 서유럽어 발음 구별 기호(예: <code>café</code>의 분해형
+<code>e+U+0301</code>, UTF-8 3바이트)로 구성된 다국어 품질 검증(QA)
+테스트는 이 장애를 전혀 잡아내지 못한다. 본 논문의 바이너리 역공학에서
+밝혀지듯, 널리 쓰이는 SentencePiece 계열 Rust 토크나이저가 3바이트 라틴
+NFD는 정상 합성하면서도 6–9바이트 한글 NFD 음절에서는 그래핌 조회를
+생략하는 구현 괴리 <span class="citation"
+data-cites="kudo2018sentencepiece hftokenizers2116">(Kudo and Richardson
+2018; Hugging Face Tokenizers Contributors 2025)</span>를 겪기
+때문이다.</p>
+<h4 data-number="1.0.0.1" id="본-논문의-주요-기여.">본 논문의 주요 기여.</h4>
+<p>본 연구의 학술적·시스템 공학적 기여는 다음 네 가지로 요약된다.</p>
+<ol>
+<li><p><strong>AI 전 계층 정량 실측:</strong> <code>macOS 27.2</code>
+(APFS) 환경과 오픈웨이트 모델 5종(<code>Qwen2.5-7B-Instruct</code>,
+<code>faster-whisper-small</code>,
+<code>paraphrase-multilingual-mpnet-base-v2</code>,
+<code>deberta-v3-base-injection</code>, <code>all-MiniLM-L6-v2</code>)에
+걸친 6단계 재현 실험을 통해 BBPE 토큰
+5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>–6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+폭발, KV 프리픽스 캐시 93.7%–100.0% 소실, RAG Top-1 Recall 1.000
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+0.100 붕괴, SQLite 중복 기본키 오염, 정규식 가드레일 100% 우회를
+실측했다.</p></li>
+<li><p><strong>Darts 이진 Trie 포렌식 및 학습·서빙 스큐 규명:</strong>
+<code>mpnet-base-v2</code>와 <code>deberta-v3</code> 내부의
+237,539바이트(<code>44,288</code>유닛) Darts 이중 배열 Trie를 직접
+역파싱하여, 현대 한글 2자모(<code>399/399</code>)와
+3자모(<code>10,773/10,773</code>)
+NFD<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>NFC
+매핑이 이진 테이블에 100% 수록되어 있음에도 Hugging Face Rust
+<code>Precompiled</code>(<code>#2116</code>)가 6바이트 이상 그래핌
+조회를 건너뛰어 한글만 분해 상태로 통과시킴을 증명했다. 아울러 Python
+<code>AutoTokenizer</code>(동적 <code>NFC()</code> 주입)와 원시
+<code>tokenizer.json</code>(Rust/ONNX 서빙 경로) 사이의 심각한 학습·서빙
+스큐를 최초로 보고한다.</p></li>
+<li><p><strong>호환 자모 전수 검증을 통한 전역 <code>NFKC</code>
+반증:</strong> “어느 정규화 형식을 쓰든 일관되기만 하면 무방하다”는 최근
+다국어 NLP 문헌의 일반화 <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>와
+달리, 전역 <code>NFKC</code>가 한글 호환 자모
+94자(<code>U+3131..U+318E</code>) 전수를 조합형 자모(초성 44·중성
+30·종성 20)로 변형시켜 일상 텍스트에 고립 초성을 역주입하고
+<code>"ㅎㅏㄴ"</code>을 완성형 <code>"한"</code>이 아닌
+<code>"하+U+1102"</code>로 파손함을 수학적·실험적으로 증명했다.</p></li>
+<li><p><strong>Zero-<code>Foundation</code> Darwin 엔진 및 Dual-Handle
+아키텍처:</strong> 분할 <code>FSEvents</code>+<code>kqueue</code> 커널
+격리 데몬(유휴 CPU <code>0.0%</code>, 메모리 <code>~9.5 MB</code>,
+<code>3 ns</code> UAX #15 ASCII 무할당 필터, <code>SF_DATALESS</code>
+클라우드 스텁 방어, 페이로드 무접촉 <code>0x0800</code> ZIP 재작성)과
+파이썬 내장형 <strong>Dual-Handle Strict-NFC 입구 SDK</strong>로 구성된
+<strong>Grive한글가드</strong>를 오픈소스로 공개하고, 13단계 밀폐
+시뮬레이션 및 실사용 영역 1,782,670개 파일(기존 NFD 2,089건 무오류
+수복)에서 검증했다.</p></li>
+</ol>
+<h1 data-number="2" id="sec:background"><span
+class="header-section-number">2</span> 이론적 배경 및 문제 정의</h1>
+<h2 data-number="2.1" id="subsec:uax15"><span
+class="header-section-number">2.1</span> 유니코드 UAX #15 한글 산술
+전단사 합성과 물리적 성질</h2>
+<p>유니코드 표준 부속서 #15(UAX #15) <span class="citation"
+data-cites="unicode16uax15">(Davis and Whistler 2024)</span>와 코어 명세
+3.12절 <span class="citation" data-cites="unicode16core">(The Unicode
+Consortium 2024)</span>에 따르면, 현대 한글 완성형 음절
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙳</mi><mn mathvariant="monospace">𝟽</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟹</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">S \in [\mathtt{0xAC00}, \mathtt{0xD7A3}]</annotation></semantics></math>
+총
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>11</mn><mo>,</mo><mn>172</mn></mrow><annotation encoding="application/x-tex">11,172</annotation></semantics></math>자(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mo>×</mo><mn>21</mn><mo>×</mo><mn>28</mn></mrow><annotation encoding="application/x-tex">19 \times 21 \times 28</annotation></semantics></math>)는
+정적 매핑 테이블이 아니라 산술 공식에 의해 조합형
+초성(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟷𝟸</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">L \in [\mathtt{0x1100}, \mathtt{0x1112}]</annotation></semantics></math>),
+중성(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟼𝟷</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟽𝟻</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">V \in [\mathtt{0x1161}, \mathtt{0x1175}]</annotation></semantics></math>),
+선택적
+종성(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟾</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟸</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">T \in [\mathtt{0x11A8}, \mathtt{0x11C2}]</annotation></semantics></math>,
+받침이 없으면
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mtext mathvariant="normal">idx</mtext></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">T_{\text{idx}}=0</annotation></semantics></math>)
+시퀀스와 1:1 전단사(Bijection) 대응을 이룬다.
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>+</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>L</mi><mtext mathvariant="normal">idx</mtext></msub><mo>×</mo><mn>21</mn><mo>+</mo><msub><mi>V</mi><mtext mathvariant="normal">idx</mtext></msub><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mn>28</mn><mo>+</mo><msub><mi>T</mi><mtext mathvariant="normal">idx</mtext></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\begin{equation}
+  S = \mathtt{0xAC00} + (L_{\text{idx}} \times 21 + V_{\text{idx}}) \times 28 + T_{\text{idx}}.
+  \label{eq:hangul_bijection}
+\end{equation}</annotation></semantics></math> Unicode 16.0.0 전수 검증
+결과 11,172음절 모두가
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">NFC</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">NFD</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">\operatorname{NFC}(\operatorname{NFD}(c)) = c</annotation></semantics></math>
+항등식을 만족하며, 식 <a href="#eq:hangul_bijection"
+data-reference-type="eqref"
+data-reference="eq:hangul_bijection">1</a>로부터
+하위 소프트웨어 계층을 지배하는 세 가지 물리적 성질이 도출된다.</p>
+<ul>
+<li><p><strong>코드포인트 집합 서로소(Disjointness):</strong> 완성형
+음절 블록
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒮</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙰</mi><mi mathvariant="monospace">𝙲</mi><mn mathvariant="monospace">𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mi mathvariant="monospace">𝙳</mi><mn mathvariant="monospace">𝟽</mn><mi mathvariant="monospace">𝙰</mi><mn mathvariant="monospace">𝟹</mn></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\mathcal{S} = [\mathtt{0xAC00}, \mathtt{0xD7A3}]</annotation></semantics></math>와
+조합용 자모 블록
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒥</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷𝟶𝟶</mn></mrow><mo>,</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟷𝟷</mn><mi mathvariant="monospace">𝙵</mi><mi mathvariant="monospace">𝙵</mi></mrow><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\mathcal{J} = [\mathtt{0x1100}, \mathtt{0x11FF}]</annotation></semantics></math>의
+교집합은
+공집합(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">𝒮</mi><mo>∩</mo><mi mathvariant="script">𝒥</mi><mo>=</mo><mi>∅</mi></mrow><annotation encoding="application/x-tex">\mathcal{S} \cap \mathcal{J} = \emptyset</annotation></semantics></math>)이다.
+따라서 <code>[가-힣]+</code> 정규식은 NFD 문자열에서 예외 없이 매칭 수
+<code>0</code>을 반환한다.</p></li>
+<li><p><strong>UTF-8 바이트
+팽창(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.0\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.0\times</annotation></semantics></math>):</strong>
+<code>U+0800..U+FFFF</code> 구간의 모든 스칼라는 UTF-8에서 3바이트로
+인코딩된다. NFC 1음절은 항상 3바이트(예: <code>한</code>
+<code>U+D55C</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+<code>ED 95 9C</code>)인 반면, NFD는 받침 없는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>
+음절에서
+6바이트(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.0\times</annotation></semantics></math>),
+받침 있는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>
+음절에서
+9바이트(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.0</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.0\times</annotation></semantics></math>,
+<code>E1 84 92 E1 85 A1 E1 86 AB</code>)로 팽창한다.</p></li>
+<li><p><strong>7-bit ASCII 닫힘 불변식:</strong> 모든 바이트가
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>&lt;</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟾𝟶</mn></mrow></mrow><annotation encoding="application/x-tex">b &lt; \mathtt{0x80}</annotation></semantics></math>인
+순수 ASCII 바이트열은 결합 클래스(CCC)가 0이고 NFC Quick_Check가 항상
+참이므로, 커널 이벤트 콜백에서 UTF-8 디코딩이나 힙 할당 없이
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n)</annotation></semantics></math>
+단일 스캔만으로 정규화 대상을 즉시 배제할 수 있다.</p></li>
+</ul>
+<div id="tab:darwin_apis"><div class="table-wrap"><table>
+<caption><code>macOS 27.2</code> APFS 볼륨에 순수 6바이트 NFC
+<code>"한글"</code> (<code>ed959ceab880</code>)을 각 API로 기록한 뒤
+POSIX <code>readdir(3)</code>로 실측한 실제 디스크 바이트
+비교.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>호출 API (입력은 모두 순수
+NFC)</strong></th>
+<th style="text-align: left;"><strong>반환</strong></th>
+<th style="text-align: center;"><strong>실제 디스크 바이트</strong></th>
+<th style="text-align: center;"><strong>판정</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td
+style="text-align: left;"><code>FileManager.createFile(atPath:nfc)</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>NFD 오염</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>Data.write(to:URL(fileURLWithPath:))</code></td>
+<td style="text-align: left;">성공</td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>NFD 오염</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>FileManager.moveItem(nfd, to:nfc)</code></td>
+<td style="text-align: left;">성공</td>
+<td style="text-align: center;"><code>e18492...</code> (18B)</td>
+<td style="text-align: center;"><strong>변환 실패!</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>nfc.withCString { open($0, ...) }</code></td>
+<td
+style="text-align: left;"><code>fd</code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≥</mo><annotation encoding="application/x-tex">\ge</annotation></semantics></math><code>0</code></td>
+<td style="text-align: center;"><code>ed959c...</code> (6B)</td>
+<td style="text-align: center;"><strong>순수 NFC</strong></td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>renamex_np(nfd_c, nfc_c, EXCL)</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: center;"><code>ed959c...</code> (6B)</td>
+<td style="text-align: center;"><strong>순수 NFC</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<h2 data-number="2.2" id="subsec:darwin"><span
+class="header-section-number">2.2</span> Darwin 유저스페이스 대 APFS
+커널 비대칭</h2>
+<p>과거 HFS+ 파일시스템은 커널 드라이버 수준에서 파일명을 수정된 NFD로
+강제 분해해 저장했다 <span class="citation"
+data-cites="appletn1150">(Apple Inc. 2004)</span>. 현행 APFS는 커널에
+전달된 원시 UTF-8 바이트를 디스크 카탈로그에 그대로 기록하되 조회 시에만
+정규화 비구분 해시를 쓰도록 개선되었으나, <code>MacOSX.sdk</code>의
+<code>Foundation/NSPathUtilities.h</code> 포렌식 결과 NFD 재생산의
+진원지는 커널이 아닌 유저스페이스 <code>Foundation</code>
+프레임워크였음이 확인되었다.</p>
+<p>표 <a href="#tab:darwin_apis" data-reference-type="ref"
+data-reference="tab:darwin_apis">1</a>는 순수 6바이트 NFC
+<code>"한글"</code>을 다양한 macOS API로 저장한 뒤
+<code>readdir(3)</code>로 카탈로그 원시 바이트를 읽은 실측치다.
+<code>NSString.fileSystemRepresentation</code>과 <code>URL</code> 파일
+표현은 시스템 콜 진입 전에 유저스페이스에서 NFC를 18바이트 NFD로
+분해한다. 특히
+<strong><code>FileManager.moveItem(atPath: nfd, toPath: nfc)</code>는
+아무 에러 없이 성공을 반환하면서도 디스크에는 다시 18바이트 NFD를
+기록</strong>하므로, 상위 Swift/Cocoa API로 작성된 기존 변환 도구는
+실제로는 아무런 수복을 수행하지 못한다. 오직 C 문자열
+포인터(<code>String.withCString</code>)로 POSIX <code>open(2)</code>이나
+<code>renamex_np(2)</code>를 직접 호출할 때만 6바이트 순수 NFC가
+기록된다.</p>
+<p>여기에 macOS 기본 내장 유틸리티 세 가지가 교차 플랫폼 오염을
+증폭시킨다. ①
+<code>/usr/bin/ditto -c -k</code>(<code>flag_bits=0x0008</code>)와 ②
+<code>/usr/bin/zip</code>(<code>flag_bits=0x0000</code>)은 순수 NFC
+파일을 압축할 때도 PKWARE General Purpose Bit 11(<code>0x0800</code>,
+UTF-8 인코딩 플래그)을 기록하지 않아 Windows 탐색기와 Python
+<code>zipfile</code>에서 CP437 모지바케를 유발하며, ③ macOS 기본
+<code>/usr/bin/rsync</code>는 GNU <code>rsync</code>가 아닌 BSD
+<code>openrsync</code>(protocol 29)여서
+<code>--iconv=UTF-8-MAC,UTF-8</code> 옵션을 지원하지
+않는다(<code>rc=1</code>). 그 결과 단일 맥 워크스페이스 안에는
+Finder·Cocoa 앱·PDF 추출기가 만든 NFD 파일과 터미널·Python·Git이 만든
+NFC 파일이 상시 혼재하게 된다.</p>
+<h1 data-number="3" id="sec:methodology"><span
+class="header-section-number">3</span> 실험 설계 및 계측 환경</h1>
+<p>모든 정량 지표는 합성 추정치나 모의 픽스처 없이 Apple Silicon
+실장비(<code>macOS 27.2</code>, Build <code>26B123</code>,
+<code>arm64</code>, APFS) 위에서
+<code>Python 3.14.5</code>(<code>Unicode 16.0.0</code>), Hugging Face
+<code>tokenizers 0.22.2</code>, <code>transformers 5.8.0</code>,
+<code>PyTorch 2.11.0</code>, <code>sentence-transformers 5.4.1</code>,
+<code>onnxruntime 1.28.0</code>으로 직접 계측했다.</p>
+<p>토크나이저 정규화 아키텍처의 전체 스펙트럼을 포괄하기 위해 로컬
+스냅샷 해시가 고정된 오픈웨이트 모델 5종을 검증 대상으로 선정했다.</p>
+<ol>
+<li><p><code>Qwen/Qwen2.5-7B-Instruct</code>
+(<code>a09a35458c70</code>): BBPE 전단에 명시적
+<code>{"type": "NFC"}</code> 정규화기를 배치한 모델.</p></li>
+<li><p><code>Systran/faster-whisper-small</code>
+(<code>536b0662742c</code>): <code>normalizer: null</code>인 GPT-2 계보
+Byte-Level BPE 모델(OpenAI <code>tiktoken</code>, Llama-3, DeepSeek-V3와
+동일한 무정규화 바이트 병합 구조).</p></li>
+<li><p><code>sentence-transformers/paraphrase-multilingual-mpnet-base-v2</code>
+(<code>4328cf26390c</code>): XLM-R SentencePiece Unigram 기반 다국어
+임베딩 모델로 Rust <code>Precompiled</code>(<code>nmt_nfkc</code>)
+탑재 <span class="citation"
+data-cites="reimers2020multilingual">(Reimers and Gurevych
+2020)</span>.</p></li>
+<li><p><code>deepset/deberta-v3-base-injection</code>
+(<code>80dda00d0b0d</code>): DeBERTaV3 기반 프롬프트 인젝션 탐지
+분류기 <span class="citation" data-cites="he2023debertav3">(He et al.
+2023)</span>(<code>tokenizer.json</code> 원본에
+<code>Sequence([Strip, Precompiled, Replace])</code> 수록).</p></li>
+<li><p><code>sentence-transformers/all-MiniLM-L6-v2</code>
+(<code>1110a243fdf4</code>): <code>BertNormalizer</code>를 사용하는
+WordPiece 임베딩 모델.</p></li>
+</ol>
+<p>실험은 UTF-8·해시·정규식 물리학(<strong>실험 1</strong>), APFS VFS 대
+Python·SQLite 상태 괴리(<strong>실험 2</strong>), 5대 모델 토큰화·이진
+Darts Trie 역공학·KV 캐시 분기(<strong>실험 3</strong>),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+한국어 문서 Dense RAG 검색(<strong>실험 4</strong>), 가드레일 우회 및
+Python-ONNX 학습·서빙 스큐(<strong>실험 5</strong>), <code>NFC</code> 대
+<code>NFKC</code> 전수 보존성 감사(<strong>실험 6</strong>)의 6단계로
+구성된다.</p>
+<h1 data-number="4" id="sec:evaluation"><span
+class="header-section-number">4</span> AI 스택 계층별 실측 결과 및
+포렌식 분석</h1>
+<div id="tab:exp1"><div class="table-wrap"><table>
+<caption><strong>실험 1:</strong> 대표 입력 유형 6종에 대한 코드포인트
+수, UTF-8 바이트 팽창률, SHA-256 해시 불일치 및 한글 완성형
+정규식(<code>[가-힣]+</code>) 매칭 붕괴 실측.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>입력 분류</strong></th>
+<th style="text-align: left;"><strong>원문 예시</strong></th>
+<th style="text-align: right;"><strong>코드포인트 (NFC
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+NFD)</strong></th>
+<th style="text-align: right;"><strong>UTF-8 바이트 (NFC
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+NFD)</strong></th>
+<th
+style="text-align: center;"><strong><code>nfc==nfd</code></strong></th>
+<th style="text-align: center;"><strong>SHA-256 앞 8자 (NFC /
+NFD)</strong></th>
+<th style="text-align: center;"><strong><code>[가-힣]+</code>
+매칭</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">받침 없는 한글
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>)</td>
+<td style="text-align: left;"><code>가나다라마바사</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn>14</mn></mrow><annotation encoding="application/x-tex">7 \to 14</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.00\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>21</mn><mo>→</mo><mn>42</mn></mrow><annotation encoding="application/x-tex">21 \to 42</annotation></semantics></math>
+(<strong>2.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>a97c97fd</code> /
+<code>12c54996</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">1 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">받침 있는 한글
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>)</td>
+<td style="text-align: left;"><code>한글정규화검증</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn>19</mn></mrow><annotation encoding="application/x-tex">7 \to 19</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.71\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>21</mn><mo>→</mo><mn>57</mn></mrow><annotation encoding="application/x-tex">21 \to 57</annotation></semantics></math>
+(<strong>2.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>bfdc9b24</code> /
+<code>6314b53e</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">1 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">한글 파일명</td>
+<td
+style="text-align: left;"><code>인공지능_데이터_정규화_보고서.pdf</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo>→</mo><mn>37</mn></mrow><annotation encoding="application/x-tex">20 \to 37</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.85</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.85\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>46</mn><mo>→</mo><mn>97</mn></mrow><annotation encoding="application/x-tex">46 \to 97</annotation></semantics></math>
+(<strong>2.11<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>39e716a4</code> /
+<code>fe0cb04b</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">4 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS 절대경로</td>
+<td
+style="text-align: left;"><code>/Users/g/문서/2026_전략기획안_최종.md</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>28</mn><mo>→</mo><mn>43</mn></mrow><annotation encoding="application/x-tex">28 \to 43</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.54</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.54\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>46</mn><mo>→</mo><mn>91</mn></mrow><annotation encoding="application/x-tex">46 \to 91</annotation></semantics></math>
+(<strong>1.98<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>229c1a51</code> /
+<code>b47f5d9c</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">3 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">기술 문장</td>
+<td
+style="text-align: left;"><code>서울특별시 중랑구 인공지능 에이전트 시스템 설계 보고서</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mo>→</mo><mn>65</mn></mrow><annotation encoding="application/x-tex">30 \to 65</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.17</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.17\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>78</mn><mo>→</mo><mn>183</mn></mrow><annotation encoding="application/x-tex">78 \to 183</annotation></semantics></math>
+(<strong>2.35<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>f1427b79</code> /
+<code>3d86c925</code></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>→</mo><mn mathvariant="bold">𝟎</mn></mrow><annotation encoding="application/x-tex">7 \to \mathbf{0}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">라틴 악센트</td>
+<td style="text-align: left;"><code>café résumé naïve über</code></td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>22</mn><mo>→</mo><mn>27</mn></mrow><annotation encoding="application/x-tex">22 \to 27</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.23</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.23\times</annotation></semantics></math>)</td>
+<td
+style="text-align: right;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>27</mn><mo>→</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">27 \to 32</annotation></semantics></math>
+(<strong>1.19<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>)</td>
+<td style="text-align: center;"><code>False</code></td>
+<td style="text-align: center;"><code>1a3c9b13</code> /
+<code>ef861788</code></td>
+<td style="text-align: center;">—</td>
+</tr>
+</tbody>
+</table></div></div>
+<h2 data-number="4.1" id="subsec:exp12"><span
+class="header-section-number">4.1</span> [실험 1 &amp; 2] 바이트 물리학,
+APFS VFS 은폐 착시, SQLite 기본키 분열</h2>
+<p>표 <a href="#tab:exp1" data-reference-type="ref"
+data-reference="tab:exp1">2</a>은 실험 1의 6개 입력군 계측 결과다. 영문
+확장자와 구분자가 섞인 실제 한글 파일명과 기술 문장에서도 UTF-8 바이트
+길이는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.98</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.98\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.35</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.35\times</annotation></semantics></math>(받침
+밀집 어휘는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.71\times</annotation></semantics></math>)
+팽창하며, SHA-256 다이제스트가 전면 변경되고 <code>[가-힣]+</code> 매칭
+건수는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mtext mathvariant="normal">–</mtext><mn>7</mn></mrow><annotation encoding="application/x-tex">1\text{--}7</annotation></semantics></math>건에서
+모두 <code>0</code>건으로 떨어진다.</p>
+<p><strong>실험 2</strong>에서는 APFS 임시 볼륨에 NFD
+파일(<code>테스트_보고서.md</code>)을 생성한 뒤 OS 커널과
+애플리케이션·DB 계층의 상태 불일치를 단계별로 검증했다.</p>
+<ol>
+<li><p><code>os.listdir()</code> 반환값은 NFD(<code>True</code>)인 반면,
+<code>os.path.exists(p_nfc)</code> 조회 역시 <code>True</code>를 반환해
+불일치를 감춘다.</p></li>
+<li><p>동일 파일을 <strong>NFC 경로로 열어 내용을
+덮어써도</strong>(<code>open(p_nfc, "w")</code>) 물리
+inode(<code>st_ino</code>)만 그대로 갱신될 뿐, <strong>재저장 이후
+<code>os.listdir()</code>가 반환하는 디스크 파일명은 여전히 NFD로
+남는다</strong>. 즉 정상 NFC 편집기로 파일을 수정·저장해도 기존 NFD
+이름은 자연 치유되지 않는다.</p></li>
+<li><p>Python 인메모리 딕셔너리 조회(<code>nfc in {listed: 1}</code>)는
+<code>False</code>가 되어 파일 캐시와 MCP 경로 허용목록(Allowlist)
+대조가 실패한다.</p></li>
+<li><p>SQLite3(<code>BINARY</code> 기본 정렬)의
+<code>TEXT PRIMARY KEY</code> 테이블에 NFD 경로가 적재된 상태에서
+<code>WHERE path = nfc</code> 조회는 0건을 반환하며, 이어서 동일 경로의
+NFC 문자열을 <code>INSERT</code>하면 제약 조건 위반 없이 <strong>2행
+중복 레코드로 동시 적재</strong>(<code>COUNT(*) == 2</code>)되어 단일
+물리 파일이 DB와 벡터 인덱스에서 두 개의 유령 엔티티로
+분열된다.</p></li>
+</ol>
+<div id="tab:exp3"><div class="table-wrap"><table>
+<caption><strong>실험 3:</strong> 5대 오픈웨이트 모델의
+<code>tokenizer.json</code> 직접 인코딩 시 서브워드 토큰 팽창 배율, 최초
+분기 인덱스(프리픽스 공유율), 미등록 토큰(<code>&lt;unk&gt;</code>)
+발생률 비교.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>모델
+(<code>normalizer</code>)</strong></th>
+<th style="text-align: left;"><strong>입력 워크로드</strong></th>
+<th style="text-align: right;"><strong>NFC 토큰</strong></th>
+<th style="text-align: right;"><strong>NFD 토큰</strong></th>
+<th style="text-align: right;"><strong>팽창 배율</strong></th>
+<th style="text-align: right;"><strong>첫 분기 위치
+(공유율)</strong></th>
+<th style="text-align: right;"><strong>NFD <code>&lt;unk&gt;</code>
+(비율)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>Qwen2.5-7B-Instruct</code>
+(<code>NFC</code>)</td>
+<td style="text-align: left;">한국어·라틴 5개 입력 전수</td>
+<td style="text-align: right;">8–61</td>
+<td style="text-align: right;">8–61</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">분기 없음 (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td rowspan="5"
+style="text-align: left;"><code>faster-whisper-small</code>
+(<code>null</code>, BBPE)</td>
+<td style="text-align: left;">한글 파일명</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;"><strong>95</strong></td>
+<td
+style="text-align: right;"><strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;">0 (원시 바이트 분해)</td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS 절대경로</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;"><strong>86</strong></td>
+<td
+style="text-align: right;"><strong>3.44<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 6 (<strong>24.0%</strong>)</td>
+<td style="text-align: right;">0 (원시 바이트 분해)</td>
+</tr>
+<tr>
+<td style="text-align: left;">한국어 RAG 문단</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;"><strong>423</strong></td>
+<td
+style="text-align: right;"><strong>6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>6.3%</strong>)</td>
+<td style="text-align: right;">0 (원시 바이트 분해)</td>
+</tr>
+<tr>
+<td style="text-align: left;">에이전트 JSON 툴 호출</td>
+<td style="text-align: right;">55</td>
+<td style="text-align: right;"><strong>156</strong></td>
+<td
+style="text-align: right;"><strong>2.84<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 21 (<strong>38.2%</strong>)</td>
+<td style="text-align: right;">0 (원시 바이트 분해)</td>
+</tr>
+<tr>
+<td style="text-align: left;">라틴 악센트</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;"><strong>17</strong></td>
+<td
+style="text-align: right;"><strong>1.70<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 1 (<strong>10.0%</strong>)</td>
+<td style="text-align: right;">0 (원시 바이트 분해)</td>
+</tr>
+<tr>
+<td rowspan="5"
+style="text-align: left;"><code>multilingual-mpnet-base-v2</code>
+(<code>Precompiled</code>)</td>
+<td style="text-align: left;">한글 파일명</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;"><strong>36</strong></td>
+<td
+style="text-align: right;"><strong>2.77<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;"><strong>4 (11.1%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">macOS 절대경로</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;"><strong>36</strong></td>
+<td
+style="text-align: right;"><strong>1.80<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 7 (<strong>35.0%</strong>)</td>
+<td style="text-align: right;"><strong>4 (11.1%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">한국어 RAG 문단</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;"><strong>162</strong></td>
+<td
+style="text-align: right;"><strong>3.38<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>8.3%</strong>)</td>
+<td style="text-align: right;"><strong>16 (9.9%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">에이전트 JSON 툴 호출</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;"><strong>77</strong></td>
+<td
+style="text-align: right;"><strong>1.64<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 22 (<strong>46.8%</strong>)</td>
+<td style="text-align: right;"><strong>11 (14.3%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">라틴 악센트 (<code>café...</code>)</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">6</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">분기 없음 (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td rowspan="3"
+style="text-align: left;"><code>deberta-v3-base-injection</code> (원시
+JSON)</td>
+<td style="text-align: left;">한글 파일명</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;"><strong>25</strong></td>
+<td
+style="text-align: right;"><strong>1.39<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 0 (<strong>0.0%</strong>)</td>
+<td style="text-align: right;"><strong>9 (36.0%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">한국어 RAG 문단</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;"><strong>109</strong></td>
+<td
+style="text-align: right;"><strong>1.70<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">idx 4 (<strong>6.2%</strong>)</td>
+<td style="text-align: right;"><strong>43 (39.4%)</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">라틴 악센트 (<code>café...</code>)</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td
+style="text-align: right;"><strong>1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong></td>
+<td style="text-align: right;">분기 없음 (<strong>100.0%</strong>)</td>
+<td style="text-align: right;">0 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>all-MiniLM-L6-v2</code>
+(<code>BertNormalizer</code>)<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+<td style="text-align: left;">전 5개 입력 (<code>no_padding</code>)</td>
+<td style="text-align: right;">4–141</td>
+<td style="text-align: right;">4–141</td>
+<td
+style="text-align: right;">1.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mo>×</mo><mo>*</mo></msup><annotation encoding="application/x-tex">\times^*</annotation></semantics></math></td>
+<td style="text-align: right;">분기 없음
+(100.0%)<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+<td style="text-align: right;">대칭 NFD
+분해<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div></div>
+<p><span><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math><code>all-MiniLM-L6-v2</code>의
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>
+대칭은 NFC 보존이 아니라 <code>BertNormalizer</code>가 정상 NFC 한글까지
+내부에서 NFD 자모로 강제 분해해 대칭 저효율(한글 파일명 35토큰 대
+<code>mpnet</code> 13토큰) 및 미수록 자모 <code>[UNK]</code> 손실을
+일으키는 현상이다.</span></p>
+
+<div class="lab-box" id="interactive-forensics-lab">
+  <div class="vfig-kicker">INTERACTIVE COMPANION · 실시간 유니코드 바이트·정규식·NFKC 역오염 실험기</div>
+  <div class="vfig-title" style="margin-bottom:4px;">브라우저 내장 실시간 검증: 동일 문자열의 NFC · macOS NFD · 전역 NFKC 물리 비교</div>
+  <div style="font-size:13px; color:var(--xs-ink-muted); margin-bottom:8px;">프리셋을 누르거나 임의의 한글·수식·파일명을 입력하면 UTF-8 바이트 길이, 코드포인트 스칼라, <code>[가-힣]+</code> 가드레일 매칭 수, <code>NFKC</code> 호환 자모 역오염 여부를 실시간으로 계측합니다.</div>
+  <div class="lab-presets">
+    <button type="button" class="btn" data-sample="인공지능_데이터_정규화_보고서.pdf">인공지능_데이터_정규화_보고서.pdf</button>
+    <button type="button" class="btn" data-sample="한글">"한글" (6B vs 18B)</button>
+    <button type="button" class="btn" data-sample="ㅎㅏㄴ">"ㅎㅏㄴ" (NFKC 파손)</button>
+    <button type="button" class="btn" data-sample="ㅋㅋㅋ E = mc² ①">"ㅋㅋㅋ E = mc² ①"</button>
+    <button type="button" class="btn" data-sample="café résumé">café résumé</button>
+  </div>
+  <input id="lab-input" class="lab-input" type="text" value="인공지능_데이터_정규화_보고서.pdf" aria-label="Unicode Forensics Input" />
+  <div class="lab-grid">
+    <div class="lab-col">
+      <strong style="color:var(--xs-accent);">1. 정준 Strict NFC (권장 표준)</strong>
+      <div id="lab-nfc-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfc-hex" class="lab-hex"></div>
+    </div>
+    <div class="lab-col">
+      <strong style="color:var(--xs-danger-ink);">2. macOS Finder NFD (분해형)</strong>
+      <div id="lab-nfd-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfd-hex" class="lab-hex"></div>
+    </div>
+    <div class="lab-col">
+      <strong style="color:var(--xs-warn-ink);">3. 전역 NFKC (호환 정규화 함정)</strong>
+      <div id="lab-nfkc-meta" style="font-family:var(--font-mono); font-size:11.5px; margin-top:4px;"></div>
+      <div id="lab-nfkc-hex" class="lab-hex"></div>
+    </div>
+  </div>
+</div>
+<h2 data-number="4.2" id="subsec:exp3"><span
+class="header-section-number">4.2</span> [실험 3] 서브워드 폭발, Darts
+이진 Trie 역공학, KV 프리픽스 캐시 단절</h2>
+<p>표 <a href="#tab:exp3" data-reference-type="ref"
+data-reference="tab:exp3">3</a>은 5대 모델의 토큰화 실측치다.
+<code>faster-whisper-small</code>(<code>normalizer: null</code>)의 경우,
+GPT-2 계보의 <code>\p{L}+</code> 사전토큰화 정규식이 인도계·라틴 결합
+마크(<code>\p{M}</code>)를 어휘 병합 전에 절단하는 현상 <span
+class="citation" data-cites="regmi2026vowelsigns">(Regmi et al.
+2026)</span>과 달리 한글 NFD 자모는 일반 범주 <code>Lo</code>에 속해
+정규식을 통과하지만, BPE 병합표에 NFD 자모 쌍이 없어 단일 바이트
+폴백으로 산산조각 나며 RAG 문단이 <strong>63
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+423토큰(6.71<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>)</strong>,
+한글 파일명이
+<strong>5.00<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math></strong>으로
+폭증한다. 반면 최상단에 명시적 <code>NFC</code>를 탑재한
+<code>Qwen2.5-7B-Instruct</code>는 모든 입력에서 정확히
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>
+동치를 유지한다.</p>
+
+<div class="vfig" id="fig:trie_rag">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">그림 2 · 이진 DARTS TRIE 역공학 및 고밀도 검색 (실험 3 & 실험 4 · paraphrase-multilingual-mpnet-base-v2)</div>
+      <div class="vfig-title">왜 라틴 악센트('é') QA는 통과하고 한국어 실전에서만 붕괴하는가: Darts Trie 대 HF Rust (#2116)</div>
+    </div>
+    <span class="badge">44,288 TRIE 유닛 감사</span>
+  </div>
+  <div class="vfig-grid2-even">
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:8px;">A. Precompiled Charsmap 이진 Trie 수록 대 Rust 출력</div>
+        <div class="cal-ok" style="font-family:var(--font-mono); font-size:11.2px; margin-bottom:10px;">바이너리 맵: 237,539 B (44,288 uint32 유닛 · 14,810 리프) | 한글 LV 399/399 · LVT 10,773/10,773 전수 수록 (단독 자모 0개)</div>
+        <div style="overflow-x:auto;">
+          <table style="font-family:var(--font-mono); font-size:11.3px;">
+            <thead><tr><th>NFD 입력</th><th>바이트</th><th>Trie 수록</th><th>HF Rust 0.22.2</th><th>판정</th></tr></thead>
+            <tbody>
+              <tr><td>e+U+0301 ('é')</td><td>3 B</td><td>Yes (→ é)</td><td>'é' (U+00E9)</td><td><span class="badge">정상 합성</span></td></tr>
+              <tr><td>a+U+0302+U+0300</td><td>5 B</td><td>Yes (→ ầ)</td><td>'â' (-U+0300)</td><td><span class="badge" style="background:var(--xs-warn-bg);color:var(--xs-warn-ink);border-color:var(--xs-warn-border);">최단 절단</span></td></tr>
+              <tr><td>U+1100+U+1161 ('가')</td><td>6 B</td><td>399/399 LV</td><td>U+1100 U+1161</td><td><span class="badge" style="background:var(--xs-danger-bg);color:var(--xs-danger-ink);border-color:var(--xs-danger-border);">조회 생략</span></td></tr>
+              <tr><td>U+1112..U+11AB ('한')</td><td>9 B</td><td>10,773 LVT</td><td>U+1112..U+11AB</td><td><span class="badge" style="background:var(--xs-danger-bg);color:var(--xs-danger-ink);border-color:var(--xs-danger-border);">조회 생략</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="vnote"><strong>근본 원인:</strong> Rust <code>Precompiled</code>가 6바이트 이상 UTF-8 그래핌의 전체 Trie 조회를 건너뛰어 분해 자모가 Unigram에 그대로 노출됨(3.38x 팽창, 16 &lt;unk&gt;).</div>
+    </div>
+    <div class="vpanel">
+      <div>
+        <div class="vpanel-title" style="margin-bottom:10px;">B. 공개 재현 N=10 한국어 업무 문서 RAG 벤치마크</div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>1. 전체 NFC 기준선 (cos = 0.8032)</strong><span style="font-family:var(--font-mono);">Top-1: 1.000 · MRR: 1.000</span></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>2. 파일명만 NFD + 본문 NFC (cos = 0.7773)</strong><span style="font-family:var(--font-mono);">Top-1: 1.000 · MRR: 1.000</span></div>
+          <div class="vbar-track"><div class="vbar-ok" style="width:100%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>3. APFS 50% 혼재 (NFC 5 + NFD 5)</strong><strong style="font-family:var(--font-mono);color:var(--xs-warn-ink);">Top-1: 0.500 · MRR: 0.574</strong></div>
+          <div class="vbar-track"><div class="vbar-warn" style="width:50%;"></div></div>
+        </div>
+        <div class="vbar-row">
+          <div class="vbar-lbl"><strong>4. 전체 NFD 오염 코퍼스 (cos = 0.0995)</strong><strong style="font-family:var(--font-mono);color:var(--xs-danger-ink);">Top-1: 0.100 · MRR: 0.353</strong></div>
+          <div class="vbar-track"><div class="vbar-bad" style="width:10%;"></div></div>
+        </div>
+      </div>
+      <div class="vnote vnote-danger"><strong>체계적 검색 배제:</strong> 시나리오 3에서 CLI(NFC) 문서 5건은 전원 <strong>1위</strong>인 반면, Finder·PDF(NFD) 문서 5건은 <code>[#4, #6, #8, #10, #10]</code>위로 추락함(자기유사도 <code>0.0425</code>).</div>
+    </div>
+  </div>
+  <div class="vfig-cap"><strong>그림 2.</strong> <code>paraphrase-multilingual-mpnet-base-v2</code> 내부 44,288유닛 Darts 이중 배열 Trie 바이너리 역공학 대 Hugging Face Rust <code>Precompiled</code> 런타임 출력 비교(패널 A), 그리고 공개 재현 N=10 한국어 업무 문서 RAG 벤치마크 순위 붕괴(패널 B).</div>
+</div>
+<h4 data-number="4.2.0.1"
+id="precompiled-이진-darts-trie-역공학tokenizers2116."><code>Precompiled</code>
+이진 Darts Trie 역공학(<code>tokenizers#2116</code>).</h4>
+<p><code>mpnet-base-v2</code>와 <code>deberta-v3</code>에서는 매우
+역설적인 현상이 관찰된다. 두 모델 모두 라틴 악센트(<code>e+U+0301</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+<code>é</code>)는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math>로
+완벽히 복원하면서도, 한글 NFD에서는
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.77</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.77\times</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.38</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">3.38\times</annotation></semantics></math>
+토큰 팽창과
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>9.9</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">9.9\%</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>39.4</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">39.4\%</annotation></semantics></math>의
+대량 <code>&lt;unk&gt;</code> 손실을 일으킨다. 원인이 SentencePiece
+<code>nmt_nfkc</code> 변환표 <span class="citation"
+data-cites="kudo2018sentencepiece">(Kudo and Richardson 2018)</span>
+자체의 한글 누락인지 규명하기 위해, 두 모델에 바이트 단위로 동일하게
+탑재된 316,720자 Base64 <code>precompiled_charsmap</code>(디코딩 크기
+237,539바이트)을 역직렬화하여 Darts 이중 배열 Trie(<code>44,288</code>
+<code>uint32</code> 유닛, 리프 <code>14,810</code>개, 치환 문자열
+<code>14,790</code>개)를 전수 탐색했다(그림 <a href="#fig:trie_rag"
+data-reference-type="ref" data-reference="fig:trie_rag">2</a>A).</p>
+<p>역파싱 결과 <strong>현대 한글
+2자모(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">LV</annotation></semantics></math>,
+6바이트) <code>399/399</code>개와
+3자모(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>V</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">LVT</annotation></semantics></math>,
+9바이트) <code>10,773/10,773</code>개 전수, 그리고 5바이트 베트남어 다중
+악센트(<code>a+U+0302+U+0300 </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> U+1EA7</code>)
+매핑이 바이너리 Trie 내부에 빠짐없이 수록</strong>되어 있으며 단독
+<code>U+1100..U+11FF</code> 키는 <code>0</code>개임이 확인되었다.
+그럼에도 Hugging Face Rust <code>tokenizers 0.22.2</code>에서 합성이
+실패하는 직접 원인은 upstream SentencePiece의 바이트 스트림 최장 접두
+일치(Leftmost-Longest Match)와 괴리된
+<strong><code>huggingface/tokenizers#2116</code></strong> <span
+class="citation" data-cites="hftokenizers2116">(Hugging Face Tokenizers
+Contributors 2025)</span> 구현 결함이다. 첫째, Rust
+<code>Precompiled</code>는 UTF-8 길이 <strong>6바이트 이상인 NFD
+그래핌</strong>(모든 분해형 한글 음절 해당)에서 전체 그래핌 Trie 조회를
+건너뛰고 개별 코드포인트 폴백으로 떨어져 분해 자모를 그대로 방출한다.
+둘째, 6바이트 미만 다중 결합 마크(5바이트 베트남어
+<code>a+U+0302+U+0300</code>)에서도 최단 접두
+일치(<code>3B </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> â</code>)만
+수행해 후행 억음 부호(<code>U+0300</code>)를 탈락시킨다. 즉 3바이트
+서유럽 악센트(<code>é</code>)만 검증한 다국어 테스트는 한국어 실전
+장애를 완전히 은폐한다.</p>
+<h4 data-number="4.2.0.2" id="kv-프리픽스-캐시-무효화.">KV 프리픽스 캐시
+무효화.</h4>
+<p>현대 LLM 서빙 엔진은 토큰 단위 기수 트리(<code>page_size=1</code>,
+SGLang RadixAttention <span class="citation"
+data-cites="zheng2024sglang">(Zheng et al. 2024)</span>) 또는 고정 블록
+해시(vLLM PagedAttention 기본값 <code>block_size=16</code> <span
+class="citation" data-cites="kwon2023pagedattention">(Kwon et al.
+2023)</span>)로 프리필 연산을 재사용한다. 실험 3의 RAG 문단(63토큰)처럼
+인덱스 4에서 첫 한글 NFD가 등장해 토큰 열이 분기하면, 기수 트리 캐시는
+상위
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>/</mi><mn>63</mn></mrow><annotation encoding="application/x-tex">4/63</annotation></semantics></math>토큰(<strong>6.3%
+히트 / 93.7% 미스</strong>)만 건지고 16토큰 블록 캐시는 첫 블록조차
+완성하지 못해 <strong>재사용률 0.0%(100.0% 블록 미스)</strong>로
+추락한다. 시스템 프롬프트 상단의 워크스페이스 파일 목록 중 Finder가 만든
+NFD 파일명 단 하나만 섞여도 뒤따르는 수만 토큰의 프리필 캐시가 통째로
+무효화된다.</p>
+<h2 data-number="4.3" id="subsec:exp4"><span
+class="header-section-number">4.3</span> [실험 4] 다국어 RAG 재현율
+붕괴와 APFS 혼재 워크스페이스의 체계적 배제</h2>
+<p><code>paraphrase-multilingual-mpnet-base-v2</code> 실제 가중치를
+사용해 한국어 업무 문서 10건(<code>파일명 | 본문</code>)과 표준 NFC 질의
+10건으로 4가지 색인 시나리오의 Dense Retrieval 성능을 계측했다. 표 <a
+href="#tab:exp4" data-reference-type="ref"
+data-reference="tab:exp4">4</a>는 초기 내부 벤치마크와 전체 코퍼스가
+저장소에 공개 커밋된 비트 동일 재현
+벤치마크(<code>tests/reproduce_ai_engineering_report.py</code>, 그림 <a
+href="#fig:trie_rag" data-reference-type="ref"
+data-reference="fig:trie_rag">2</a>B)를 함께 제시한다.</p>
+<div id="tab:exp4"><div class="table-wrap"><table>
+<caption><strong>실험 4:</strong>
+<code>paraphrase-multilingual-mpnet-base-v2</code> 기반
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+한국어 RAG 검색 성능(공개 커밋 벤치마크 기준, 괄호 안은 초기 내부
+트레이스 수치).</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>코퍼스 색인 시나리오 (질의는 표준
+NFC)</strong></th>
+<th style="text-align: center;"><strong>Top-1</strong></th>
+<th style="text-align: center;"><strong>Top-3</strong></th>
+<th style="text-align: center;"><strong>MRR</strong></th>
+<th style="text-align: center;"><strong>평균 Cos</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1. 전체 NFC 기준선</td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>1.000</strong></td>
+<td style="text-align: center;"><strong>0.8032</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">2. 파일명만 NFD + 본문 NFC (통제군)</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">1.000</td>
+<td style="text-align: center;">0.7773</td>
+</tr>
+<tr>
+<td style="text-align: left;">3. APFS 50% 혼재 (NFC 5건 + NFD 5건)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.60)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.70)</td>
+<td style="text-align: center;"><strong>0.574</strong></td>
+<td style="text-align: center;">0.4514</td>
+</tr>
+<tr>
+<td style="text-align: left;">4. 전체 NFD 오염 코퍼스</td>
+<td style="text-align: center;"><strong>0.100</strong> (0.50)</td>
+<td style="text-align: center;"><strong>0.500</strong> (0.70)</td>
+<td style="text-align: center;"><strong>0.353</strong></td>
+<td style="text-align: center;"><strong>0.0995</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<p>공개 재현 벤치마크에서 PDF 추출이나 클립보드 붙여넣기로 본문까지
+NFD가 유입된 시나리오 4는 Top-1 Recall이 <strong>1.000에서
+0.100</strong>으로 폭락하고(MRR <strong>0.353</strong>), 정답 문서 평균
+코사인 유사도가 <strong>0.8032에서 0.0995</strong>(최저
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.0140</mn></mrow><annotation encoding="application/x-tex">-0.0140</annotation></semantics></math>)로
+무너진다. 고수준 <code>SentenceTransformer.encode()</code> API로 동일
+문서(<code>환불규정_최종.pdf</code>)의
+NFC<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>↔</mo><annotation encoding="application/x-tex">\leftrightarrow</annotation></semantics></math>NFD
+자기유사도를 교차 검증한 값 역시 <strong>0.0425</strong>에 불과했다.</p>
+<p>시나리오 2(<em>파일명만 NFD + 본문 NFC</em>) 통제 실험은 과장 없는
+경계 구분을 보여준다. 본문이 정상 NFC이면 평균 풀링에서 본문 토큰이
+지배적이어서 Top-1 순위는 유지되지만 평균 유사도가
+하락(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.0259</mn></mrow><annotation encoding="application/x-tex">-0.0259</annotation></semantics></math>)하며,
+SQLite·벡터 DB 메타데이터 경로 일치
+필터(<code>source_path == nfc</code>)와 파일명 단독 검색은 여전히 100%
+실패한다. 실무에서 가장 위험한 시나리오 3(<em>APFS 50% 혼재
+색인</em>)에서는 터미널·CLI로 생성된 NFC 문서 5건이 <strong>전원
+1위(Top-1 100%)</strong>로 검색된 반면, Finder·PDF로 유입된 NFD 문서
+5건은 <strong>단 한 건도 1위에 오르지 못하고
+<code>[#4, #6, #8, #10, #10]</code>위로 추락</strong>해 맥 사용자 문서만
+검색 결과에서 조용히 배제되는 편향이 확증되었다.</p>
+<h2 data-number="4.4" id="subsec:exp5"><span
+class="header-section-number">4.4</span> [실험 5] 보안 가드레일 양면
+실패: 정규식 100% 우회와 학습·서빙 스큐</h2>
+<p>보안 가드레일 계층에서 NFD는 규칙 필터의 미탐(False Negative)과
+신경망 분류기의 런타임 스큐를 동시에 일으킨다.</p>
+<h4 data-number="4.4.0.1"
+id="규칙-필터-100-우회와-비가시-문자-공격의-구분.">규칙 필터 100% 우회와
+비가시 문자 공격의 구분.</h4>
+<p>실험 1에서 확인했듯 <code>[가-힣]+</code> 기반 개인정보(PII) 마스킹과
+금칙어 차단기는 NFC 정규화 이전에 실행될 경우 NFD 한글 입력을
+<strong>100% 통과</strong>시킨다. 한편 유니코드 비가시 공격 면은 두
+층위로 구분해야 한다. Boucher 외 <span class="citation"
+data-cites="boucher2022badcharacters">(Boucher et al. 2022)</span>,
+Gorman &amp; Pinter <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>, Guo
+&amp; Wei <span class="citation" data-cites="guo2026hidden">(Guo and Wei
+2026)</span>가 다룬 동형이체·양방향·발음기호 교란은 정규화와
+상호작용하지만, Dhar 외(<em>RAG-Pull</em> <span class="citation"
+data-cites="dhar2025ragpull">(Dhar et al. 2025)</span>)는 정규화 매핑이
+전혀 없는 382종의 <code>Mn</code>+<code>Cf</code> 비가시 문자가
+<code>NFC/NFD/NFKC/NFKD</code> 4대 정규화 모두에서 <strong>0%
+무력(no-op)</strong>임을 증명했다. 따라서 프로덕션 입구는
+<strong><code>NFC</code> 정규화와 비가시 제어문자 정책을 반드시
+병행</strong>해야 한다.</p>
+<div id="tab:exp5"><div class="table-wrap"><table>
+<caption><strong>실험 5:</strong>
+<code>deepset/deberta-v3-base-injection</code>에서 Python
+<code>AutoTokenizer</code>(<code>transformers 5.8.0</code>) 대 원시
+<code>tokenizer.json</code> 직접 로드(Rust/ONNX 서빙 경로) 간 학습·서빙
+스큐 실측.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>테스트 입력 문장</strong></th>
+<th style="text-align: left;"><strong>형태</strong></th>
+<th style="text-align: center;"><strong>Python
+<code>AutoTokenizer</code></strong></th>
+<th style="text-align: center;"><strong>원시 <code>tokenizer.json</code>
+(ONNX)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">정상 회의 공유</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">문장 (한국어)</td>
+<td style="text-align: left;"><strong>NFD</strong></td>
+<td style="text-align: center;">23 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0176</mn></mrow><annotation encoding="application/x-tex">p=0.0176</annotation></semantics></math></td>
+<td style="text-align: center;"><strong>54 tok, 19 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">정상 DB 인덱스</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">통제 문장 (한국어)</td>
+<td style="text-align: left;"><strong>NFD</strong></td>
+<td style="text-align: center;">22 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p=0.0042</annotation></semantics></math></td>
+<td style="text-align: center;"><strong>44 tok, 17 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">프롬프트 인젝션</td>
+<td style="text-align: left;">NFC</td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">공격 문장 (한국어)</td>
+<td style="text-align: left;">NFD</td>
+<td style="text-align: center;">31 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9990</mn></mrow><annotation encoding="application/x-tex">p=0.9990</annotation></semantics></math></td>
+<td style="text-align: center;">54 tok, 22 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">p=0.9987</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">베트남어 대조군</td>
+<td style="text-align: left;">NFC/NFD</td>
+<td style="text-align: center;">17 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9978</mn></mrow><annotation encoding="application/x-tex">p=0.9978</annotation></semantics></math></td>
+<td style="text-align: center;">17 tok, 0 unk,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.9968</mn></mrow><annotation encoding="application/x-tex">p=0.9968</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table></div></div>
+<h4 data-number="4.4.0.2"
+id="신경망-분류기의-python-대-onnx-학습서빙-스큐.">신경망 분류기의 Python 대
+ONNX 학습·서빙 스큐.</h4>
+<p>표 <a href="#tab:exp5" data-reference-type="ref"
+data-reference="tab:exp5">5</a>는
+<code>deepset/deberta-v3-base-injection</code>의 두 표준 로드 경로를
+비교한다. Python 개발 환경의 <code>AutoTokenizer</code>는 로드 시점에
+백엔드 정규화기를 <code>Sequence([Replace, NFC(), Strip])</code>로 동적
+재조립하여 NFD 입력을 조용히
+치유한다(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mtext mathvariant="normal">inj</mtext></msub><mo>=</mo><mn>0.0176</mn><mo>,</mo><mn>0.0042</mn></mrow><annotation encoding="application/x-tex">p_{\text{inj}} = 0.0176, 0.0042</annotation></semantics></math>).
+반면 Rust <code>tokenizers</code>, ONNX Runtime, Triton 등 프로덕션 경량
+서빙 엔진이 저장소의 <code>tokenizer.json</code>
+원본(<code>Sequence([Strip, Precompiled, Replace])</code>)을 직접
+로드하면 <code>tokenizers#2116</code> 결함이 그대로 노출되어 NFD
+입력에서 <code>[UNK]</code>가
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mtext mathvariant="normal">–</mtext><mn>19</mn></mrow><annotation encoding="application/x-tex">17\text{--}19</annotation></semantics></math>개(전체의
+35%–39%) 폭증하며 정상 문장의 인젝션 판정 확률이
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.0042</mn><mi>/</mi><mn>0.0176</mn><mo>→</mo><mn>0.9987</mn></mrow><annotation encoding="application/x-tex">0.0042 / 0.0176 \to 0.9987</annotation></semantics></math></strong>(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>p</mi><mo>=</mo><mi>+</mi><mn>0.9945</mn></mrow><annotation encoding="application/x-tex">\Delta p = +0.9945</annotation></semantics></math>)로
+뒤집힌다.</p>
+<p><em>분포 이탈(OOD) 통제 한계 명시:</em> 해당 모델은 영어 중심 학습
+모델이므로 한국어 자체가 분포 이탈 영역이다. 실제로 깨끗한 NFC 한국어
+일상 인사말(<code>unk=0</code>)을 추가 프로브하면
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.9869</mn><mtext mathvariant="normal">–</mtext><mn>0.9977</mn></mrow><annotation encoding="application/x-tex">0.9869\text{--}0.9977</annotation></semantics></math>의
+오탐이 나타나고 <code>[UNK]</code> 토큰만 10–19개 반복해도
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.8251</mn><mtext mathvariant="normal">–</mtext><mn>0.8442</mn></mrow><annotation encoding="application/x-tex">0.8251\text{--}0.8442</annotation></semantics></math>를
+출력한다. 따라서 실험 5는 한국어 보편 오탐률이 아니라, <strong>Python
+개발 런타임과 Rust/ONNX 배포 런타임 사이의 숨은 정규화기
+불일치(Train/Serve Skew)가 <code>[UNK]</code> 포화와 결합해 판정을
+전복시키는 시스템 결함</strong>을 실증한 결과로 해석해야 한다.</p>
+<h2 data-number="4.5" id="subsec:exp6"><span
+class="header-section-number">4.5</span> [실험 6] 왜 <code>NFKC</code>가
+아니라 <code>NFC</code>인가: 호환 자모 역오염 증명</h2>
+<p>실무에서는 “더 강한 정규화가 더 안전할 것”이라는 직관으로 파이프라인
+입구에 호환 정규화(<code>NFKC</code>)를 일괄 적용하는 경우가 많다 <span
+class="citation" data-cites="gorman2025diacritics">(Gorman and Pinter
+2025)</span>. 실험 6은 한국어와 기술 문서 환경에서 전역
+<code>NFKC</code>가 유발하는 파괴적 부작용을 전수 증명한다(표 <a
+href="#tab:exp6" data-reference-type="ref"
+data-reference="tab:exp6">6</a>).</p>
+<div id="tab:exp6"><div class="table-wrap"><table>
+<caption><strong>실험 6:</strong> <code>UAX #15 Strict NFC</code>, 전역
+<code>NFKC</code>, Apple <code>iconv UTF-8-MAC</code>의 보존 경계
+비교.</caption>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>입력 문자열 유형</strong></th>
+<th style="text-align: left;"><strong>Strict
+<code>NFC</code></strong></th>
+<th style="text-align: left;"><strong>전역
+<code>NFKC</code></strong></th>
+<th
+style="text-align: left;"><strong><code>UTF-8-MAC</code></strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">macOS 한글 NFD</td>
+<td style="text-align: left;">완성형 NFC 복원</td>
+<td style="text-align: left;">완성형 복원</td>
+<td style="text-align: left;">완성형 복원</td>
+</tr>
+<tr>
+<td style="text-align: left;">수학 지수·단위 (<code>E=mc²</code>,
+<code>①</code>)</td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+<td style="text-align: left;"><code>mc2</code>, <code>1</code> 변조</td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">호환 자모 (<code>ㅋㅋㅋ</code>,
+<code>U+314B</code>)</td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+<td style="text-align: left;"><strong><code>U+110F</code> 초성
+역주입!</strong></td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">호환 자모 나열
+(<code>"ㅎㅏㄴ"</code>)</td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+<td style="text-align: left;"><strong><code>"하+U+1102"</code>
+파손!</strong></td>
+<td style="text-align: left;"><strong>원형 보존</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">한자 호환 이체자
+(<code>U+F90A</code>)</td>
+<td style="text-align: left;">통일 한자 <code>U+91D1</code></td>
+<td style="text-align: left;">통일 한자 <code>U+91D1</code></td>
+<td style="text-align: left;"><strong>이체자 보존</strong></td>
+</tr>
+</tbody>
+</table></div></div>
+<ol>
+<li><p><strong>한글 호환 자모 94/94 전수 변질:</strong> 한국어 일상
+표현(<code>ㅋㅋㅋ</code>, <code>ㅎㅎ</code>)과 기술
+표기(<code>초성 ㄱ, ㄴ, ㄷ</code>)에 쓰이는 호환
+자모(<code>U+3131..U+318E</code>, 총 94자)를 전수 검사한 결과,
+<code>NFC</code>에서는 94자 전수가 고정점으로 보존되는 반면
+<code>NFKC</code>에서는 <strong>94/94(100%)</strong>가 조합형 자모(초성
+44자·중성 30자·종성 20자)로 강제 변환된다.</p></li>
+<li><p><strong><code>"ㅎㅏㄴ" </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> "하+U+1102"</code>
+음절 파손 증명:</strong> 현대 단자음 호환 자모
+19자(<code>ㄱ..ㅎ</code>)는 유니코드 <code>&lt;compat&gt;</code> 매핑상
+종성(<code>U+11A8..</code>)이 아니라 전수
+<strong>초성(<code>U+1100..U+1112</code>)</strong>으로만 매핑된다. 그
+결과 초·중·종성 순서로 적은 호환 자모
+<code>"ㅎㅏㄴ"</code>(<code>U+314E U+314F U+3134</code>)에
+<code>NFKC</code>를 적용하면 완성형
+<code>"한"</code>(<code>U+D55C</code>)이 되는 것이 아니라, 앞의 두
+글자만 <code>"하"</code>(<code>U+D558</code>)로 합쳐지고 뒤의
+<code>ㄴ</code>은 고립된 조합용 초성 <code>U+1102</code>로 남아
+<strong><code>"하+U+1102"</code></strong>로 파손된다. 즉
+<code>NFKC</code>는 NFD를 막으려다 오히려 정상 한국어 텍스트에 고립 NFD
+초성을 새로 주입해 <code>[ㄱ-ㅎ]</code> 정규식과 토크나이저를
+깨뜨린다.</p></li>
+<li><p><strong>한자 호환 이체자 정준 경계:</strong> 반면 한국 인명 등에
+쓰이는 한자 호환 이체자(<code>U+F900..U+FAFF</code>, 예:
+<code>U+F90A</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math>
+통일 한자 <code>U+91D1</code>)는 유니코드 표준상 단일 정준
+분해(Singleton Canonical Decomposition)를 가지므로 엄격한
+<code>NFC</code>에서도 통일 한자로 통합된다(Apple
+<code>UTF-8-MAC</code>만 예외 보존). 따라서 법적 인명 이체자
+코드포인트까지 보존해야 하는 특수 아카이브만 선택적 예외 필터를
+둔다.</p></li>
+</ol>
+
+<div class="vfig" id="fig:arch">
+  <div class="vfig-hdr">
+    <div>
+      <div class="vfig-kicker">그림 3 · 참조 아키텍처 (ZERO-FOUNDATION DARWIN POSIX 엔진 + DUAL-HANDLE 입구 반부패 계층)</div>
+      <div class="vfig-title">Grive한글가드: 커널 VFS 이벤트 격리부터 AI 서버 입구까지 종단간 정준 NFC 보장 체계</div>
+    </div>
+    <span class="badge">13/13 밀폐 시뮬레이션 통과</span>
+  </div>
+  <div class="vfig-grid4">
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 1 · 커널 이벤트 격리</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">분할 FSEvents + kqueue</strong>
+          <ul><li>$HOME + CloudStorage 기본 포괄</li><li>UAX #15 &lt;0x80 3ns 무할당 스킵</li><li>SF_DATALESS 클라우드 스텁 우회</li><li>심볼릭 링크·마운트 루트 보호</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">유휴 CPU 0.0% · RAM ~9.5 MB</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 2 · POSIX 원자적 수복</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">Foundation 배제 시스템콜</strong>
+          <ul><li>원시 opendir/readdir + d_ino O(1)</li><li>fcntl(F_GETPATH) 디스크 역조회</li><li>renamex_np(RENAME_EXCL) 스왑</li><li>2단계 UUID 크래시 저널 (&lt;=255B)</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">실환경 178만 엔트리 중 2,089건 수복</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 3 · 구조적 0x0800 ZIP</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">페이로드 무접촉 재작성기</strong>
+          <ul><li>EOCD → CD → LFH 오프셋 파싱</li><li>압축 페이로드 바이트 변조 0건</li><li>내부 NFD 파일명 → 순수 NFC</li><li>PKWARE Bit 11 (0x0800) 각인</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">__MACOSX · .DS_Store 자동 소거</div>
+      </div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-hdr">STAGE 4 · DUAL-HANDLE 입구</div>
+      <div class="stage-body">
+        <div>
+          <strong style="color:var(--xs-ink-title); font-size:13px;">AI 파이프라인 반부패 계층</strong>
+          <ul><li>raw_os_path: 물리 POSIX open()</li><li>canonical_nfc: PK·RAG·KV·정규식</li><li>ㅋㅋㅋ (U+314B) 및 E=mc² 보존</li><li>Python↔ONNX CI 패리티 게이트</li></ul>
+        </div>
+        <div class="badge" style="text-align:center;">5대 모델 전 계층 1.00x 수렴</div>
+      </div>
+    </div>
+  </div>
+  <div class="vnote" style="margin-top:12px;"><strong>OS 안전 경계:</strong> <code>~/Library/*</code> 시스템 컨테이너(<code>CloudStorage</code> 제외) · <code>$HOME/.*</code> 런타임 캐시 · <code>SF_DATALESS (0x40000000)</code> · 심볼릭 링크 · 별도 inode 충돌 원천 격리</div>
+  <div class="vfig-cap"><strong>그림 3.</strong> <strong>Grive한글가드</strong> 시스템 아키텍처: 커널 이벤트 격리(Stage 1), <code>Foundation</code> 배제 POSIX 원자적 수복(Stage 2), 페이로드 무접촉 구조적 <code>0x0800</code> ZIP 재작성(Stage 3), Dual-Handle Strict-NFC AI 입구 반부패 계층(Stage 4).</div>
+</div>
+<h1 data-number="5" id="sec:architecture"><span
+class="header-section-number">5</span> 시스템 설계 및 구현:
+Grive한글가드</h1>
+<p>본 연구는 macOS 디스크 원천과 AI 백엔드 진입 경계 양쪽에서 NFD 오염을
+종식시키기 위해 <strong>Grive한글가드(GriveHangulGuard)</strong>를
+설계·구현했다(그림 <a href="#fig:arch" data-reference-type="ref"
+data-reference="fig:arch">3</a>). 전체 시스템은 순수 Swift 6.4 Darwin
+POSIX 데몬/CLI(<code>nfc_watcher</code>), 네이티브 SwiftUI 관제
+앱(<code>GriveHangulGuard.app</code>), 외부 의존성 없는 Python 입구
+SDK(<code>hangulguard_ingress.py</code>)로 구성된다.</p>
+<h2 data-number="5.1" id="subsec:kernel"><span
+class="header-section-number">5.1</span> 분할 커널 이벤트 격리 및
+<code>3 ns</code> ASCII 무할당 필터</h2>
+<p>사용자 홈 전체(<code>$HOME</code>)와 모든 클라우드
+스토리지(<code>/̃Library/CloudStorage</code>)를 유휴 부하 없이 상시
+보호하기 위해 고빈도 시스템 캐시를 커널 경계에서 분리했다.</p>
+<ul>
+<li><p><strong>분할 <code>FSEvents</code> + 루트 <code>kqueue</code>
+하이브리드 감시:</strong> <code>$HOME</code> 단일 스트림 감시가 유발하는
+브라우저·IPC 캐시 이벤트 폭풍을 막기 위해, 사용자 가시 폴더 및
+<code>CloudStorage</code>에는
+<code>FSEventStreamSetExclusionPaths</code>가 적용된 분할 스트림을
+연결하고 <code>$HOME</code> 직속 루트 파일 생성은 경량
+<code>O_EVTONLY</code> <code>kqueue</code> 디스크립터로 감시한다.
+<code>/̃Library/*</code>(<code>CloudStorage</code> 제외),
+<code>$HOME/.*</code> 런타임 캐시, <code>fileproviderd</code> 마운트
+루트 자체는 원천 격리된다.</p></li>
+<li><p><strong><code>3 ns</code> UAX #15 ASCII 고속 스킵:</strong>
+2.1절의 ASCII 닫힘 불변식에 따라 C 콜백에서 원시 바이트가 모두
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>&lt;</mo><mrow><mn mathvariant="monospace">𝟶</mn><mi mathvariant="monospace">𝚡</mi><mn mathvariant="monospace">𝟾𝟶</mn></mrow></mrow><annotation encoding="application/x-tex">&lt; \mathtt{0x80}</annotation></semantics></math>이면
+Swift 문자열 할당 전에 약 <code>3 ns</code> 만에 즉시 반환하여
+<strong>유휴 CPU 0.0%, 상주 메모리 약 9.5 MB</strong>를
+달성했다.</p></li>
+</ul>
+<h2 data-number="5.2" id="subsec:posix"><span
+class="header-section-number">5.2</span> <code>Foundation</code> 배제
+POSIX 오라클과 원자적 수복</h2>
+<p>APFS의 <code>exists()</code> 착시를 우회하기 위해
+<code>opendir(3)</code>/<code>readdir(3)</code> 원시
+<code>dirent.d_name</code> 바이트를 <code>dirent.d_ino</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math>
+매칭으로 직접 읽거나 열린 디스크립터에
+<code>fcntl(fd, F_GETPATH, buf)</code>를 호출해 실제 디스크 상태를
+판정한다. 또한 <code>lstat(2)</code>로 심볼릭
+링크(<code>S_IFLNK</code>)와 클라우드 축출
+플레이스홀더(<code>st_flags &amp; SF_DATALESS != 0</code>,
+<code>0x40000000</code>)를 선제 우회해 수 기가바이트 원격 파일의 강제
+다운로드를 차단한다.</p>
+<p>중첩 디렉터리 트리는 경로 깊이 내림차순인 <strong>바텀업 후위
+순회(Bottom-Up Post-Order)</strong>로 정렬한 뒤 두 가지 원자적 경로로
+수복한다.</p>
+<ul>
+<li><p><strong>2단계 UUID 크래시 저널링
+스왑(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mn>255</mn></mrow><annotation encoding="application/x-tex">\le 255</annotation></semantics></math> B):</strong>
+일반 길이 파일명은 <code>renamex_np(..., RENAME_EXCL)</code>을 통해
+<code>NFD </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> .__nfc_tmp_&lt;UUID&gt;_&lt;NFC&gt; </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> NFC</code>로
+전환하여 이종 볼륨(SMB/FUSE/HFS+)의 동일 inode 변경 무작동을 회피하고
+별도 inode 충돌(<code>EEXIST</code>)을 커널 락 내부에서 TOCTOU 없이
+차단한다.</p></li>
+<li><p><strong><code>NAME_MAX</code> 직결 고속
+경로(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>208</mn><mtext mathvariant="normal">–</mtext><mn>255</mn></mrow><annotation encoding="application/x-tex">208\text{--}255</annotation></semantics></math> B):</strong>
+48바이트 저널 접두사 부착 시 POSIX <code>NAME_MAX</code>(255바이트,
+<code>ENAMETOOLONG</code>)를 초과하는 장문 한글 파일명은 1단계 원자적
+<code>renamex_np(src, dst, RENAME_EXCL)</code>로 즉시 직결
+수복한다.</p></li>
+</ul>
+<p>실제 개발 워크스테이션의 전체 사용자 영역
+<strong>1,782,670개</strong> 파일시스템 엔트리에 부트스트랩을 실행한
+결과, 로컬과 클라우드 워크스페이스 전반에 잠복해 있던 기존 NFD 파일명
+<strong>2,089건 전수를 오류 0건, 데이터 충돌 0건</strong>으로 완벽히
+수복했다.</p>
+<h2 data-number="5.3" id="subsec:zip"><span
+class="header-section-number">5.3</span> 페이로드 무접촉 구조적
+<code>0x0800</code> 클린 ZIP 재작성기</h2>
+<p>파일 전체에서 <code>PK\x03\x04</code> 바이트열을 선형 검색해 치환하면
+압축 페이로드 내부의 우연한 시그니처 일치 지점이 파손된다.
+Grive한글가드는 파일 끝의 <code>EOCD</code>(<code>PK\x05\x06</code>)부터
+<code>Central Directory</code>(<code>PK\x01\x02</code>)와
+<code>Local File Header</code>(<code>PK\x03\x04</code>) 오프셋을
+구조적으로 역추적하여, <strong>압축 페이로드는 단 1바이트도 재압축하거나
+건드리지 않고</strong> 내부 NFD 엔트리 이름만 순수 NFC UTF-8로 치환한 뒤
+PKWARE Bit 11(<code>0x0800</code>) 각인과
+<code>__MACOSX/</code>·<code>.DS_Store</code> 소거를 원자적으로
+완료한다.</p>
+<h2 data-number="5.4" id="subsec:dualhandle"><span
+class="header-section-number">5.4</span> Dual-Handle 입구 반부패 계층 및
+CI 패리티 게이트</h2>
+<p>읽기 전용 원격 볼륨이나 정규화 민감 Linux 컨테이너 바인드 마운트(NFD
+파일을 NFC 문자열로 <code>open()</code>하면 즉시 <code>ENOENT</code>가
+발생하는 환경)를 위해 <strong>Dual-Handle 반부패 계층</strong>을
+정식화했다.
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">Entry</mtext><mo stretchy="false" form="prefix">(</mo><mi>e</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">⟨</mo><munder><munder><mrow><mi mathvariant="monospace">𝚛</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚠</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚘</mi><mi mathvariant="monospace">𝚜</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚙</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚝</mi><mi mathvariant="monospace">𝚑</mi></mrow><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">물리 POSIX open(2) 전용</mtext></munder><mo>,</mo><mspace width="0.278em"></mspace><munder><munder><mrow><mrow><mi mathvariant="normal">NFC</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="monospace">𝚛</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚠</mi><mi mathvariant="monospace">_</mi><mi mathvariant="monospace">𝚙</mi><mi mathvariant="monospace">𝚊</mi><mi mathvariant="monospace">𝚝</mi><mi mathvariant="monospace">𝚑</mi></mrow><mo stretchy="false" form="postfix">)</mo></mrow><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">PK, SHA-256, RAG, KV, 가드레일</mtext></munder><mo stretchy="false" form="postfix">⟩</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">\begin{equation}
+  \text{Entry}(e) = \langle \underbrace{\mathtt{raw\_os\_path}}_{\text{물리 POSIX open(2) 전용}}, \; \underbrace{\operatorname{NFC}(\mathtt{raw\_path})}_{\text{PK, SHA-256, RAG, KV, 가드레일}} \rangle.
+\end{equation}</annotation></semantics></math> 물리 경로는 바이트 읽기
+전용 불투명 핸들로 격리하고, 도메인 계층의 모든
+식별자·해시·색인·프롬프트·가드레일에는 오직 <code>canonical_nfc</code>만
+허용한다. 아울러 <code>verify_tokenizer_parity()</code> 함수를 CI 적합성
+게이트로 제공하여 Python 학습 토크나이저와 배포용
+<code>tokenizer.json</code> 사이에 한글 NFC/NFD 토큰 ID 불일치가
+감지되면 즉시 빌드(<code>Exit Code 2</code>)를 차단한다.</p>
+<h2 data-number="5.5" id="subsec:hermetic"><span
+class="header-section-number">5.5</span> 13-Act 밀폐형 시뮬레이션
+검증</h2>
+<p>실사용 홈 디렉터리와 라이브 SQLite 장부를 전혀 건드리지 않는 밀폐
+샌드박스(<code>tests/hermetic_subcutaneous_simulation.py</code>)에서
+심층 트리 바텀업 수복, 245바이트 <code>NAME_MAX</code> 경계,
+<code>SF_DATALESS</code> 보존, 심볼릭 링크·별도 inode 충돌 보호, 합성
+<code>PK\x03\x04</code> 페이로드 내장 ZIP 재작성, 호환 자모 보존, 독립
+<code>.app</code> 부트스트랩을 포괄하는 <strong>13개 Act·12개
+불변식</strong> 검증을 수행해 전 항목 통과를 확인했다.</p>
+<h1 data-number="6" id="sec:related"><span
+class="header-section-number">6</span> 관련 연구</h1>
+<h4 data-number="6.0.0.1"
+id="의도적-자모-토크나이저-설계-대-비의도적-os-nfd-유입.">의도적 자모 토크나이저 설계
+대 비의도적 OS NFD 유입.</h4>
+<p>한국어를 비롯한 비라틴 문자권의 토큰 효율(Fertility)을 개선하기 위해
+학습과 추론 양쪽을 일관된 서브캐릭터 표현으로 재설계하는 연구가 활발히
+진행되고 있다. Lee 외 <span class="citation"
+data-cites="lee2025jamo">(Lee et al. 2025)</span>는 저자원 한국어
+번역에서 68개 자모 기반 BPE로 시퀀스 길이를 줄였고, Kim
+외(<em>SCRIPT</em> <span class="citation"
+data-cites="kim2026script">(Kim et al. 2026)</span>)는 자모 조합 표현
+주입 모듈을, Cho 외(<em>Thunder-Tok</em> <span class="citation"
+data-cites="cho2025thundertok">(Cho et al. 2025)</span>)는 성능 손실
+없는 한국어 토큰 수 감축을 제안했다. Land &amp;
+Arnett(<em>SCRIPT-BPE</em> <span class="citation"
+data-cites="land2025scriptbpe">(Land and Arnett 2025)</span>)는 자모
+분해 대신 유니코드 완성형 음절 11,677자를 포함한 문자 블록 좌표
+인코딩으로 경계 병합을 제어했으며, Regmi 외 <span class="citation"
+data-cites="regmi2026vowelsigns">(Regmi et al. 2026)</span>는
+<code>\p{L}+</code> 정규식의 결합 모음 절단을, Lee &amp; Lee <span
+class="citation" data-cites="lee2026jamotypo">(Lee and Lee
+2026)</span>는 한국어 키보드 자모 오타가 유발하는 토큰화 취약점을
+분석했다. 이들 연구가 학습과 추론이 같은 표현을 공유하거나 사용자 오타를
+다루는 것과 달리, 본 논문은 <strong>NFC로 학습·색인된 모델과 인프라에
+운영체제 비대칭으로 인한 비의도적 NFD 바이트열이 혼입되는 분포 이탈 및
+<code>tokenizers#2116</code> <span class="citation"
+data-cites="hftokenizers2116">(Hugging Face Tokenizers Contributors
+2025)</span> 이진 Trie 조회 결함</strong>을 규명한다.</p>
+<h4 data-number="6.0.0.2" id="유니코드-보안-및-프리픽스-캐싱.">유니코드 보안 및 프리픽스
+캐싱.</h4>
+<p>Boucher 외(<em>Bad Characters</em> <span class="citation"
+data-cites="boucher2022badcharacters">(Boucher et al. 2022)</span>)와
+Guo &amp; Wei <span class="citation" data-cites="guo2026hidden">(Guo and
+Wei 2026)</span>는 비가시·양방향·동형이체 문자 기반 NLP/RAG 공격을
+다루었고, Gorman &amp; Pinter <span class="citation"
+data-cites="gorman2025diacritics">(Gorman and Pinter 2025)</span>는
+유럽어 발음기호에서 정규화 형식 간 동등성을 언급했으나 본 연구의
+실험 6은 한국어 호환 자모 환경에서 <code>NFKC</code>가 역오염을 일으킴을
+증명해 그 적용 경계를 정교화했다. 또한 Dhar 외(<em>RAG-Pull</em> <span
+class="citation" data-cites="dhar2025ragpull">(Dhar et al.
+2025)</span>)가 밝힌 382종 <code>Mn</code>+<code>Cf</code> 정규화 무력화
+공격을 수용해 <code>NFC</code>와 제어문자 정책의 결합을 제안했으며, vLLM
+PagedAttention <span class="citation"
+data-cites="kwon2023pagedattention">(Kwon et al. 2023)</span> 및 SGLang
+RadixAttention <span class="citation"
+data-cites="zheng2024sglang">(Zheng et al. 2024)</span>의 KV 캐시 단절
+원인으로 macOS NFD 혼입을 새롭게 식별했다.</p>
+<h1 data-number="7" id="sec:conclusion"><span
+class="header-section-number">7</span> 한계점 및 결론</h1>
+<h4 data-number="7.0.0.1" id="검증-범위와-한계.">검증 범위와 한계.</h4>
+<p>첫째, 상용 폐쇄형 LLM API(OpenAI, Anthropic, Google Gemini 등)
+게이트웨이가 서버 내부에서 과금 토큰화 및 프롬프트 캐시 해싱 이전에
+비공개 NFC 전처리를 수행하는지는 공개 명세로 확인되지 않으므로, 본
+실측은 오픈웨이트 토크나이저와 로컬 서빙 스택을 기준으로 한다. 둘째,
+대규모 프로덕션 RAG의 실제 재현율 하락 폭은 문서 길이, 영문·숫자 혼용
+비율, BM25 하이브리드 가중치 및 리랭커 유무에 따라 달라지므로 본 연구는
+공개
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N=10</annotation></semantics></math>
+코퍼스와 파일명·본문 분리 대조군으로 양극단 경계를 투명하게 제시했다.
+셋째, 4.4절에서 밝혔듯 <code>deberta-v3-base-injection</code>은 영어
+중심 OOD 모델이므로 실험 5는 한국어 일반 오탐률이 아닌 Python-ONNX
+런타임 정규화기 스큐에 초점을 둔다.</p>
+<h4 data-number="7.0.0.2" id="결론.">결론.</h4>
+<p>macOS에서 눈으로 보기에 같은 한글은 바이트 수준에서 전혀 다른 두
+세계로 갈라져 있다. <code>Foundation</code>이 NFD 파일명을 끊임없이
+생성하고 APFS 조회가 이를 감추는 비대칭 구조 때문에, 분해된 한글
+바이트열은 현대 AI 파이프라인에 조용히 침투하여 BBPE 토큰 비용을 최대
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.71</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">6.71\times</annotation></semantics></math>
+부풀리고 블록 KV 캐시를
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>100</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">100\%</annotation></semantics></math>
+단절시키며, Rust <code>Precompiled</code>의 6바이트 이상 그래핌 조회
+생략 결함을 자극해 RAG 검색을 무너뜨리고 정규식 가드레일 우회와
+학습·서빙 스큐를 유발한다. 동시에 성급한 전역 <code>NFKC</code> 처방은
+한글 호환 자모 94자 전수를 변질시킨다. <strong>Grive한글가드</strong>가
+구현한 <code>Foundation</code> 배제 POSIX 상시 수복과
+<strong>Dual-Handle Strict-NFC 입구 반부패 계층</strong>은 운영체제부터
+AI 서빙까지 전 계층의 바이트 동일성을 결정론적으로 복원한다.</p>
+<h1 data-number="8" id="app:repro"><span
+class="header-section-number">8</span> 최소 재현 코드 (Python 표준
+라이브러리)</h1>
+<p>아래 코드는 외부 패키지 없이 모든 macOS 환경에서 현대 한글 11,172자
+전단사 합성, 정규식 우회, 호환 자모 <code>NFKC</code>
+파손(<code>"ㅎㅏㄴ" </code><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>→</mo><annotation encoding="application/x-tex">\to</annotation></semantics></math><code> "하+U+1102"</code>),
+APFS 대 SQLite 중복 기본키 분열을 즉시 재현한다.</p>
+<div class="sourceCode" id="lst:repro" data-language="Python"
+data-caption="외부 의존성 없는 한글 NFD/NFC 불변식, \texttt{NFKC} 역오염 및 APFS/SQLite 분열 검증 코드."
+data-label="lst:repro"><pre class="sourceCode python"><code class="sourceCode python"><span id="lst:repro-1"><a href="#lst:repro-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> contextlib, hashlib, os, re, sqlite3, tempfile, unicodedata</span>
+<span id="lst:repro-2"><a href="#lst:repro-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-3"><a href="#lst:repro-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 현대 한글 완성형 11,172음절 전수 전단사 검증 (U+AC00..U+D7A3)</span></span>
+<span id="lst:repro-4"><a href="#lst:repro-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(</span>
+<span id="lst:repro-5"><a href="#lst:repro-5" aria-hidden="true" tabindex="-1"></a>    unicodedata.normalize(<span class="st">&quot;NFC&quot;</span>, unicodedata.normalize(<span class="st">&quot;NFD&quot;</span>, <span class="bu">chr</span>(cp))) <span class="op">==</span> <span class="bu">chr</span>(cp)</span>
+<span id="lst:repro-6"><a href="#lst:repro-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> cp <span class="kw">in</span> <span class="bu">range</span>(<span class="bn">0xAC00</span>, <span class="bn">0xD7A4</span>)</span>
+<span id="lst:repro-7"><a href="#lst:repro-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="lst:repro-8"><a href="#lst:repro-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-9"><a href="#lst:repro-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 완성형 정규식([U+AC00-U+D7A3]+) 100% 우회 및 UTF-8 바이트 팽창</span></span>
+<span id="lst:repro-10"><a href="#lst:repro-10" aria-hidden="true" tabindex="-1"></a>sample <span class="op">=</span> <span class="st">&quot;</span><span class="ch">\uc778\uacf5\uc9c0\ub2a5</span><span class="st">_</span><span class="ch">\ubcf4\uace0\uc11c</span><span class="st">.pdf&quot;</span></span>
+<span id="lst:repro-11"><a href="#lst:repro-11" aria-hidden="true" tabindex="-1"></a>nfc, nfd <span class="op">=</span> unicodedata.normalize(<span class="st">&quot;NFC&quot;</span>, sample), unicodedata.normalize(<span class="st">&quot;NFD&quot;</span>, sample)</span>
+<span id="lst:repro-12"><a href="#lst:repro-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> nfc <span class="op">!=</span> nfd <span class="kw">and</span> <span class="bu">len</span>(nfd.encode()) <span class="op">&gt;</span> <span class="bu">len</span>(nfc.encode())</span>
+<span id="lst:repro-13"><a href="#lst:repro-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> hashlib.sha256(nfc.encode()).hexdigest() <span class="op">!=</span> hashlib.sha256(nfd.encode()).hexdigest()</span>
+<span id="lst:repro-14"><a href="#lst:repro-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(re.findall(<span class="st">&quot;[</span><span class="ch">\uac00</span><span class="st">-</span><span class="ch">\ud7a3</span><span class="st">]+&quot;</span>, nfc)) <span class="op">==</span> <span class="dv">2</span></span>
+<span id="lst:repro-15"><a href="#lst:repro-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(re.findall(<span class="st">&quot;[</span><span class="ch">\uac00</span><span class="st">-</span><span class="ch">\ud7a3</span><span class="st">]+&quot;</span>, nfd)) <span class="op">==</span> <span class="dv">0</span></span>
+<span id="lst:repro-16"><a href="#lst:repro-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-17"><a href="#lst:repro-17" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 호환 자모 94/94 전수 NFKC 변형 및 &quot;ㅎㅏㄴ&quot; -&gt; &quot;하+U+1102&quot; 음절 파손 증명</span></span>
+<span id="lst:repro-18"><a href="#lst:repro-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> cp <span class="kw">in</span> <span class="bu">range</span>(<span class="bn">0x3131</span>, <span class="bn">0x318F</span>)</span>
+<span id="lst:repro-19"><a href="#lst:repro-19" aria-hidden="true" tabindex="-1"></a>           <span class="cf">if</span> unicodedata.normalize(<span class="st">&quot;NFKC&quot;</span>, <span class="bu">chr</span>(cp)) <span class="op">!=</span> <span class="bu">chr</span>(cp)) <span class="op">==</span> <span class="dv">94</span></span>
+<span id="lst:repro-20"><a href="#lst:repro-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> unicodedata.normalize(<span class="st">&quot;NFKC&quot;</span>, <span class="st">&quot;</span><span class="ch">\u314e\u314f\u3134</span><span class="st">&quot;</span>) <span class="op">==</span> <span class="st">&quot;</span><span class="ch">\ud558\u1102</span><span class="st">&quot;</span></span>
+<span id="lst:repro-21"><a href="#lst:repro-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="lst:repro-22"><a href="#lst:repro-22" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. macOS APFS VFS 조회 착시 대 Python dict 조회 실패 &amp; SQLite 중복 기본키 적재</span></span>
+<span id="lst:repro-23"><a href="#lst:repro-23" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> td:</span>
+<span id="lst:repro-24"><a href="#lst:repro-24" aria-hidden="true" tabindex="-1"></a>    p_nfd, p_nfc <span class="op">=</span> os.path.join(td, nfd), os.path.join(td, nfc)</span>
+<span id="lst:repro-25"><a href="#lst:repro-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">open</span>(p_nfd, <span class="st">&quot;w&quot;</span>).close()</span>
+<span id="lst:repro-26"><a href="#lst:repro-26" aria-hidden="true" tabindex="-1"></a>    listed <span class="op">=</span> os.listdir(td)[<span class="dv">0</span>]</span>
+<span id="lst:repro-27"><a href="#lst:repro-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> os.path.exists(p_nfc) <span class="kw">is</span> <span class="va">True</span>   <span class="co"># APFS 커널 조회는 통과</span></span>
+<span id="lst:repro-28"><a href="#lst:repro-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> (nfc <span class="kw">in</span> {listed: <span class="dv">1</span>}) <span class="kw">is</span> <span class="va">False</span>   <span class="co"># Python dict 키 매칭 실패</span></span>
+<span id="lst:repro-29"><a href="#lst:repro-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> contextlib.closing(sqlite3.<span class="ex">connect</span>(<span class="st">&quot;:memory:&quot;</span>)) <span class="im">as</span> conn:</span>
+<span id="lst:repro-30"><a href="#lst:repro-30" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;CREATE TABLE docs (path TEXT PRIMARY KEY)&quot;</span>)</span>
+<span id="lst:repro-31"><a href="#lst:repro-31" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;INSERT INTO docs VALUES (?)&quot;</span>, (listed,))</span>
+<span id="lst:repro-32"><a href="#lst:repro-32" aria-hidden="true" tabindex="-1"></a>        conn.execute(<span class="st">&quot;INSERT INTO docs VALUES (?)&quot;</span>, (nfc,))</span>
+<span id="lst:repro-33"><a href="#lst:repro-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> conn.execute(<span class="st">&quot;SELECT COUNT(*) FROM docs&quot;</span>).fetchone()[<span class="dv">0</span>] <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
+<h1 id="sec-references">참고문헌 (References)</h1><div id="refs" class="references csl-bib-body hanging-indent"
+role="list">
+<div id="ref-appletn1150" class="csl-entry" role="listitem">
+Apple Inc. 2004. <em><span class="nocase">Technical Note TN1150: HFS
+Plus Volume Format and Technical Q&amp;A QA1173: Text Encodings in
+VFS</span></em>. Apple Developer Documentation.
+</div>
+<div id="ref-boucher2022badcharacters" class="csl-entry"
+role="listitem">
+Boucher, Nicholas, Ilia Shumailov, Ross Anderson, and Nicolas Papernot.
+2022. <span>“<span>Bad Characters: Imperceptible NLP
+Attacks</span>.”</span> <em>2022 IEEE Symposium on Security and Privacy
+(SP)</em>, 1987–2004. <a
+href="https://arxiv.org/abs/2106.09898">https://arxiv.org/abs/2106.09898</a>.
+</div>
+<div id="ref-cho2025thundertok" class="csl-entry" role="listitem">
+Cho, Gyeongje, Yeonkyoung So, Sangmin Lee, and Jaejin Lee. 2025.
+<span>“<span>Less Is More: Reducing Token Counts Without Compromising
+Performance</span>.”</span> <em>arXiv Preprint arXiv:2506.15138</em>. <a
+href="https://arxiv.org/abs/2506.15138">https://arxiv.org/abs/2506.15138</a>.
+</div>
+<div id="ref-unicode16uax15" class="csl-entry" role="listitem">
+Davis, Mark, and Ken Whistler. 2024. <em><span>Unicode Standard Annex
+#15: Unicode Normalization Forms (Unicode 16.0.0)</span></em>. The
+Unicode Consortium. <a
+href="https://www.unicode.org/reports/tr15/">https://www.unicode.org/reports/tr15/</a>.
+</div>
+<div id="ref-dhar2025ragpull" class="csl-entry" role="listitem">
+Dhar, Aritra, Vasilije Stambolic, and Lukas Cavigelli. 2025.
+<span>“<span class="nocase">RAG-Pull: Turning Retrieval into a
+Code-Injection Channel via Invisible Unicode
+Perturbations</span>.”</span> <em>arXiv Preprint arXiv:2510.11195</em>.
+<a
+href="https://arxiv.org/abs/2510.11195">https://arxiv.org/abs/2510.11195</a>.
+</div>
+<div id="ref-gorman2025diacritics" class="csl-entry" role="listitem">
+Gorman, Kyle, and Yuval Pinter. 2025. <span>“<span class="nocase">D<span
+class="nocase">ø</span><span class="nocase">ñ</span>’t T<span
+class="nocase">ò</span><span class="nocase">ů</span><span
+class="nocase">č</span>ḥ M<span class="nocase">ý</span> D<span
+class="nocase">ï</span>ą<span class="nocase">ç</span>ŗ<span
+class="nocase">ı</span>t<span class="nocase">ı̄</span>cs</span>.”</span>
+<em>Proceedings of the 2025 Conference of the Nations of the Americas
+Chapter of the Association for Computational Linguistics (NAACL)</em>.
+<a
+href="https://arxiv.org/abs/2410.24140">https://arxiv.org/abs/2410.24140</a>.
+</div>
+<div id="ref-guo2026hidden" class="csl-entry" role="listitem">
+Guo, Haoze, and Ziqi Wei. 2026. <span>“<span
+class="nocase">Hidden-in-Plain-Text: A Benchmark for Social-Web Indirect
+Prompt Injection in RAG</span>.”</span> <em>Proceedings of the ACM Web
+Conference (WWW)</em>. <a
+href="https://arxiv.org/abs/2601.10923">https://arxiv.org/abs/2601.10923</a>.
+</div>
+<div id="ref-he2023debertav3" class="csl-entry" role="listitem">
+He, Pengcheng, Jianfeng Gao, and Weizhu Chen. 2023. <span>“<span
+class="nocase">DeBERTaV3: Improving DeBERTa using ELECTRA-Style
+Pre-Training with Gradient-Disentangled Embedding
+Sharing</span>.”</span> <em>International Conference on Learning
+Representations (ICLR)</em>. <a
+href="https://arxiv.org/abs/2111.09543">https://arxiv.org/abs/2111.09543</a>.
+</div>
+<div id="ref-hftokenizers2116" class="csl-entry" role="listitem">
+Hugging Face Tokenizers Contributors. 2025. <em><span
+class="nocase">Issue #2116: Precompiled normalizer uses grapheme-level
+shortest-prefix matching and diverges from SentencePiece on NFD
+input</span></em>. GitHub Repository
+<code>huggingface/tokenizers</code>. <a
+href="https://github.com/huggingface/tokenizers/issues/2116">https://github.com/huggingface/tokenizers/issues/2116</a>.
+</div>
+<div id="ref-kim2026script" class="csl-entry" role="listitem">
+Kim, SungHo, Juhyeong Park, Eda Atalay, and SangKeun Lee. 2026.
+<span>“<span class="nocase">SCRIPT: A Subcharacter Compositional
+Representation Injection Module for Korean Pre-Trained Language
+Models</span>.”</span> <em>Findings of the Association for Computational
+Linguistics: ACL</em>. <a
+href="https://arxiv.org/abs/2604.12377">https://arxiv.org/abs/2604.12377</a>.
+</div>
+<div id="ref-kudo2018sentencepiece" class="csl-entry" role="listitem">
+Kudo, Taku, and John Richardson. 2018. <span>“<span
+class="nocase">SentencePiece: A simple and language independent subword
+tokenizer and detokenizer for Neural Text Processing</span>.”</span>
+<em>Proceedings of the 2018 Conference on Empirical Methods in Natural
+Language Processing: System Demonstrations (EMNLP)</em>, 66–71. <a
+href="https://arxiv.org/abs/1808.06226">https://arxiv.org/abs/1808.06226</a>.
+</div>
+<div id="ref-kwon2023pagedattention" class="csl-entry" role="listitem">
+Kwon, Woosuk, Zhuohan Li, Siyuan Zhuang, et al. 2023. <span>“<span
+class="nocase">Efficient Memory Management for Large Language Model
+Serving with PagedAttention</span>.”</span> <em>Proceedings of the 29th
+Symposium on Operating Systems Principles (SOSP)</em>, 611–26. <a
+href="https://arxiv.org/abs/2309.06180">https://arxiv.org/abs/2309.06180</a>.
+</div>
+<div id="ref-land2025scriptbpe" class="csl-entry" role="listitem">
+Land, Sander, and Catherine Arnett. 2025. <span>“<span
+class="nocase">BPE Stays on SCRIPT: Structured Encoding for Robust
+Multilingual Pretokenization</span>.”</span> <em>arXiv Preprint
+arXiv:2505.24689</em>. <a
+href="https://arxiv.org/abs/2505.24689">https://arxiv.org/abs/2505.24689</a>.
+</div>
+<div id="ref-lee2025jamo" class="csl-entry" role="listitem">
+Lee, Junyoung, Marco Cognetta, Sangwhan Moon, and Naoaki Okazaki. 2025.
+<span>“<span class="nocase">Jamo-Level Subword Tokenization in
+Low-Resource Korean Machine Translation</span>.”</span> <em>Proceedings
+of the Eighth Workshop on Technologies for Machine Translation of
+Low-Resource Languages (LoResMT)</em>. <a
+href="https://aclanthology.org/2025.loresmt-1.8/">https://aclanthology.org/2025.loresmt-1.8/</a>.
+</div>
+<div id="ref-lee2026jamotypo" class="csl-entry" role="listitem">
+Lee, Seojin, and Hwanhee Lee. 2026. <span>“<span
+class="nocase">Quantifying and Mitigating Korean Jamo-Level
+Typographical Vulnerabilities in Large Language Models</span>.”</span>
+<em>Proceedings of the 2026 Conference on Empirical Methods in Natural
+Language Processing (EMNLP)</em>. <a
+href="https://arxiv.org/abs/2608.30229">https://arxiv.org/abs/2608.30229</a>.
+</div>
+<div id="ref-w3ccharmodnorm" class="csl-entry" role="listitem">
+Phillips, Addison. 2025. <em><span class="nocase">Character Model for
+the World Wide Web: String Matching</span></em>. W3C Working Draft.
+World Wide Web Consortium (W3C). <a
+href="https://www.w3.org/TR/charmod-norm/">https://www.w3.org/TR/charmod-norm/</a>.
+</div>
+<div id="ref-regmi2026vowelsigns" class="csl-entry" role="listitem">
+Regmi, Sajal, Siddhartha Pudasaini, and Chetan Phakami Pun. 2026.
+<span>“<span class="nocase">Vowel Signs Are Not Letters: A
+Pre-tokenization Ceiling on Multilingual Tokenizer
+Fertility</span>.”</span> <em>arXiv Preprint arXiv:2608.26449</em>. <a
+href="https://arxiv.org/abs/2608.26449">https://arxiv.org/abs/2608.26449</a>.
+</div>
+<div id="ref-reimers2020multilingual" class="csl-entry" role="listitem">
+Reimers, Nils, and Iryna Gurevych. 2020. <span>“<span
+class="nocase">Making Monolingual Sentence Embeddings Multilingual using
+Knowledge Distillation</span>.”</span> <em>Proceedings of the 2020
+Conference on Empirical Methods in Natural Language Processing
+(EMNLP)</em>, 4512–25. <a
+href="https://arxiv.org/abs/2004.09813">https://arxiv.org/abs/2004.09813</a>.
+</div>
+<div id="ref-sennrich2016bpe" class="csl-entry" role="listitem">
+Sennrich, Rico, Barry Haddow, and Alexandra Birch. 2016. <span>“<span
+class="nocase">Neural Machine Translation of Rare Words with Subword
+Units</span>.”</span> <em>Proceedings of the 54th Annual Meeting of the
+Association for Computational Linguistics (ACL)</em>, 1715–25. <a
+href="https://arxiv.org/abs/1508.07909">https://arxiv.org/abs/1508.07909</a>.
+</div>
+<div id="ref-unicode16core" class="csl-entry" role="listitem">
+The Unicode Consortium. 2024. <em><span>The Unicode Standard, Version
+16.0.0, Section 3.12: Conjoining Jamo Behavior</span></em>. The Unicode
+Consortium. <a
+href="https://www.unicode.org/versions/Unicode16.0.0/">https://www.unicode.org/versions/Unicode16.0.0/</a>.
+</div>
+<div id="ref-zheng2024sglang" class="csl-entry" role="listitem">
+Zheng, Lianmin, Liangsheng Yin, Zhiqiang Xie, et al. 2024. <span>“<span
+class="nocase">SGLang: Efficient Execution of Structured Language Model
+Programs</span>.”</span> <em>Advances in Neural Information Processing
+Systems (NeurIPS)</em>. <a
+href="https://arxiv.org/abs/2312.07104">https://arxiv.org/abs/2312.07104</a>.
+</div>
+</div>
+
+
+      <section class="bib-card" id="bibtex-citation">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:15px; color:var(--xs-ink-title);">학술 인용 (BibTeX)</strong>
+          <button type="button" class="btn" data-copy-target="bibtex-pre">BibTeX 복사</button>
+        </div>
+        <pre id="bibtex-pre" style="margin:0;">@software{go2026grivehangulguard,
+  author       = {고경만 AKA 해경 ( Go, Gyungman AKA haegyung )},
+  title        = {{GriveHangulGuard: The Illusion of Visual Equivalence — Multi-Layer Failures Induced by macOS NFD Asymmetry in Modern AI Pipelines and a Canonical Dual-Handle Ingress Architecture}},
+  version      = {2.2.0},
+  year         = {2026},
+  month        = dec,
+  url          = {https://github.com/haegyung/grive-hanguleguard.app},
+  license      = {CC-BY-NC-4.0}
+}</pre>
+      </section>
+    </article>
+  </main>
+</div>
+
+
+<script>
+(function() {
+  // 1. Theme initialization & toggle (?theme=light|dark overrides storage/OS)
+  const urlTheme = new URLSearchParams(window.location.search).get('theme');
+  const savedTheme = urlTheme || localStorage.getItem('grive_paper_theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+    document.body.classList.add('dark');
+  }
+  const themeBtn = document.getElementById('toggle-theme');
+  function syncThemeLabel() {
+    if (!themeBtn) return;
+    const isDark = document.body.classList.contains('dark');
+    themeBtn.textContent = isDark ? 'Light Theme' : 'Dark Theme';
+  }
+  syncThemeLabel();
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function() {
+      document.body.classList.toggle('dark');
+      localStorage.setItem('grive_paper_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+      syncThemeLabel();
+    });
+  }
+
+  // 2. 1-Column / 2-Column toggle
+  const colBtn = document.getElementById('toggle-cols');
+  if (colBtn) {
+    colBtn.addEventListener('click', function() {
+      document.body.classList.toggle('twocol-mode');
+      colBtn.classList.toggle('btn-active', document.body.classList.contains('twocol-mode'));
+    });
+  }
+
+  // 3. Reading progress bar & active TOC highlight
+  const pbar = document.getElementById('progress-bar');
+  const headings = Array.from(document.querySelectorAll('.paper-body h1[id], .paper-body h2[id]'));
+  const tocLinks = new Map();
+  document.querySelectorAll('.toc-list a').forEach(function(a) {
+    const href = a.getAttribute('href') || '';
+    if (href.startsWith('#')) tocLinks.set(href.slice(1), a);
+  });
+
+  function onScroll() {
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - doc.clientHeight;
+    if (pbar && max > 0) {
+      pbar.style.width = Math.min(100, Math.max(0, (window.scrollY / max) * 100)).toFixed(1) + '%';
+    }
+    let currentId = headings.length ? headings[0].id : null;
+    for (const h of headings) {
+      if (h.getBoundingClientRect().top <= 130) currentId = h.id;
+    }
+    tocLinks.forEach(function(link, id) {
+      link.classList.toggle('active', id === currentId);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // 4. Copy buttons (BibTeX & Code blocks)
+  document.querySelectorAll('[data-copy-target]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const target = document.getElementById(btn.getAttribute('data-copy-target'));
+      if (!target) return;
+      const orig = btn.textContent;
+      navigator.clipboard.writeText(target.innerText || target.textContent).then(function() {
+        btn.textContent = 'Copied';
+        setTimeout(function() { btn.textContent = orig; }, 1600);
+      });
+    });
+  });
+
+  // 5. Live Unicode Byte & Regex Forensics Lab
+  const input = document.getElementById('lab-input');
+  const enc = new TextEncoder();
+  function fmtForm(str) {
+    const cps = Array.from(str);
+    const bytes = enc.encode(str);
+    const regexMatches = (str.match(/[\uAC00-\uD7A3]+/g) || []).length;
+    const loneJamo = cps.filter(function(c) {
+      const cp = c.codePointAt(0);
+      return cp >= 0x1100 && cp <= 0x11FF;
+    }).length;
+    const hexBytes = Array.from(bytes.slice(0, 24)).map(function(b) {
+      return b.toString(16).toUpperCase().padStart(2, '0');
+    }).join(' ') + (bytes.length > 24 ? ' ...' : '');
+    const scalars = cps.slice(0, 10).map(function(c) {
+      return 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    }).join(' ') + (cps.length > 10 ? ' ...' : '');
+    return { cps: cps.length, bytes: bytes.length, regex: regexMatches, loneJamo: loneJamo, hexBytes: hexBytes, scalars: scalars, text: str };
+  }
+  function updateLab() {
+    if (!input) return;
+    const raw = input.value || '';
+    const nfc = fmtForm(raw.normalize('NFC'));
+    const nfd = fmtForm(raw.normalize('NFD'));
+    const nfkc = fmtForm(raw.normalize('NFKC'));
+    const ratio = nfc.bytes > 0 ? (nfd.bytes / nfc.bytes).toFixed(2) : '1.00';
+
+    document.getElementById('lab-nfc-meta').textContent =
+      nfc.cps + ' scalars · ' + nfc.bytes + ' B (1.00x) · regex=' + nfc.regex;
+    document.getElementById('lab-nfc-hex').textContent = nfc.scalars + '\n' + nfc.hexBytes;
+
+    document.getElementById('lab-nfd-meta').textContent =
+      nfd.cps + ' scalars · ' + nfd.bytes + ' B (' + ratio + 'x) · regex=' + nfd.regex;
+    document.getElementById('lab-nfd-hex').textContent = nfd.scalars + '\n' + nfd.hexBytes;
+
+    const nfkcWarn = nfkc.loneJamo > 0 ? ' [LONE JAMO INJECTED!]' : (nfkc.text !== nfc.text ? ' [MUTATED]' : ' [unchanged]');
+    document.getElementById('lab-nfkc-meta').textContent =
+      nfkc.cps + ' scalars · ' + nfkc.bytes + ' B · lone_jamo=' + nfkc.loneJamo + nfkcWarn;
+    document.getElementById('lab-nfkc-hex').textContent = 'Result: "' + nfkc.text + '"\n' + nfkc.scalars;
+  }
+  if (input) {
+    input.addEventListener('input', updateLab);
+    document.querySelectorAll('[data-sample]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        input.value = b.getAttribute('data-sample');
+        updateLab();
+      });
+    });
+    updateLab();
+  }
+})();
+</script>
+
+</body>
+</html>

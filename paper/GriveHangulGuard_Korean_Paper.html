@@ -81,7 +81,9 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.72;
+    text-rendering: geometricPrecision;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   html[lang="ko"] body {
     word-break: keep-all;
@@ -683,6 +685,15 @@
     font-size: 1.04em;
   }
 
+  /* Retina 2x/3x Subpixel Hairline & Vector Precision */
+  @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .topbar { border-bottom-width: 0.5px; }
+    .toc-rail, .paper-card, .vpanel, .stage-card, .vnote, pre, :not(pre) > code, .btn {
+      border-width: 0.5px;
+    }
+    tbody td { border-bottom-width: 0.5px; }
+  }
+
   @media (max-width: 1024px) {
     .shell { grid-template-columns: 1fr; }
     .toc-rail { position: static; max-height: none; }
@@ -706,7 +717,11 @@
 
 <header class="topbar">
   <div class="brand-row">
-    <span class="brand-mark">한</span>
+    <svg width="28" height="28" viewBox="0 0 64 64" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="GriveHangulGuard Vector Mark">
+      <rect x="2" y="2" width="60" height="60" rx="13" fill="var(--xs-accent-soft)" stroke="var(--xs-accent)" stroke-width="2"/>
+      <rect x="9" y="9" width="46" height="46" rx="9" fill="var(--xs-surface)" stroke="var(--xs-border)" stroke-width="1.2"/>
+      <text x="32" y="40" text-anchor="middle" font-family="var(--font-sans)" font-size="22" font-weight="800" fill="var(--xs-accent)">한</text>
+    </svg>
     <span>GriveHangulGuard · Scholarly HTML Edition (v2.2)</span>
   </div>
   <nav class="toolbar" aria-label="Paper Controls">

@@ -24,7 +24,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-hero-light.svg" />
-    <img alt="GriveHangulGuard Empirical Forensics: On-Disk NFD vs NFC and 5-Layer AI Pipeline Cascade" src="docs/assets/readme-hero-light.svg" width="100%" />
+    <img alt="GriveHangulGuard Empirical Forensics: On-Disk NFD vs NFC and 5-Layer AI Pipeline Cascade" src="docs/assets/readme-hero-light.svg" width="1120" />
   </picture>
 </p>
 
@@ -82,7 +82,7 @@ for item in scan_dual_handle("./knowledge_base"):
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-empirical-matrix-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-empirical-matrix-light.svg" />
-    <img alt="5-Model Empirical Tokenizer Forensics Matrix: Latin NFD vs Hangul NFD" src="docs/assets/readme-empirical-matrix-light.svg" width="100%" />
+    <img alt="5-Model Empirical Tokenizer Forensics Matrix: Latin NFD vs Hangul NFD" src="docs/assets/readme-empirical-matrix-light.svg" width="1120" />
   </picture>
 </p>
 
@@ -105,7 +105,7 @@ Grive한글가드 v2.2는 macOS `Foundation`의 고수준 경로 API가 가진 �
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-architecture-light.svg" />
-    <img alt="GriveHangulGuard 4-Stage Systems and AI Ingress Architecture" src="docs/assets/readme-architecture-light.svg" width="100%" />
+    <img alt="GriveHangulGuard 4-Stage Systems and AI Ingress Architecture" src="docs/assets/readme-architecture-light.svg" width="1120" />
   </picture>
 </p>
 

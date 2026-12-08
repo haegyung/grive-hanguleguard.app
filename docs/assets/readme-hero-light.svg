@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 456" width="1120" height="456" style="background-color: #F8FAFC;" role="img" aria-labelledby="hero-title hero-desc">
+<svg shape-rendering="geometricPrecision" text-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 456" width="1120" height="456" style="background-color: #F8FAFC;" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">GriveHangulGuard v2.2 — 시각적 등가성의 함정과 AI 파이프라인 5계층 연쇄 장애 실측</title>
   <desc id="hero-desc">좌측 APFS 바이트 캘리퍼(6B NFC vs 18B NFD)와 우측 5계층 AI 실측 충격파(BBPE 6.71배, KV 캐시 100% 무효화, RAG Top-1 0.10, 정규식 100% 우회, NFKC 역변환)를 대조합니다.</desc>
   <style>

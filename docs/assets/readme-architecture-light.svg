@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 392" width="1120" height="392" style="background-color: #F8FAFC;" role="img" aria-labelledby="arch-title arch-desc">
+<svg shape-rendering="geometricPrecision" text-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 392" width="1120" height="392" style="background-color: #F8FAFC;" role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">GriveHangulGuard v2.2 — 설치 직후 부트스트래핑 · 커널 격리 실시간 수복 · Dual-Handle 아키텍처</title>
   <desc id="arch-desc">단일 수평 전이 척추를 따라 1단계 권한 승인 및 원클릭 부트스트랩, 2단계 OS 경계 격리 실시간 POSIX 수복, 3단계 구조적 ZIP 재작성 및 AI Dual-Handle Ingress로 이어지는 아키텍처를 보여줍니다.</desc>
   <style>

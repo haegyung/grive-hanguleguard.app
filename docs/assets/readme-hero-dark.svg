@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 456" width="1120" height="456" style="background-color: #0B0F17;" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">GriveHangulGuard v2.2 — 시각적 등가성의 함정과 AI 파이프라인 5계층 연쇄 장애 실측</title>
+  <desc id="hero-desc">좌측 APFS 바이트 캘리퍼(6B NFC vs 18B NFD)와 우측 5계층 AI 실측 충격파(BBPE 6.71배, KV 캐시 100% 무효화, RAG Top-1 0.10, 정규식 100% 우회, NFKC 역변환)를 대조합니다.</desc>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+  </style>
+
+  <rect x="0" y="0" width="1120" height="456" rx="6" fill="#0B0F17" stroke="#64748B" stroke-width="1.2"/>
+  <rect x="1" y="1" width="1118" height="4" rx="2" fill="#5EEAD4"/>
+
+  <!-- Top Editorial Header Strip -->
+  <text x="28" y="36" class="mono" font-size="11.5" font-weight="700" fill="#5EEAD4" letter-spacing="0.6">EMPIRICAL FORENSICS · macOS 27.2 APFS · UNICODE 16.0 · 5 OPEN-WEIGHT MODELS</text>
+  <text x="28" y="64" class="sans" font-size="22" font-weight="800" fill="#F8FAFC">시각적 등가성의 함정: 화면에서는 같은 '한글'이 AI 파이프라인 전 계층을 붕괴시킨다</text>
+
+  <g style="background-color: #122B24;">
+    <rect x="922" y="22" width="170" height="26" rx="2" fill="#122B24" stroke="#34D399" stroke-width="1"/>
+    <text x="1007" y="39" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#A7F3D0">STRICT NFC INGRESS</text>
+  </g>
+
+  <line x1="28" y1="82" x2="1092" y2="82" stroke="#334155" stroke-width="1"/>
+
+  <!-- LEFT PANE (38% Asymmetric Caliper): The APFS Optical Illusion -->
+  <g style="background-color: #121A24;">
+    <rect x="28" y="98" width="412" height="332" rx="4" fill="#121A24" stroke="#334155" stroke-width="1"/>
+    <text x="46" y="124" class="mono" font-size="11" font-weight="700" fill="#CBD5E1">01 · ON-DISK BYTE CALIPER &amp; APFS ILLUSION</text>
+    <text x="46" y="147" class="sans" font-size="15.5" font-weight="700" fill="#F8FAFC">육안과 OS 조회는 통과하고 바이트는 3배 갈라진다</text>
+
+    <!-- NFC Specimen Box -->
+    <g style="background-color: #122B24;">
+      <rect x="46" y="164" width="376" height="78" rx="4" fill="#122B24" stroke="#34D399" stroke-width="1"/>
+      <text x="60" y="186" class="mono" font-size="10.8" font-weight="700" fill="#A7F3D0">TERMINAL / POSIX (NFC · 완성형 2음절)</text>
+      <text x="408" y="186" text-anchor="end" class="mono" font-size="11.2" font-weight="700" fill="#A7F3D0">6 Bytes</text>
+      <text x="60" y="216" class="sans" font-size="24" font-weight="800" fill="#F8FAFC">"한글"</text>
+      <text x="144" y="207" class="mono" font-size="11.5" font-weight="600" fill="#E2E8F0">U+D55C  U+AE00</text>
+      <text x="144" y="226" class="mono" font-size="11.5" font-weight="700" fill="#A7F3D0">ED 95 9C · EA B8 80</text>
+    </g>
+
+    <!-- NFD Specimen Box -->
+    <g style="background-color: #31171A;">
+      <rect x="46" y="254" width="376" height="92" rx="4" fill="#31171A" stroke="#F87171" stroke-width="1"/>
+      <text x="60" y="276" class="mono" font-size="10.6" font-weight="700" fill="#FCA5A5">FINDER / Foundation (NFD · 분해 6자모)</text>
+      <text x="408" y="276" text-anchor="end" class="mono" font-size="11.2" font-weight="700" fill="#FCA5A5">18 Bytes (3.0x)</text>
+      <text x="60" y="308" class="sans" font-size="24" font-weight="800" fill="#F8FAFC">"한글"</text>
+      <text x="144" y="298" class="mono" font-size="11" font-weight="600" fill="#E2E8F0">ㅎ+ㅏ+ㄴ+ㄱ+ㅡ+ㄹ (U+1112..U+11AF)</text>
+      <text x="144" y="317" class="mono" font-size="10.8" font-weight="700" fill="#FCA5A5">E1 84 92 E1 85 A1 E1 86 AB E1 84 80...</text>
+      <text x="60" y="336" class="sans" font-size="11.2" font-weight="600" fill="#FCA5A5">FileManager.moveItem(toPath: nfc) 호출 후에도 NFD 잔존</text>
+    </g>
+
+    <!-- APFS Paradox Footer -->
+    <g style="background-color: #070C12;">
+      <rect x="46" y="358" width="376" height="56" rx="4" fill="#070C12"/>
+      <text x="58" y="379" class="mono" font-size="10.8" font-weight="700" fill="#F8FAFC">APFS stat()/exists(NFC) == True   [개발 테스트 착시]</text>
+      <text x="58" y="399" class="mono" font-size="10.8" font-weight="700" fill="#CBD5E1">POSIX readdir() / SQLite PK != NFC [실전 조용한 붕괴]</text>
+    </g>
+  </g>
+
+  <!-- RIGHT PANE (62% Asymmetric Caliper): 5-Layer Downstream AI Collapse -->
+  <g style="background-color: #121A24;">
+    <rect x="456" y="98" width="636" height="332" rx="4" fill="#121A24" stroke="#334155" stroke-width="1"/>
+    <text x="476" y="124" class="mono" font-size="11" font-weight="700" fill="#CBD5E1">02 · MEASURED AI PIPELINE CASCADE (NFC BASELINE vs. macOS NFD)</text>
+    <text x="476" y="147" class="sans" font-size="15.5" font-weight="700" fill="#F8FAFC">OS 경계를 넘어 AI 모델·DB·보안 계층에 진입하는 즉시 발생하는 5중 장애</text>
+
+    <!-- Row 1: BBPE Token Inflation -->
+    <text x="476" y="177" class="sans" font-size="13" font-weight="700" fill="#F8FAFC">1. BBPE 토큰 폭발</text>
+    <text x="632" y="177" class="mono" font-size="11.2" fill="#CBD5E1">faster-whisper-small (normalizer: null)</text>
+    <rect x="476" y="185" width="430" height="12" rx="2" fill="#1E293B"/>
+    <rect x="476" y="185" width="64" height="12" rx="2" fill="#34D399"/>
+    <rect x="542" y="185" width="364" height="12" rx="2" fill="#F87171"/>
+    <text x="918" y="195" class="mono" font-size="11.8" font-weight="700" fill="#FCA5A5">63 ➔ 423 tok (6.71x)</text>
+
+    <!-- Row 2: KV Prefix Cache -->
+    <text x="476" y="223" class="sans" font-size="13" font-weight="700" fill="#F8FAFC">2. KV 프리픽스 캐시 단절</text>
+    <text x="646" y="223" class="mono" font-size="11.2" fill="#CBD5E1">Token #4 분기 · SGLang 93.7% / vLLM(16) 100%</text>
+    <rect x="476" y="231" width="430" height="12" rx="2" fill="#1E293B"/>
+    <rect x="476" y="231" width="430" height="12" rx="2" fill="#F87171"/>
+    <text x="918" y="241" class="mono" font-size="11.8" font-weight="700" fill="#FCA5A5">100% Block Miss</text>
+
+    <!-- Row 3: Multilingual RAG -->
+    <text x="476" y="269" class="sans" font-size="13" font-weight="700" fill="#F8FAFC">3. 다국어 RAG 검색 실종</text>
+    <text x="646" y="269" class="mono" font-size="11.2" fill="#CBD5E1">mpnet-base-v2 · HF Rust Precompiled #2116</text>
+    <rect x="476" y="277" width="430" height="12" rx="2" fill="#1E293B"/>
+    <rect x="476" y="277" width="43" height="12" rx="2" fill="#F87171"/>
+    <text x="918" y="287" class="mono" font-size="11.8" font-weight="700" fill="#FCA5A5">Top-1: 1.00 ➔ 0.10</text>
+
+    <!-- Row 4: Guardrail & Skew -->
+    <text x="476" y="315" class="sans" font-size="13" font-weight="700" fill="#F8FAFC">4. 가드레일 우회 &amp; 스큐</text>
+    <text x="646" y="315" class="mono" font-size="11.2" fill="#CBD5E1">[가-힣]+ 0/10 미탐 · DeBERTa ONNX [UNK] 급증</text>
+    <rect x="476" y="323" width="430" height="12" rx="2" fill="#1E293B"/>
+    <rect x="476" y="323" width="430" height="12" rx="2" fill="#F87171"/>
+    <text x="918" y="333" class="mono" font-size="11.8" font-weight="700" fill="#FCA5A5">100% Regex Bypass</text>
+
+    <!-- Row 5: Why NOT NFKC -->
+    <g style="background-color: #192432;">
+      <rect x="476" y="352" width="596" height="62" rx="4" fill="#192432" stroke="#64748B" stroke-width="1"/>
+      <text x="492" y="374" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">5. 성급한 전역 NFKC 처방의 역설 — 반드시 Strict NFC만 적용해야 하는 이유</text>
+      <text x="492" y="396" class="mono" font-size="10.6" font-weight="600" fill="#E2E8F0">NFKC("ㅋㅋㅋ" U+314B) ➔ U+110F 초성 역오염 · NFKC("ㅎㅏㄴ") ➔ "하+U+1102" 파손 · "E=mc²" ➔ "mc2"</text>
+    </g>
+  </g>
+</svg>

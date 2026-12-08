@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 392" width="1120" height="392" style="background-color: #F8FAFC;" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">GriveHangulGuard v2.2 — 설치 직후 부트스트래핑 · 커널 격리 실시간 수복 · Dual-Handle 아키텍처</title>
+  <desc id="arch-desc">단일 수평 전이 척추를 따라 1단계 권한 승인 및 원클릭 부트스트랩, 2단계 OS 경계 격리 실시간 POSIX 수복, 3단계 구조적 ZIP 재작성 및 AI Dual-Handle Ingress로 이어지는 아키텍처를 보여줍니다.</desc>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
+  </style>
+
+  <rect x="0" y="0" width="1120" height="392" rx="6" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2"/>
+  <rect x="1" y="1" width="1118" height="4" rx="2" fill="#134E5E"/>
+
+  <text x="28" y="35" class="mono" font-size="11.5" font-weight="700" fill="#134E5E" letter-spacing="0.6">SYSTEMS ARCHITECTURE · ZERO-FOUNDATION DARWIN POSIX + DUAL-HANDLE AI INGRESS</text>
+  <text x="28" y="62" class="sans" font-size="20.5" font-weight="800" fill="#0B1220">설치 직후 권한 승인·전수 수복부터 커널 0-노이즈 상시 방어 및 AI 서버 입구 정화까지</text>
+  <line x1="28" y1="78" x2="1092" y2="78" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- Continuous Horizontal Causal Spine -->
+  <line x1="168" y1="112" x2="952" y2="112" stroke="#134E5E" stroke-width="2.2"/>
+
+  <g style="background-color: #134E5E;">
+    <rect x="28" y="96" width="248" height="32" rx="3" fill="#134E5E"/>
+    <text x="152" y="117" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#FFFFFF">STAGE 1 · POST-INSTALL BOOTSTRAP</text>
+  </g>
+
+  <g style="background-color: #134E5E;">
+    <rect x="308" y="96" width="248" height="32" rx="3" fill="#134E5E"/>
+    <text x="432" y="117" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#FFFFFF">STAGE 2 · KERNEL-ISOLATED GUARD</text>
+  </g>
+
+  <g style="background-color: #134E5E;">
+    <rect x="588" y="96" width="236" height="32" rx="3" fill="#134E5E"/>
+    <text x="706" y="117" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#FFFFFF">STAGE 3 · STRUCTURAL 0x0800 ZIP</text>
+  </g>
+
+  <g style="background-color: #E6F4EF;">
+    <rect x="856" y="96" width="236" height="32" rx="3" fill="#E6F4EF" stroke="#0F766E" stroke-width="1.2"/>
+    <text x="974" y="117" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#0F3F3C">STAGE 4 · DUAL-HANDLE AI INGRESS</text>
+  </g>
+
+  <!-- Stage 1 Detail Panel -->
+  <g style="background-color: #FFFFFF;">
+    <rect x="28" y="140" width="248" height="174" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="44" y="165" class="sans" font-size="14" font-weight="700" fill="#0B1220">앱 첫 실행 마법사 &amp; install.sh</text>
+    <text x="44" y="189" class="sans" font-size="12" fill="#172030">• TCC 디스크·보호폴더 실시간 감지</text>
+    <text x="44" y="210" class="sans" font-size="12" fill="#172030">• CLI 7종 · Finder 빠른 동작 2종</text>
+    <text x="44" y="231" class="sans" font-size="12" fill="#172030">• Git precompose · Zsh 자모 결합</text>
+    <text x="44" y="252" class="sans" font-size="12" fill="#172030">• Interactive LaunchAgent 상주 등록</text>
+    <g style="background-color: #E6F2F5;">
+      <rect x="42" y="268" width="220" height="32" rx="3" fill="#E6F2F5"/>
+      <text x="152" y="288" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#134E5E">설치 즉시 전체 영역 초기 전수 수복</text>
+    </g>
+  </g>
+
+  <!-- Stage 2 Detail Panel -->
+  <g style="background-color: #FFFFFF;">
+    <rect x="308" y="140" width="248" height="174" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="324" y="165" class="sans" font-size="14" font-weight="700" fill="#0B1220">분할 FSEvents + kqueue + POSIX</text>
+    <text x="324" y="189" class="sans" font-size="12" fill="#172030">• $HOME 사용자 폴더 + CloudStorage</text>
+    <text x="324" y="210" class="sans" font-size="12" fill="#172030">• UAX #15 ASCII 3ns 무할당 스킵</text>
+    <text x="324" y="231" class="sans" font-size="12" fill="#172030">• dirent.d_ino 단일 O(1) lstat 매칭</text>
+    <text x="324" y="252" class="sans" font-size="12" fill="#172030">• renamex_np(RENAME_EXCL) 원자 수복</text>
+    <g style="background-color: #E6F4EF;">
+      <rect x="322" y="268" width="220" height="32" rx="3" fill="#E6F4EF"/>
+      <text x="432" y="288" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0F3F3C">유휴 CPU 0.0% · RAM ~9.5 MB</text>
+    </g>
+  </g>
+
+  <!-- Stage 3 Detail Panel -->
+  <g style="background-color: #FFFFFF;">
+    <rect x="588" y="140" width="236" height="174" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="604" y="165" class="sans" font-size="14" font-weight="700" fill="#0B1220">구조적 클린 ZIP 재작성기</text>
+    <text x="604" y="189" class="sans" font-size="12" fill="#172030">• EOCD ➔ CD ➔ LFH 오프셋 역추적</text>
+    <text x="604" y="210" class="sans" font-size="12" fill="#172030">• 압축 페이로드 바이트 변조 0건</text>
+    <text x="604" y="231" class="sans" font-size="12" fill="#172030">• 내부 NFD 엔트리 ➔ 순수 NFC</text>
+    <text x="604" y="252" class="sans" font-size="12" fill="#172030">• PKWARE Bit 11 (0x0800) 각인</text>
+    <g style="background-color: #E6F2F5;">
+      <rect x="602" y="268" width="208" height="32" rx="3" fill="#E6F2F5"/>
+      <text x="706" y="288" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#134E5E">__MACOSX · .DS_Store 자동 소거</text>
+    </g>
+  </g>
+
+  <!-- Stage 4 Detail Panel -->
+  <g style="background-color: #FFFFFF;">
+    <rect x="856" y="140" width="236" height="174" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="872" y="165" class="sans" font-size="14" font-weight="700" fill="#0B1220">AI 파이프라인 반부패 계층</text>
+    <text x="872" y="189" class="sans" font-size="12" fill="#172030">• canonical_nfc: 토큰·DB·보안 키</text>
+    <text x="872" y="210" class="sans" font-size="12" fill="#172030">• raw_os_path: 실제 POSIX open()</text>
+    <text x="872" y="231" class="sans" font-size="12" fill="#172030">• ai-audit --strict CI 게이트(Exit 2)</text>
+    <text x="872" y="252" class="sans" font-size="12" fill="#172030">• normalize-text (ㅋㅋㅋ·E=mc² 보존)</text>
+    <g style="background-color: #E6F4EF;">
+      <rect x="870" y="268" width="208" height="32" rx="3" fill="#E6F4EF"/>
+      <text x="974" y="288" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0F3F3C">Python↔ONNX 토크나이저 패리티</text>
+    </g>
+  </g>
+
+  <!-- Bottom OS Boundary Isolation Strip -->
+  <g style="background-color: #EFF4F9;">
+    <rect x="28" y="328" width="1064" height="46" rx="4" fill="#EFF4F9" stroke="#94A3B8" stroke-width="1"/>
+    <text x="46" y="356" class="mono" font-size="11.5" font-weight="700" fill="#134E5E">OS SAFETY BOUNDARIES</text>
+    <text x="232" y="356" class="sans" font-size="12" font-weight="600" fill="#172030">~/Library 시스템 컨테이너(CloudStorage 제외) · $HOME/.* 숨김 런타임 캐시 · SF_DATALESS 클라우드 스텁 · 심볼릭 링크 · 마운트 루트 자동 보호</text>
+  </g>
+</svg>

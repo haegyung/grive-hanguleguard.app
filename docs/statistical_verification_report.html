@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grive한글가드 실증 통계 검증 리포트 · Empirical &amp; Statistical Verification</title>
+<style>
+  :root {
+    --bg: #FAF8F5;
+    --surface: #FFFFFF;
+    --subtle: #F4F1EC;
+    --ink: #18181B;
+    --muted: #52525B;
+    --border: #D4D4D8;
+    --accent: #134E5E;
+    --accent-soft: #E8F1F3;
+    --warn: #B43D17;
+    --warn-soft: #FDF1ED;
+    --track: #E4E4E7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121316;
+      --surface: #1A1C20;
+      --subtle: #22252B;
+      --ink: #F4F4F5;
+      --muted: #A1A1AA;
+      --border: #2E3239;
+      --accent: #5EEAD4;
+      --accent-soft: #142B30;
+      --warn: #FDBA74;
+      --warn-soft: #2E1F16;
+      --track: #272A30;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 44px 20px 72px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    max-width: 1020px;
+    margin: 0 auto;
+  }
+  header {
+    border-bottom: 1.5px solid var(--border);
+    padding-bottom: 22px;
+    margin-bottom: 28px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 8px;
+  }
+  h1 {
+    font-size: 28px;
+    line-height: 1.28;
+    margin: 0 0 10px;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    font-size: 15.5px;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .meta {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .nav-pills a {
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .nav-pills a:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 820px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .kpi-card.warn-top {
+    border-top-color: var(--warn);
+  }
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .summary-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+  }
+  .summary-box h2 {
+    margin: 0 0 8px;
+    font-size: 16.5px;
+  }
+  .summary-box p {
+    margin: 0;
+    font-size: 14px;
+  }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 22px 26px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    font-size: 19px;
+    margin: 0 0 12px;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-size: 15px;
+    margin: 18px 0 8px;
+    color: var(--accent);
+  }
+  p, li {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+  }
+  li { margin-bottom: 6px; }
+  code, pre {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+  code {
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    background: var(--subtle);
+    border: 0.5px solid var(--border);
+  }
+  pre {
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 0.5px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 700;
+    background: var(--subtle);
+  }
+  td.num, th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .figure-card {
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    padding: 14px 16px;
+  }
+  .figure-caption {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 10px 0 0;
+  }
+  svg.vector-chart {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .callout-note {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--warn);
+    border-radius: 6px;
+    background: var(--warn-soft);
+    font-size: 13.5px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1.5px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .badge-ok {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .badge-warn {
+    color: var(--warn);
+    background: var(--warn-soft);
+    border-color: var(--warn);
+  }
+  footer {
+    margin-top: 32px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  a { color: var(--accent); }
+  @media print {
+    body { padding: 12px; background: #FFFFFF; color: #18181B; }
+    section, .kpi-card, .summary-box { break-inside: avoid; }
+    .nav-pills { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Empirical Systems Forensics · Causal &amp; Statistical Audit (v2.2.0)</p>
+    <h1>Grive한글가드 실증 통계 검증 리포트</h1>
+    <p class="subtitle">
+      실사용 APFS 파일시스템(<code>7,069,577</code>건)과 3대 AI 코딩 에이전트 세션(<code>122,407</code>턴)의 실제 NFC 유무에 따른 차이 검정
+    </p>
+    <p class="meta">
+      저자: 고경만 AKA 해경 (Go, Gyungman AKA haegyung) · 작성일: 2026-12-09 · 개입 기준 시각(CUTOFF): <code>2026-12-08T05:59:33Z</code> (14:59:33 KST)
+    </p>
+    <nav class="nav-pills" aria-label="문서 탐색">
+      <a href="STATISTICAL_VERIFICATION_REPORT.md">Markdown 정본</a>
+      <a href="assets/statistical_verification_receipt.json">검증 JSON 원장</a>
+      <a href="../tests/verify_statistical_report.py">재현 스크립트</a>
+      <a href="AI_ENGINEERING_REPORT.md">AI 공학 논문</a>
+      <a href="../README.md">저장소 홈</a>
+    </nav>
+  </header>
+
+  <div class="kpi-grid" role="region" aria-label="핵심 검증 지표">
+    <div class="kpi-card">
+      <p class="kpi-label">H1 · 전역 멱등 수렴 (10회 전수 스캔)</p>
+      <p class="kpi-val">2,099 → 0건</p>
+      <p class="kpi-sub">누적 7,069,577 검사 · 재변환 0건 (<code>CloudStorage p≈4.1e-594</code>)</p>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">H2 · 동일 폴더 선택 판별 (n=82)</p>
+      <p class="kpi-val">100% / 100%</p>
+      <p class="kpi-sub">NFD 5/5 수복 · 기존 NFC 77/77 <code>ctime</code> 보존 (<code>p=3.67e-8</code>)</p>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">H3 · 파일명 UTF-8 바이트 압축</p>
+      <p class="kpi-val">-44.31%</p>
+      <p class="kpi-sub">3,040건 수복 · 220,709B → 122,906B (97,803B 절감)</p>
+    </div>
+    <div class="kpi-card warn-top">
+      <p class="kpi-label">H4 · AI 세션 NFD 노출 · 동반 오류</p>
+      <p class="kpi-val">-84.1% · 0건</p>
+      <p class="kpi-sub">CMH <code>p=1.08e-20</code> · NFD 오류 <code>42 → 0건</code> (<code>p=0.0031</code>)</p>
+    </div>
+  </div>
+
+  <div class="summary-box">
+    <h2>핵심 실증 결론 (Executive Finding)</h2>
+    <p>
+      동일 macOS 27.2 APFS 워크스테이션에서 <strong>12/08 14:59:33 KST</strong> 전후로 로컬 감사 원장(<code>31</code>개 세션 · <code>3,101</code>건)과 3대 AI 에이전트(Antigravity · Codex · Claude Code) 실무 로그 <code>240</code>개 파일(<code>122,407</code>턴, 한글 포함 <code>30,504</code>턴; 한글가드 개발 스레드 배제)을 교차 검정한 결과, NFC 정규화 이후 에이전트 NFD 자모 노출률은 <strong><code>2.571%</code>에서 <code>0.409%</code>로 <code>84.10%</code> 감소</strong>(Cochran–Mantel–Haenszel 층화 <code>p = 1.083e-20</code>, <code>OR_MH = 6.9212</code>)했고 NFD 동반 실패 턴은 <strong><code>42건 → 0건</code>(<code>p = 0.00306</code>)</strong>으로 사라졌습니다. 잔존 로그 <code>18건</code>을 전수 추적한 결과 감시 누락은 <strong><code>0건</code></strong>이었습니다.
+    </p>
+  </div>
+
+  <section id="sec-h4">
+    <h2>1. H4: 3대 AI 에이전트 실무 세션 전·후 비교 (122,407개 턴)</h2>
+    <p>
+      에이전트별 기저 NFD 노출률과 개입 전후 이용 비중 차이에 따른 교란(Simpson's Paradox)을 배제하기 위해, 각 플랫폼을 독립 층(Stratum)으로 분리한 뒤 양측 Fisher 정확검정, Wilson 95% 신뢰구간, 및 Yates 보정 Cochran–Mantel–Haenszel(CMH) 층화 검정을 함께 수행했습니다.
+    </p>
+
+    <div class="figure-card">
+      <svg class="vector-chart" viewBox="0 0 940 310" shape-rendering="geometricPrecision" role="img" aria-label="Figure 1: 에이전트별 NFD 노출률 및 95% 신뢰구간 비교 그래프">
+        <rect x="0" y="0" width="940" height="310" rx="6" fill="var(--surface)" />
+        <text x="20" y="26" font-size="13.5" font-weight="700" fill="var(--ink)">Figure 1. 개입 전(Pre) vs 개입 후(Post) 한글 포함 턴의 NFD 자모 노출률 (%) 및 Wilson 95% 신뢰구간</text>
+        <text x="20" y="44" font-size="11.5" fill="var(--muted)">표본: 240개 실제 세션 파일 · 총 122,407턴(한글 30,504턴) · 한글가드 개발 스레드 제외 · 스케일: 0% ~ 5.5%</text>
+
+        <!-- Legend -->
+        <rect x="650" y="16" width="12" height="12" rx="2" fill="var(--warn)" />
+        <text x="668" y="26" font-size="11.5" font-weight="600" fill="var(--ink)">개입 전 (NFD 혼재)</text>
+        <rect x="790" y="16" width="12" height="12" rx="2" fill="var(--accent)" />
+        <text x="808" y="26" font-size="11.5" font-weight="600" fill="var(--ink)">개입 후 (NFC 정화)</text>
+
+        <!-- Grid X: chart x0=190, width=480 (0% to 5.5% => 87.27 px per 1%) -->
+        <line x1="190" y1="62" x2="190" y2="262" stroke="var(--border)" stroke-width="1" />
+        <line x1="277.3" y1="62" x2="277.3" y2="262" stroke="var(--track)" stroke-width="1" stroke-dasharray="3,3" />
+        <line x1="364.5" y1="62" x2="364.5" y2="262" stroke="var(--track)" stroke-width="1" stroke-dasharray="3,3" />
+        <line x1="451.8" y1="62" x2="451.8" y2="262" stroke="var(--track)" stroke-width="1" stroke-dasharray="3,3" />
+        <line x1="539.1" y1="62" x2="539.1" y2="262" stroke="var(--track)" stroke-width="1" stroke-dasharray="3,3" />
+        <line x1="626.4" y1="62" x2="626.4" y2="262" stroke="var(--track)" stroke-width="1" stroke-dasharray="3,3" />
+
+        <text x="190" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">0%</text>
+        <text x="277.3" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">1%</text>
+        <text x="364.5" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">2%</text>
+        <text x="451.8" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">3%</text>
+        <text x="539.1" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">4%</text>
+        <text x="626.4" y="278" font-size="11" text-anchor="middle" fill="var(--muted)">5%</text>
+
+        <!-- Row 1: Antigravity (4.284% [3.965, 4.628] -> 0.611% [0.377, 0.991]) -->
+        <text x="20" y="84" font-size="12.5" font-weight="700" fill="var(--ink)">Antigravity</text>
+        <text x="20" y="99" font-size="11" fill="var(--muted)">n=14,355 → 2,617</text>
+        <rect x="190" y="72" width="373.9" height="14" rx="2" fill="var(--warn)" />
+        <line x1="536.0" y1="79" x2="593.9" y2="79" stroke="var(--ink)" stroke-width="1.5" />
+        <line x1="536.0" y1="75" x2="536.0" y2="83" stroke="var(--ink)" stroke-width="1.5" />
+        <line x1="593.9" y1="75" x2="593.9" y2="83" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="83" font-size="11.5" font-weight="700" fill="var(--warn)">4.284% (615건 · 오류 17)</text>
+
+        <rect x="190" y="90" width="53.3" height="14" rx="2" fill="var(--accent)" />
+        <line x1="222.9" y1="97" x2="276.5" y2="97" stroke="var(--ink)" stroke-width="1.5" />
+        <line x1="222.9" y1="93" x2="222.9" y2="101" stroke="var(--ink)" stroke-width="1.5" />
+        <line x1="276.5" y1="93" x2="276.5" y2="101" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="101" font-size="11.5" font-weight="700" fill="var(--accent)">0.611% (-85.7%, p=1.97e-27 · 오류 0)</text>
+
+        <!-- Row 2: Codex (0.472% [0.362, 0.616] -> 0.113% [0.031, 0.412]) -->
+        <text x="20" y="134" font-size="12.5" font-weight="700" fill="var(--ink)">Codex</text>
+        <text x="20" y="149" font-size="11" fill="var(--muted)">n=11,435 → 1,768</text>
+        <rect x="190" y="122" width="41.2" height="14" rx="2" fill="var(--warn)" />
+        <line x1="221.6" y1="129" x2="243.8" y2="129" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="133" font-size="11.5" font-weight="700" fill="var(--warn)">0.472% (54건 · 오류 23)</text>
+
+        <rect x="190" y="140" width="9.9" height="14" rx="2" fill="var(--accent)" />
+        <line x1="192.7" y1="147" x2="225.9" y2="147" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="151" font-size="11.5" font-weight="700" fill="var(--accent)">0.113% (-76.1%, p=0.0285 · 오류 0)</text>
+
+        <!-- Row 3: Claude Code (0.643% [0.177, 2.314] -> 0.000% [0.0, 17.588 truncated]) -->
+        <text x="20" y="184" font-size="12.5" font-weight="700" fill="var(--ink)">Claude Code</text>
+        <text x="20" y="199" font-size="11" fill="var(--muted)">n=311 → 18 (저검정력)</text>
+        <rect x="190" y="172" width="56.1" height="14" rx="2" fill="var(--warn)" />
+        <line x1="205.4" y1="179" x2="391.9" y2="179" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="183" font-size="11.5" font-weight="700" fill="var(--warn)">0.643% (2건 · 오류 2)</text>
+
+        <rect x="190" y="190" width="2.5" height="14" rx="1" fill="var(--accent)" />
+        <line x1="190" y1="197" x2="660" y2="197" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4,3" />
+        <text x="688" y="201" font-size="11.5" fill="var(--muted)">0.000% (n=18, 95%CI 상한 17.6%, p=1.0)</text>
+
+        <!-- Row 4: Pooled + CMH (2.571% -> 0.409%) -->
+        <line x1="20" y1="214" x2="920" y2="214" stroke="var(--border)" stroke-width="1" />
+        <text x="20" y="236" font-size="12.5" font-weight="800" fill="var(--ink)">전체 통합 / CMH</text>
+        <text x="20" y="251" font-size="11" fill="var(--muted)">n=26,101 → 4,403</text>
+        <rect x="190" y="224" width="224.4" height="14" rx="2" fill="var(--warn)" />
+        <line x1="398.2" y1="231" x2="431.7" y2="231" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="235" font-size="11.5" font-weight="700" fill="var(--warn)">2.571% (671건 · 오류 42)</text>
+
+        <rect x="190" y="242" width="35.7" height="14" rx="2" fill="var(--accent)" />
+        <line x1="212.6" y1="249" x2="246.3" y2="249" stroke="var(--ink)" stroke-width="1.5" />
+        <text x="688" y="253" font-size="11.5" font-weight="800" fill="var(--accent)">0.409% (-84.1%, CMH p=1.08e-20 · 오류 0)</text>
+
+        <text x="20" y="299" font-size="11" fill="var(--muted)">주: 수평 오차 막대는 Wilson Score 95% 신뢰구간. Claude Code 개입 후(n=18) 상한선(17.59%)은 그래프 우측 경계에서 점선으로 절단 표기됨.</text>
+      </svg>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>에이전트 층</th>
+          <th>구분</th>
+          <th class="num">전체 턴</th>
+          <th class="num">한글 턴</th>
+          <th class="num">NFD 턴</th>
+          <th>NFD 노출률 [95% CI]</th>
+          <th>RRR · Fisher $p$</th>
+          <th class="num">NFD 동반 오류</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Antigravity</strong></td>
+          <td>Pre → Post</td>
+          <td class="num">52,041 → 9,106</td>
+          <td class="num">14,355 → 2,617</td>
+          <td class="num">615 → 16</td>
+          <td><code>4.284%</code> → <code>0.611%</code></td>
+          <td><strong>-85.73%</strong> · <code>1.972e-27</code></td>
+          <td class="num">17 → <strong>0</strong> (<code>p=0.094</code>)</td>
+        </tr>
+        <tr>
+          <td><strong>Codex</strong></td>
+          <td>Pre → Post</td>
+          <td class="num">55,024 → 4,390</td>
+          <td class="num">11,435 → 1,768</td>
+          <td class="num">54 → 2</td>
+          <td><code>0.472%</code> → <code>0.113%</code></td>
+          <td><strong>-76.05%</strong> · <code>0.02849</code></td>
+          <td class="num">23 → <strong>0</strong> (<code>p=0.063</code>)</td>
+        </tr>
+        <tr>
+          <td><strong>Claude Code</strong></td>
+          <td>Pre → Post</td>
+          <td class="num">1,779 → 67</td>
+          <td class="num">311 → 18</td>
+          <td class="num">2 → 0</td>
+          <td><code>0.643%</code> → <code>0.000%</code> <span class="badge badge-warn">저검정력</span></td>
+          <td>-100.0% · <code>1.000</code></td>
+          <td class="num">2 → <strong>0</strong> (<code>p=1.000</code>)</td>
+        </tr>
+        <tr>
+          <td><strong>통합 / CMH 층화</strong></td>
+          <td>Pre → Post</td>
+          <td class="num"><strong>108,844 → 13,563</strong></td>
+          <td class="num"><strong>26,101 → 4,403</strong></td>
+          <td class="num"><strong>671 → 18</strong></td>
+          <td><strong><code>2.571%</code> → <code>0.409%</code></strong></td>
+          <td><strong>-84.10%</strong> · CMH <code>1.083e-20</code></td>
+          <td class="num"><strong>42 → 0</strong> (<code>p=0.0031</code> / CMH <code>0.0173</code>)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>1.1 감사 원장 ID 교차 검증 (실패 턴 → 실제 NFC 수복 인과 연결)</h3>
+    <ul>
+      <li><code>Antigravity</code> 개입 전 오류(<code>03:57:48Z</code>, <code>./output/디지털마케팅-전과정</code> 67B NFD 경로 오류) → 2시간 뒤 세션 <code>629E2D32</code> <strong><code>audit_records id=2850</code></strong>에서 <code>28 B NFC</code> 수복 확인.</li>
+      <li><code>Codex</code> 개입 전 오류(<code>03:43:39Z</code>, <code>WorkingPlace/biz/의도적 수익 체계론</code> 경로 불일치) → 세션 <code>629E2D32</code> <strong><code>audit_records id=2979</code>·<code>1280~1399</code></strong>에서 수복 후 디스크 원시 바이트 <code>26 B NFC</code> 고정 확인.</li>
+    </ul>
+  </section>
+
+  <section id="sec-h1-h2">
+    <h2>2. H1·H2: 전역 파일시스템 멱등성 및 동일 폴더 내 선택적 판별 정밀도</h2>
+    <p>
+      로컬 감사 DB <code>31</code>개 세션(누적 <code>7,114,793</code>회 엔트리 검사; 이 중 3대 전역 <code>10</code>회 스캔 <code>7,069,577</code>회)과 <code>iBooks/Documents</code> 폴더 내 <code>POSIX os.listdir(b"...")</code> 원시 바이트·<code>st_ctime</code> 전수 대조 결과입니다.
+    </p>
+
+    <div class="figure-card">
+      <svg class="vector-chart" viewBox="0 0 940 265" shape-rendering="geometricPrecision" role="img" aria-label="Figure 2: 다중 도메인 멱등 수렴 곡선 및 2x2 선택적 판별 혼동 행렬">
+        <rect x="0" y="0" width="940" height="265" rx="6" fill="var(--surface)" />
+        <text x="20" y="26" font-size="13.5" font-weight="700" fill="var(--ink)">Figure 2. (좌) 3대 도메인 스캔 수복 건수의 멱등 수렴 · (우) 동일 폴더 POSIX 2×2 판별 행렬 (n=82)</text>
+
+        <!-- Left panel: Domain idempotence trajectories -->
+        <rect x="20" y="42" width="530" height="205" rx="4" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
+        <text x="36" y="64" font-size="12" font-weight="700" fill="var(--ink)">도메인별 전수 스캔 회차별 수복 건수</text>
+
+        <!-- Columns: Sweep 1, Sweep 2, Sweep 3, Sweep 4 -->
+        <line x1="150" y1="84" x2="510" y2="84" stroke="var(--border)" stroke-width="1" />
+        <text x="150" y="79" font-size="11" text-anchor="middle" fill="var(--muted)">초기 전수 스캔</text>
+        <text x="270" y="79" font-size="11" text-anchor="middle" fill="var(--muted)">재스캔 #1</text>
+        <text x="390" y="79" font-size="11" text-anchor="middle" fill="var(--muted)">재스캔 #2</text>
+        <text x="510" y="79" font-size="11" text-anchor="middle" fill="var(--muted)">재스캔 #3</text>
+
+        <!-- CloudStorage -->
+        <text x="36" y="114" font-size="11.5" font-weight="700" fill="var(--ink)">CloudStorage</text>
+        <polyline points="150,110 270,126 390,126 510,126" fill="none" stroke="var(--accent)" stroke-width="2.5" />
+        <circle cx="150" cy="110" r="5" fill="var(--warn)" />
+        <circle cx="270" cy="126" r="4.5" fill="var(--accent)" />
+        <circle cx="390" cy="126" r="4.5" fill="var(--accent)" />
+        <circle cx="510" cy="126" r="4.5" fill="var(--accent)" />
+        <text x="150" y="101" font-size="11" font-weight="700" text-anchor="middle" fill="var(--warn)">2,013건</text>
+        <text x="270" y="120" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+        <text x="390" y="120" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+        <text x="510" y="120" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+
+        <!-- HOME -->
+        <text x="36" y="164" font-size="11.5" font-weight="700" fill="var(--ink)">$HOME</text>
+        <polyline points="150,156 270,170 390,170 510,170" fill="none" stroke="var(--accent)" stroke-width="2.5" />
+        <circle cx="150" cy="156" r="5" fill="var(--warn)" />
+        <circle cx="270" cy="170" r="4.5" fill="var(--accent)" />
+        <circle cx="390" cy="170" r="4.5" fill="var(--accent)" />
+        <circle cx="510" cy="170" r="4.5" fill="var(--accent)" />
+        <text x="150" y="147" font-size="11" font-weight="700" text-anchor="middle" fill="var(--warn)">75건</text>
+        <text x="270" y="164" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+        <text x="390" y="164" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+        <text x="510" y="164" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+
+        <!-- iCloud Drive -->
+        <text x="36" y="214" font-size="11.5" font-weight="700" fill="var(--ink)">iCloud Drive</text>
+        <polyline points="150,206 270,218" fill="none" stroke="var(--accent)" stroke-width="2.5" />
+        <circle cx="150" cy="206" r="5" fill="var(--warn)" />
+        <circle cx="270" cy="218" r="4.5" fill="var(--accent)" />
+        <text x="150" y="197" font-size="11" font-weight="700" text-anchor="middle" fill="var(--warn)">11건</text>
+        <text x="270" y="212" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">0</text>
+        <text x="395" y="216" font-size="10.5" fill="var(--muted)">(+34,411 SF_DATALESS 스텁 무강제 건너뜀)</text>
+
+        <!-- Right panel: 2x2 Confusion matrix -->
+        <rect x="570" y="42" width="350" height="205" rx="4" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
+        <text x="586" y="64" font-size="12" font-weight="700" fill="var(--ink)">동일 폴더 2×2 판별 행렬 (한글 82 / 전체 192)</text>
+        <text x="720" y="88" font-size="11" font-weight="700" text-anchor="middle" fill="var(--muted)">엔진 수복</text>
+        <text x="840" y="88" font-size="11" font-weight="700" text-anchor="middle" fill="var(--muted)">무개입 보존</text>
+
+        <text x="586" y="122" font-size="11" font-weight="700" fill="var(--ink)">실제 NFD (5)</text>
+        <rect x="665" y="98" width="110" height="46" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+        <text x="720" y="120" font-size="14" font-weight="800" text-anchor="middle" fill="var(--accent)">TP = 5</text>
+        <text x="720" y="135" font-size="10.5" text-anchor="middle" fill="var(--ink)">100% ctime 갱신</text>
+        <rect x="785" y="98" width="110" height="46" rx="4" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+        <text x="840" y="124" font-size="14" font-weight="700" text-anchor="middle" fill="var(--muted)">FN = 0</text>
+
+        <text x="586" y="182" font-size="11" font-weight="700" fill="var(--ink)">기존 NFC (77)</text>
+        <rect x="665" y="158" width="110" height="46" rx="4" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+        <text x="720" y="184" font-size="14" font-weight="700" text-anchor="middle" fill="var(--muted)">FP = 0</text>
+        <rect x="785" y="158" width="110" height="46" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+        <text x="840" y="180" font-size="14" font-weight="800" text-anchor="middle" fill="var(--accent)">TN = 77</text>
+        <text x="840" y="195" font-size="10.5" text-anchor="middle" fill="var(--ink)">st_ctime 원형 유지</text>
+
+        <text x="586" y="232" font-size="11" font-weight="700" fill="var(--accent)">민감도 100% · 특이도 100% · Fisher p = 3.665e-8</text>
+      </svg>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>도메인</th>
+          <th>초기 스캔 (Pre)</th>
+          <th>후속 재스캔 (Post)</th>
+          <th>전환율 [95% Wilson CI]</th>
+          <th>Fisher 정확 $p$ · Haldane OR</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>$HOME</code></td>
+          <td><code>75 / 468,607</code></td>
+          <td>3회 연속 <code>0</code> (누적 <code>1,405,875</code>)</td>
+          <td><code>0.01600%</code> <code>[0.01277, 0.02006]</code> → <code>0</code> <code>[0, 0.00082]</code></td>
+          <td><code>p = 2.638e-23</code> · OR <code>151.03</code> <code>[9.36, 2436.76]</code></td>
+        </tr>
+        <tr>
+          <td><code>~/Library/CloudStorage</code></td>
+          <td><code>2,013 / 1,314,041</code></td>
+          <td>3회 연속 <code>0</code> (누적 <code>3,862,644</code>)</td>
+          <td><code>0.15319%</code> <code>[0.14665, 0.16003]</code> → <code>0</code> <code>[0, 0.00030]</code></td>
+          <td><code>log10(p) = -593.39</code> · OR <code>3914.86</code> <code>[244.79, 62610.52]</code></td>
+        </tr>
+        <tr>
+          <td><code>~/Library/Mobile Documents</code></td>
+          <td><code>11 / 9,205</code></td>
+          <td><code>0 / 9,205</code> (<code>34,411</code> Dataless 스킵)</td>
+          <td><code>0.11950%</code> <code>[0.06674, 0.21387]</code> → <code>0</code> <code>[0, 0.04171]</code></td>
+          <td><code>p = 9.736e-4</code> · OR <code>23.03</code> <code>[1.36, 390.83]</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="sec-h3-residual">
+    <h2>3. H3: 파일명 UTF-8 바이트 압축 및 잔존 로그 18건 전수 포렌식</h2>
+    <p>
+      감사 원장 내 단일 파일명 NFC 수복 성공 <code>3,040건</code>(한글 <code>21,908</code>음절)의 바이트 절감량과, 개입 이후(<code>14:59:33 KST~</code>) 로그에 NFD가 보였던 <code>18건</code> 전수의 원인을 분류했습니다.
+    </p>
+
+    <div class="figure-card">
+      <svg class="vector-chart" viewBox="0 0 940 250" shape-rendering="geometricPrecision" role="img" aria-label="Figure 3: UTF-8 바이트 압축률 및 잔존 NFD 18건 원인 분류">
+        <rect x="0" y="0" width="940" height="250" rx="6" fill="var(--surface)" />
+        <text x="20" y="26" font-size="13.5" font-weight="700" fill="var(--ink)">Figure 3. (좌) 3,040건 UTF-8 바이트 총량 비교 · (우) 개입 후 잔존 NFD 18/18건 원인 분류</text>
+
+        <!-- Left panel: Byte compression -->
+        <rect x="20" y="42" width="440" height="190" rx="4" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
+        <text x="36" y="65" font-size="12" font-weight="700" fill="var(--ink)">UTF-8 총 바이트 (21,908 한글 음절 복원)</text>
+
+        <text x="36" y="96" font-size="11.5" font-weight="700" fill="var(--warn)">원본 NFD</text>
+        <rect x="115" y="82" width="320" height="20" rx="3" fill="var(--warn)" />
+        <text x="123" y="96" font-size="11" font-weight="700" fill="#FFFFFF">220,709 Bytes (100%)</text>
+
+        <text x="36" y="132" font-size="11.5" font-weight="700" fill="var(--accent)">수복 NFC</text>
+        <rect x="115" y="118" width="178.2" height="20" rx="3" fill="var(--accent)" />
+        <text x="301" y="132" font-size="11.5" font-weight="700" fill="var(--accent)">122,906 Bytes (-44.31% · -97,803B)</text>
+
+        <text x="36" y="166" font-size="11.5" fill="var(--ink)">• 개별 파일 평균 절감: <tspan font-weight="700">42.49%</tspan> (SD 9.65%) · 중앙값: <tspan font-weight="700">40.24%</tspan></text>
+        <text x="36" y="186" font-size="11.5" fill="var(--ink)">• IQR (사분위 범위): <tspan font-weight="700">33.33% ~ 50.00%</tspan> (UAX #15 이론 정합)</text>
+        <text x="36" y="206" font-size="11.5" fill="var(--accent)">• Clean ZIP(0x0800) 패치: <tspan font-weight="700">53 / 53 (100.0% SUCCESS)</tspan></text>
+
+        <!-- Right panel: Residual 18 taxonomy -->
+        <rect x="480" y="42" width="440" height="190" rx="4" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
+        <text x="496" y="65" font-size="12" font-weight="700" fill="var(--ink)">개입 후 잔존 NFD 18건 분류 (감시 대상 누락: 0/18)</text>
+
+        <!-- 5, 5, 4, 4 bars out of 18 (max width 160 for count=5 => 32 px per item) -->
+        <text x="496" y="93" font-size="11" fill="var(--ink)">원격 API · 웹 · DB 캐시</text>
+        <rect x="680" y="81" width="150" height="14" rx="2" fill="var(--accent)" />
+        <text x="838" y="92" font-size="11" font-weight="700" fill="var(--ink)">5건 (27.8%)</text>
+
+        <text x="496" y="120" font-size="11" fill="var(--ink)">mdfind 재분해(3) · 레지스트리(2)</text>
+        <rect x="680" y="108" width="150" height="14" rx="2" fill="var(--warn)" />
+        <text x="838" y="119" font-size="11" font-weight="700" fill="var(--ink)">5건 (27.8%)</text>
+
+        <text x="496" y="147" font-size="11" fill="var(--ink)">서명 보호 앱(3) · 외장볼륨(1)</text>
+        <rect x="680" y="135" width="120" height="14" rx="2" fill="var(--muted)" />
+        <text x="808" y="146" font-size="11" font-weight="700" fill="var(--ink)">4건 (22.2%)</text>
+
+        <text x="496" y="174" font-size="11" fill="var(--ink)">문서 본문(3) · 심볼릭 링크 타깃(1)</text>
+        <rect x="680" y="162" width="120" height="14" rx="2" fill="var(--muted)" />
+        <text x="808" y="173" font-size="11" font-weight="700" fill="var(--ink)">4건 (22.2%)</text>
+
+        <text x="496" y="206" font-size="11.5" font-weight="800" fill="var(--accent)">감시 범위 내 로컬 APFS 파일명 미수복: 0 / 18 (0.0%)</text>
+      </svg>
+    </div>
+
+    <div class="callout-note">
+      <strong>신규 실측 OS 특성 — Apple Spotlight (<code>mdfind</code>) 출력 경로 재분해 현상:</strong>
+      디스크의 실제 POSIX 디렉터리(<code>의도적 수익 체계론</code> 26B, <code>팔리는마케팅</code> 18B, <code>광주실습</code> 12B, <code>광주-K뉴딜-디지털마케팅</code> 33B)가 모두 <strong>순수 NFC</strong>로 수복되어 <code>ls</code>·<code>find</code>·<code>rg</code>·<code>os.listdir()</code>은 일관되게 NFC 바이트를 반환하지만, macOS <code>mdfind</code> CLI는 출력 시 자체적으로 NFD 바이트를 방출함이 실측되었습니다. 따라서 에이전트 도구 체인은 <code>mdfind</code> 출력을 <code>strict_nfc()</code>로 통과시켜야 안전합니다.
+    </div>
+  </section>
+
+  <section id="sec-repro">
+    <h2>4. 타당성 위협 요인 및 단일 명령 재현</h2>
+    <ul>
+      <li><strong>관찰 단절 시계열 특성:</strong> 개입 전(<code>108,844</code>턴)과 개입 후(<code>13,563</code>턴)의 시간창 및 에이전트 비중 차이는 CMH 층화 분석으로 통제했으나, 표본이 작은 <code>Claude Code</code> Post 층(<code>n=18</code>)은 개별 통계 검정력이 부족함을 명시적으로 구분해 보고합니다.</li>
+      <li><strong>단일 명령 재현성:</strong> 저장소 루트에서 아래 명령을 실행하면 <code>docs/assets/statistical_verification_receipt.json</code>의 원본 분할표에서 Fisher·Wilson·OR·CMH 통계를 전부 0ms 단위로 재계산하여 검증합니다(<code>Exit Code 0</code>).</li>
+    </ul>
+<pre>python3 -B tests/verify_statistical_report.py</pre>
+  </section>
+
+  <footer>
+    Copyright &copy; 2026 고경만 AKA 해경 (Go, Gyungman AKA haegyung) · GriveHangulGuard v2.2.0 · Zero PII · Verified Machine Receipt
+  </footer>
+</main>
+</body>
+</html>

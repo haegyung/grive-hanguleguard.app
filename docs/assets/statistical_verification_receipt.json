@@ -1,0 +1,395 @@
+{
+  "schema": "grive-hangul-guard.statistical-verification-receipt.v1",
+  "generated_at": "2026-12-09T00:25:00+09:00",
+  "engine_version": "2.2.0",
+  "author": "고경만 AKA 해경 (Go, Gyungman AKA haegyung)",
+  "environment": {
+    "os": "macOS 27.2 (Build 26B123, arm64)",
+    "filesystem": "APFS (normalization-preserving, normalization-insensitive)",
+    "intervention_cutoff_utc": "2026-12-08T05:59:33Z",
+    "intervention_cutoff_kst": "2026-12-08T14:59:33+09:00",
+    "privacy_sanitization": "paths_normalized_to_home_alias_zero_pii"
+  },
+  "audit_ledger_overview": {
+    "total_scan_sessions": 31,
+    "total_cumulative_entry_checks_all_31_sessions": 7114793,
+    "total_full_domain_entry_checks_10_sweeps": 7069577,
+    "total_audit_records": 3101,
+    "audit_records_by_source_and_status": {
+      "SCAN_SUCCESS": 2109,
+      "SCAN_FAILED": 1,
+      "WATCHER_SUCCESS": 921,
+      "WATCHER_FAILED": 7,
+      "SELF_TEST_SUCCESS": 10,
+      "ZIP_WATCHER_SUCCESS": 53
+    }
+  },
+  "h1_filesystem_idempotence": {
+    "domains": [
+      {
+        "id": "home",
+        "label": "$HOME",
+        "pre_sweep": {
+          "session_id": "F99A845C",
+          "timestamp_utc": "2026-12-08T05:57:03Z",
+          "scanned": 468607,
+          "converted": 75,
+          "failed": 1,
+          "rate_pct": 0.016,
+          "wilson_95ci_pct": [0.01277, 0.02006]
+        },
+        "post_sweeps": [
+          {
+            "session_id": "64F455D5",
+            "timestamp_utc": "2026-12-08T07:24:34Z",
+            "scanned": 468613,
+            "converted": 0,
+            "failed": 0,
+            "wilson_95ci_pct": [0.0, 0.00082]
+          },
+          {
+            "session_id": "A6CF650B",
+            "timestamp_utc": "2026-12-08T07:35:41Z",
+            "scanned": 468622,
+            "converted": 0,
+            "failed": 0
+          },
+          {
+            "session_id": "416A3133",
+            "timestamp_utc": "2026-12-08T15:06:54Z",
+            "scanned": 468640,
+            "converted": 0,
+            "failed": 0
+          }
+        ],
+        "post_cumulative_scanned": 1405875,
+        "post_cumulative_converted": 0,
+        "stats_pre_vs_post1": {
+          "two_prop_z": 8.6607,
+          "p_z": 4.691e-18,
+          "p_fisher_two_sided": 2.638e-23,
+          "odds_ratio_haldane": 151.0261,
+          "odds_ratio_95ci": [9.3603, 2436.7643]
+        }
+      },
+      {
+        "id": "cloud_storage",
+        "label": "~/Library/CloudStorage",
+        "pre_sweep": {
+          "session_id": "629E2D32",
+          "timestamp_utc": "2026-12-08T05:57:41Z",
+          "end_timestamp_utc": "2026-12-08T05:59:33Z",
+          "scanned": 1314041,
+          "converted": 2013,
+          "failed": 0,
+          "rate_pct": 0.15319,
+          "wilson_95ci_pct": [0.14665, 0.16003]
+        },
+        "post_sweeps": [
+          {
+            "session_id": "4A032846",
+            "timestamp_utc": "2026-12-08T07:25:17Z",
+            "scanned": 1275493,
+            "converted": 0,
+            "failed": 0,
+            "wilson_95ci_pct": [0.0, 0.0003]
+          },
+          {
+            "session_id": "3B8B0AEF",
+            "timestamp_utc": "2026-12-08T07:36:32Z",
+            "scanned": 1286782,
+            "converted": 0,
+            "failed": 0
+          },
+          {
+            "session_id": "1D542270",
+            "timestamp_utc": "2026-12-08T15:07:29Z",
+            "scanned": 1300369,
+            "converted": 0,
+            "failed": 0
+          }
+        ],
+        "post_cumulative_scanned": 3862644,
+        "post_cumulative_converted": 0,
+        "stats_pre_vs_post1": {
+          "two_prop_z": 44.2207,
+          "p_z": 0.0,
+          "log10_p_fisher_one_tail": -593.39,
+          "odds_ratio_haldane": 3914.8634,
+          "odds_ratio_95ci": [244.7856, 62610.518]
+        }
+      },
+      {
+        "id": "icloud_drive",
+        "label": "~/Library/Mobile Documents",
+        "dataless_stubs_skipped": 34411,
+        "forced_downloads": 0,
+        "pre_sweep": {
+          "session_id": "EA4F7A28",
+          "timestamp_utc": "2026-12-08T15:05:42Z",
+          "scanned": 9205,
+          "converted": 11,
+          "failed": 0,
+          "rate_pct": 0.1195,
+          "wilson_95ci_pct": [0.06674, 0.21387]
+        },
+        "post_sweeps": [
+          {
+            "session_id": "3E00E8DC",
+            "timestamp_utc": "2026-12-08T15:09:24Z",
+            "scanned": 9205,
+            "converted": 0,
+            "failed": 0,
+            "wilson_95ci_pct": [0.0, 0.04171]
+          }
+        ],
+        "post_cumulative_scanned": 9205,
+        "post_cumulative_converted": 0,
+        "stats_pre_vs_post1": {
+          "two_prop_z": 3.3176,
+          "p_z": 0.0009079,
+          "p_fisher_two_sided": 0.0009736,
+          "odds_ratio_haldane": 23.0275,
+          "odds_ratio_95ci": [1.3568, 390.8253]
+        }
+      }
+    ]
+  },
+  "h2_within_directory_selectivity": {
+    "audited_directory": "~/Library/Mobile Documents/iCloud~com~apple~iBooks/Documents",
+    "total_entries": 192,
+    "hangul_entries": 82,
+    "confusion_matrix": {
+      "tp_pre_nfd_converted": 5,
+      "fn_pre_nfd_missed": 0,
+      "fp_pre_nfc_rewritten": 0,
+      "tn_pre_nfc_untouched_ctime_preserved": 77
+    },
+    "metrics": {
+      "sensitivity_pct": 100.0,
+      "sensitivity_wilson_95ci_pct": [56.5509, 100.0],
+      "specificity_pct": 100.0,
+      "specificity_wilson_95ci_pct": [95.2491, 100.0],
+      "false_positive_rewrite_rate_pct": 0.0,
+      "p_fisher_exact": 3.665e-8
+    }
+  },
+  "h3_byte_compression_and_realtime_interception": {
+    "filename_repairs_count": 3040,
+    "breakdown": {
+      "SCAN": 2109,
+      "WATCHER": 921,
+      "SELF_TEST": 10
+    },
+    "total_hangul_syllables_recomposed": 21908,
+    "total_original_utf8_bytes": 220709,
+    "total_target_utf8_bytes": 122906,
+    "total_saved_bytes": 97803,
+    "aggregate_reduction_pct": 44.3131,
+    "per_filename_reduction_distribution": {
+      "mean_pct": 42.489,
+      "sd_pct": 9.6516,
+      "median_pct": 40.2439,
+      "q25_pct": 33.3333,
+      "q75_pct": 50.0
+    },
+    "zip_watcher_clean_0x0800": {
+      "success": 53,
+      "failed": 0,
+      "success_rate_pct": 100.0
+    }
+  },
+  "h4_multi_agent_session_impact": {
+    "excluded_self_thread": "GriveHangulGuard development conversation + HangulGuard/U+1100 keyword turns",
+    "recent_session_files_per_platform": 80,
+    "total_session_files_audited": 240,
+    "total_turns_audited": 122407,
+    "total_hangul_turns_audited": 30504,
+    "strata": [
+      {
+        "agent": "Antigravity",
+        "log_source": "~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl",
+        "pre": {
+          "total_turns": 52041,
+          "hangul_turns": 14355,
+          "nfd_exposed_turns": 615,
+          "nfd_error_turns": 17,
+          "nfd_rate_pct": 4.2842,
+          "nfd_wilson_95ci_pct": [3.9648, 4.6282],
+          "error_rate_hangul_pct": 0.1184
+        },
+        "post": {
+          "total_turns": 9106,
+          "hangul_turns": 2617,
+          "nfd_exposed_turns": 16,
+          "nfd_error_turns": 0,
+          "nfd_rate_pct": 0.6114,
+          "nfd_wilson_95ci_pct": [0.3769, 0.9905],
+          "error_rate_hangul_pct": 0.0,
+          "error_wilson_95ci_pct": [0.0, 0.1466]
+        },
+        "tests_nfd": {
+          "rr": 0.1427,
+          "rrr_pct": 85.7294,
+          "or_pre_vs_post": 7.2763,
+          "or_95ci": [4.4217, 11.9737],
+          "two_prop_z": 9.1331,
+          "p_z": 6.658e-20,
+          "p_fisher_two_sided": 1.972e-27
+        },
+        "tests_err": {
+          "or_pre_vs_post_haldane": 6.3893,
+          "p_fisher_hangul": 0.09386
+        }
+      },
+      {
+        "agent": "Codex",
+        "log_source": "~/.codex/sessions/*/*/*/*.jsonl",
+        "pre": {
+          "total_turns": 55024,
+          "hangul_turns": 11435,
+          "nfd_exposed_turns": 54,
+          "nfd_error_turns": 23,
+          "nfd_rate_pct": 0.4722,
+          "nfd_wilson_95ci_pct": [0.362, 0.6158],
+          "error_rate_hangul_pct": 0.2011
+        },
+        "post": {
+          "total_turns": 4390,
+          "hangul_turns": 1768,
+          "nfd_exposed_turns": 2,
+          "nfd_error_turns": 0,
+          "nfd_rate_pct": 0.1131,
+          "nfd_wilson_95ci_pct": [0.031, 0.4117],
+          "error_rate_hangul_pct": 0.0,
+          "error_wilson_95ci_pct": [0.0, 0.2168]
+        },
+        "tests_nfd": {
+          "rr": 0.2395,
+          "rrr_pct": 76.045,
+          "or_pre_vs_post": 4.1896,
+          "or_95ci": [1.0206, 17.1987],
+          "two_prop_z": 2.1623,
+          "p_z": 0.03059,
+          "p_fisher_two_sided": 0.02849
+        },
+        "tests_err": {
+          "or_pre_vs_post_haldane": 7.2832,
+          "p_fisher_hangul": 0.06317
+        }
+      },
+      {
+        "agent": "Claude Code",
+        "log_source": "~/.claude/projects/*/*.jsonl",
+        "underpowered_post_stratum_disclosure": true,
+        "pre": {
+          "total_turns": 1779,
+          "hangul_turns": 311,
+          "nfd_exposed_turns": 2,
+          "nfd_error_turns": 2,
+          "nfd_rate_pct": 0.6431,
+          "nfd_wilson_95ci_pct": [0.1766, 2.3138],
+          "error_rate_hangul_pct": 0.6431
+        },
+        "post": {
+          "total_turns": 67,
+          "hangul_turns": 18,
+          "nfd_exposed_turns": 0,
+          "nfd_error_turns": 0,
+          "nfd_rate_pct": 0.0,
+          "nfd_wilson_95ci_pct": [0.0, 17.5879],
+          "error_rate_hangul_pct": 0.0,
+          "error_wilson_95ci_pct": [0.0, 17.5879]
+        },
+        "tests_nfd": {
+          "rr": 0.0,
+          "rrr_pct": 100.0,
+          "or_pre_vs_post_haldane": 0.2989,
+          "or_95ci": [0.0138, 6.4536],
+          "p_fisher_two_sided": 1.0
+        },
+        "tests_err": {
+          "p_fisher_hangul": 1.0
+        }
+      }
+    ],
+    "pooled_and_stratified": {
+      "pre": {
+        "total_turns": 108844,
+        "hangul_turns": 26101,
+        "nfd_exposed_turns": 671,
+        "nfd_error_turns": 42,
+        "nfd_rate_pct": 2.5708,
+        "nfd_wilson_95ci_pct": [2.3858, 2.7697],
+        "error_rate_hangul_pct": 0.1609
+      },
+      "post": {
+        "total_turns": 13563,
+        "hangul_turns": 4403,
+        "nfd_exposed_turns": 18,
+        "nfd_error_turns": 0,
+        "nfd_rate_pct": 0.4088,
+        "nfd_wilson_95ci_pct": [0.2588, 0.6451],
+        "error_rate_hangul_pct": 0.0,
+        "error_wilson_95ci_pct": [0.0, 0.0872]
+      },
+      "pooled_nfd_tests": {
+        "rr": 0.159,
+        "rrr_pct": 84.0977,
+        "or_pre_vs_post": 6.4307,
+        "or_95ci": [4.0226, 10.2804],
+        "two_prop_z": 8.9311,
+        "p_z": 4.219e-19,
+        "p_fisher_two_sided": 4.094e-26
+      },
+      "pooled_error_tests": {
+        "or_pre_vs_post_haldane": 14.3647,
+        "or_95ci": [0.8839, 233.4393],
+        "two_prop_z": 2.6636,
+        "p_fisher_hangul": 0.003058,
+        "p_fisher_all_turns": 0.01221
+      },
+      "cmh_stratified_nfd": {
+        "chi2_yates": 87.0048,
+        "p_cmh": 1.0826e-20,
+        "common_or_mh_pre_vs_post": 6.9212,
+        "common_or_mh_post_vs_pre": 0.1445,
+        "stratified_odds_reduction_pct": 85.5517
+      },
+      "cmh_stratified_error": {
+        "chi2_yates": 5.6619,
+        "p_cmh": 0.017337
+      }
+    }
+  },
+  "residual_post_intervention_taxonomy": {
+    "total_residual_nfd_turns": 18,
+    "in_scope_local_apfs_misses": 0,
+    "categories": [
+      {
+        "category": "remote_api_or_web_or_historical_db_json",
+        "label_ko": "원격 API · 웹 타이틀 · 캐시 DB JSON 문자열",
+        "count": 5,
+        "share_pct": 27.78
+      },
+      {
+        "category": "mdfind_spotlight_re_decomposition_and_registry_cache",
+        "label_ko": "macOS Spotlight(mdfind) 출력 재분해(3) 및 레지스트리 캐시(2)",
+        "count": 5,
+        "share_pct": 27.78
+      },
+      {
+        "category": "out_of_scope_app_bundle_or_unwatched_external_volume",
+        "label_ko": "서명 보호 시스템 앱 경로(3) 및 미감시 외장 볼륨(1)",
+        "count": 4,
+        "share_pct": 22.22
+      },
+      {
+        "category": "file_body_text_or_preserved_symlink_target",
+        "label_ko": "문서 본문 내부 문자열(3) 및 심볼릭 링크 타깃 보존(1)",
+        "count": 4,
+        "share_pct": 22.22
+      }
+    ]
+  }
+}

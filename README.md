@@ -12,6 +12,7 @@
     <a href="#1-빠른-시작--설치-직후-권한-승인부터-전체-영역-정규화까지"><strong>빠른 시작</strong></a> ·
     <strong>한국어 논문</strong> (<a href="paper/GriveHangulGuard_Korean_Paper.pdf">PDF</a> / <a href="paper/GriveHangulGuard_Korean_Paper.html">HTML</a>) ·
     <strong>영문 논문</strong> (<a href="paper/GriveHangulGuard_arXiv_Preprint_Preview.pdf">PDF</a> / <a href="paper/GriveHangulGuard_English_Paper.html">HTML</a>) ·
+    <strong>통계 검증 리포트</strong> (<a href="docs/STATISTICAL_VERIFICATION_REPORT.md">MD</a> / <a href="docs/statistical_verification_report.html">HTML</a>) ·
     <a href="docs/AI_ENGINEERING_REPORT.md">공학 리포트</a> ·
     <a href="docs/MACOS_UNICODE_SYSTEMS_MANUAL.md">시스템 매뉴얼</a> ·
     <a href="docs/storytelling_film.html">8편 필름</a> ·
@@ -94,6 +95,17 @@ for item in scan_dual_handle("./knowledge_base"):
 | **다국어 RAG 실종** | `mpnet-base-v2` APFS 50% 혼재(`N=10`) 시 Terminal(NFC) `5/5` 1위, **Finder(NFD) `5/5` 최하위(`#10`)** | 동일 본문이라도 업로드 경로(Finder vs CLI)만으로 코사인 자기유사도가 `0.3053`(벤치마크 `0.1068`)으로 추락해 검색에서 실종 |
 | **보안 가드레일 붕괴** | 정규식 `[가-힣]+` **`10/10 ➔ 0/10` (`100%` 우회)** · `DeBERTa-v3` ONNX 스큐 **`0.42% ➔ 99.87%`** | 규칙 기반 필터는 금지어를 놓치고, Python 학습(`NFC`) 대 Rust/ONNX 서빙(`tokenizer.json`) 불일치는 `17~19 [UNK]` 폭발로 판정을 왜곡 |
 | **성급한 NFKC의 역설** | 전역 `NFKC`는 `E=mc² ➔ mc2` 변조 + **`ㅋㅋㅋ (U+314B)`를 조합용 초성 `U+110F`로 역오염** | 수식·인용 원문 비가역 훼손 및 `NFKC("ㅎㅏㄴ") ➔ "하+U+1102"` 파손 발생 (**반드시 Strict NFC만 적용**) |
+
+### 2.1 실사용 파일시스템 · 3대 AI 에이전트 세션 통계 검증 (`7,069,577`회 스캔 · `122,407`턴)
+
+실제 운영 중인 macOS 워크스테이션(`hangul_guard.db` `31`개 세션 · `3,101`건)과 타 프로젝트 실제 AI 에이전트 세션 `240`개 파일(`122,407`턴, 한글 포함 `30,504`턴; 한글가드 개발 스레드 제외)을 개입 완료 시점(`12/08 14:59:33 KST`) 전후로 교차 검정한 결과입니다([통계 검증 리포트 MD](docs/STATISTICAL_VERIFICATION_REPORT.md) · [순수 벡터 HTML](docs/statistical_verification_report.html) · [재현 스크립트](tests/verify_statistical_report.py)).
+
+| 검증 축 | 실측 모수 | 개입 전 → 후 변화 | 통계 검정 ($p$-value · 효과 크기) |
+| :--- | :--- | :--- | :--- |
+| **전역 멱등 수렴 (H1)** | 3대 영역 `10`회 스캔 (`7,069,577`회) | `$HOME` `75→0`, `CloudStorage` `2,013→0`, `iCloud` `11→0` | `CloudStorage` $\log_{10} p = -593.39$, `HOME` $p = 2.64 \times 10^{-23}$ |
+| **폴더 내 선택 판별 (H2)** | `iBooks` 한글 파일 `82`개 (`POSIX readdir`) | NFD `5/5` 수복 · 기존 NFC `77/77` `ctime` 무접촉 보존 | 민감도/특이도 `100%` ($p_{\text{Fisher}} = 3.67 \times 10^{-8}$) |
+| **UTF-8 바이트 압축 (H3)** | 파일명 수복 `3,040`건 (`21,908`음절) | `220,709 B` → `122,906 B` (**`-44.31%`** · `-97,803 B`) | 평균 `42.49%` (SD `9.65%`) · Clean ZIP `53/53` (`100%`) |
+| **AI 세션 NFD · 오류 감소 (H4)** | `Antigravity`·`Codex`·`Claude` (`122,407`턴) | 노출 `2.571% → 0.409%` · **동반 오류 `42 → 0건`** | 노출 `p = 4.09e-26` (CMH `p = 1.08e-20`) · 오류 `p = 0.00306` |
 
 ---
 
@@ -236,15 +248,18 @@ grive-hanguleguard.app/
 │   ├── ko/                                    # 한국어 논문 LaTeX 정본 (main_ko.tex · 벡터 도표 PDF 3종)
 │   └── arxiv/                                 # 영문 논문 LaTeX 정본 (main.tex · main.bbl · 벡터 도표 PDF 3종)
 ├── docs/
+│   ├── STATISTICAL_VERIFICATION_REPORT.md     # 실사용 파일시스템(7.07M)·3대 AI 세션(122K턴) 통계 검증 정본
+│   ├── statistical_verification_report.html   # xsDesignSystems 순수 벡터 도표 내장 통계 검증 웹 리포트
 │   ├── AI_ENGINEERING_REPORT.md               # 논문 겸 AI 공학 실측 리포트 정본 (KO/EN Abstract · Exp 1–6)
 │   ├── MACOS_UNICODE_SYSTEMS_MANUAL.md        # macOS 커널·파일시스템 매뉴얼 및 SW 공학 대처 가이드
 │   ├── privacy_policy.html                    # 국·영문 개인정보 처리방침 (Zero Data Collection · On-Device)
 │   ├── brand_identity_kit.html                # gRive × xsDesignSystems 브랜드 아이덴티티 키트
 │   ├── storytelling_film.html                 # 8편 인터랙티브 스토리텔링 필름
-│   └── assets/                                # GitHub README 라이트·다크 적응형 SVG 시각 스테이지 (6종)
+│   └── assets/                                # GitHub README SVG 스테이지(6종) 및 통계 검증 JSON 영수증
 ├── tests/
 │   ├── hermetic_subcutaneous_simulation.py    # 15/15 Acts · 14/14 Invariants 밀폐 시뮬레이션 (Direct + MAS + 범용 환경)
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·5대 오픈웨이트 모델 재현 스위트
+│   ├── verify_statistical_report.py           # Fisher·Wilson·CMH 통계 검증 영수증 단일 명령 재현기
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 실측 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)
 ├── scripts/

@@ -96,7 +96,28 @@ for item in scan_dual_handle("./knowledge_base"):
 | **보안 가드레일 붕괴** | 정규식 `[가-힣]+` **`10/10 ➔ 0/10` (`100%` 우회)** · `DeBERTa-v3` ONNX 스큐 **`0.42% ➔ 99.87%`** | 규칙 기반 필터는 금지어를 놓치고, Python 학습(`NFC`) 대 Rust/ONNX 서빙(`tokenizer.json`) 불일치는 `17~19 [UNK]` 폭발로 판정을 왜곡 |
 | **성급한 NFKC의 역설** | 전역 `NFKC`는 `E=mc² ➔ mc2` 변조 + **`ㅋㅋㅋ (U+314B)`를 조합용 초성 `U+110F`로 역오염** | 수식·인용 원문 비가역 훼손 및 `NFKC("ㅎㅏㄴ") ➔ "하+U+1102"` 파손 발생 (**반드시 Strict NFC만 적용**) |
 
-### 2.1 실사용 파일시스템 · 3대 AI 에이전트 세션 통계 검증 (`7,069,577`회 스캔 · `122,407`턴)
+### 2.1 왜 파일 이름이 곧 프롬프트인가 — 모델 내부 메커니즘과 실증 증명
+
+AI 코딩 에이전트(`ls`/`find`/`glob`/`tool_result`)와 RAG(`Source: <파일명>` 청크 헤더) 환경에서는 **파일 이름이 매 턴 모델 입력 프롬프트로 직접 주입**됩니다. 모델은 글자 모양이 아니라 UTF-8 바이트만 보기 때문에, NFD 파일명이 프롬프트에 섞이면 내부 순전파 6단계 전체가 연쇄 왜곡됩니다([`tests/prove_filename_as_prompt.py`](tests/prove_filename_as_prompt.py)).
+
+```text
+[UTF-8 바이트 (+71%)] ➔ [1. Normalizer 뚫림] ➔ [2. Tokenizer 폭발 / <unk>] ➔ [3. W_E[id] 잡음 벡터] ➔ [4. KV 캐시·Attention 붕괴] ➔ [5. Pooling·RAG·도구 오작동]
+```
+
+* **1~3단계 (입력·토크나이저·임베딩)**: NFC `"한글"`(`6B`)이 NFD(`18B`)로 들어오면 `normalizer: null` BBPE나 HF Rust `Precompiled`(#2116) 사각지대를 통과한 뒤, 학습 코퍼스(NFC) 어휘 병합에 실패해 **1~2바이트 조각 토큰이나 `<unk>` ID**로 치환되고 임베딩 행렬 $W_E$의 비학습 잡음·상수 벡터를 조회하게 됩니다.
+* **4~5단계 (KV 캐시·Attention·출력/도구)**: 첫 한글 파일명 토큰(`Token #29~31`)에서 ID 시퀀스가 갈라져 앞부분 KV 프리픽스 캐시가 무효화되고, 시퀀스 길이 팽창으로 Attention 거리가 늘어나며 `512`토큰 모델에서는 **뒤쪽 사용자 질문 자체가 절단**됩니다. 이어 LLM이 출력한 NFC 파일명 인자가 디스크의 NFD 목록과 바이트 불일치를 일으켜 도구 호출이 연쇄 실패합니다.
+
+한국어 작업 폴더 20개 파일명을 실제 에이전트 프롬프트(`System + Workspace files + User`), RAG 헤더(`Source: <파일명>`), live APFS 도구 왕복에 투입해 실측(`python3 -B tests/prove_filename_as_prompt.py --with-models`)한 결과입니다.
+
+| 실증 유입 경로 (20개 파일명만 NFC ➔ NFD 변경) | NFC 기준선 (정상) | macOS NFD 유입 시 (실측 악영향) |
+| :--- | :--- | :--- |
+| **1. `tool_result` 프롬프트 바이트 & BBPE** (`faster-whisper-small`) | `1,171 B` · **`534 토큰`** (`0 unk`) | **`2,005 B` (`+71.22%`)** · **`1,710 토큰` (`3.20×`)** — 파일명만으로 1,176토큰 낭비 |
+| **2. `512`토큰 컨텍스트 한도 초과 & `<unk>` 오염** (`mpnet-v2` / `DeBERTa` ONNX) | `mpnet`: `424토큰` (`0 <unk>`, 한도 내)<br>`DeBERTa`: `457토큰` (`0 [UNK]`, 한도 내) | `mpnet`: **`732토큰` (`1.73×`, `62 <unk>`, 512 초과 절단)**<br>`DeBERTa tokenizer.json`: **`539토큰` (`139 [UNK]`, 512 초과)** |
+| **3. KV 프리픽스 캐시 재사용률 급락** (`Token #29~31` 분기) | `100.0%` 캐시 적중 | SGLang(`page=1`): **`5.8% ~ 6.8%`** 적중 (`~94%` 미스)<br>vLLM(`block=16`): **`3.0% ~ 3.8%`** 적중 (`~97%` 미스) |
+| **4. RAG 청크 헤더 (`Source: <파일명>`) 검색 실패** (`mpnet-base-v2`, `N=20`) | 코사인 `1.0000` · Top-1 **`20/20 (100%)`** | 평균 코사인 **`0.8734`** (`최저 0.7407`) · Top-1 **`14/20 (70.0%)`** (`30%` 누락) |
+| **5. 에이전트 도구 왕복 · 메타데이터 · 가드레일 불일치** (`live APFS`, `N=20`) | `dict/SQLite/정규식` **`20/20 (100%)`** | `os.path.exists`: **`20/20` (APFS 착시)** vs `Python dict`/`SQLite WHERE`/`[가-힣]+`: **`0/20 (0%)`** |
+
+### 2.2 실사용 파일시스템 · 3대 AI 에이전트 세션 통계 검증 (`7,069,577`회 스캔 · `122,407`턴)
 
 실제 운영 중인 macOS 워크스테이션(`hangul_guard.db` `31`개 세션 · `3,101`건)과 타 프로젝트 실제 AI 에이전트 세션 `240`개 파일(`122,407`턴, 한글 포함 `30,504`턴; 한글가드 개발 스레드 제외)을 개입 완료 시점(`12/08 14:59:33 KST`) 전후로 교차 검정한 결과입니다([통계 검증 리포트 MD](docs/STATISTICAL_VERIFICATION_REPORT.md) · [순수 벡터 HTML](docs/statistical_verification_report.html) · [재현 스크립트](tests/verify_statistical_report.py)).
 
@@ -202,6 +223,8 @@ nfc_watcher config add-path ~/Projects
 | `make all` | Swift 6.4 `bin/nfc_watcher` 컴파일 + `GriveHangulGuard.app` 번들 조립 + Developer ID 자동 서명 |
 | `make sim` | **13/13 Acts · 12/12 Invariants**: 245B `NAME_MAX` 경계, 심볼릭 링크·별도 inode 보호, 구조적 ZIP, `.app` 독립 부트스트랩, OS 경계 방어 |
 | `make verify-report` | **Exp 1–6 완전 재현**: Unicode 16.0 표준 불변식, APFS 카탈로그 실측, 5대 모델 토크나이저·KV 캐시·RAG·가드레일 수치 검증 |
+| `python3 -B tests/prove_filename_as_prompt.py --with-models` | **파일명=프롬프트 실증 재현**: `tool_result` 바이트(`+71.2%`)·토큰(`3.20×`)·`512` 초과·KV 캐시 미스·RAG 헤더(`70%`)·도구 불일치(`0/20`) 검증 |
+| `python3 -B tests/verify_statistical_report.py` | **실사용 통계 원장 재검산**: `Fisher`·`Wilson 95% CI`·`Haldane OR`·`CMH` 층화 검정 및 JSON 해시 검증 |
 | `make audit` | 현재 저장소 전체 파일명 및 문서·코드 본문 조합용 자모 오염 `0`건(`--content --strict`) 검증 |
 | `make test` | 허메틱 시뮬레이션 + 라이브 FSEvents 상주 데몬 `POSIX readdir()` 엔드투엔드 스모크 테스트 |
 
@@ -259,6 +282,7 @@ grive-hanguleguard.app/
 ├── tests/
 │   ├── hermetic_subcutaneous_simulation.py    # 15/15 Acts · 14/14 Invariants 밀폐 시뮬레이션 (Direct + MAS + 범용 환경)
 │   ├── reproduce_ai_engineering_report.py     # Exp 1–6 표준·APFS·5대 오픈웨이트 모델 재현 스위트
+│   ├── prove_filename_as_prompt.py            # 파일명=프롬프트 토큰·512초과·KV캐시·RAG헤더·APFS 도구왕복 증명기
 │   ├── verify_statistical_report.py           # Fisher·Wilson·CMH 통계 검증 영수증 단일 명령 재현기
 │   └── live_daemon_smoke.py                   # 라이브 FSEvents 데몬 POSIX readdir() 실측 검증
 ├── services/                                  # Finder 우클릭 빠른 동작 (.workflow 2종)

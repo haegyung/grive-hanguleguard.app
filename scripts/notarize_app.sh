@@ -16,10 +16,19 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 SIGNING_IDENTITY="ACD36185D15F5900A601FFDF7D9D65AD081B5F88" # Developer ID Application: gyungman go (XYCW3PC8W6)
 KEYCHAIN_PROFILE="co-os-notary"
 APP_VERSION="${GRIVE_APP_VERSION:-2.2.0}"
+DIST_SUFFIX="${GRIVE_DIST_SUFFIX:-}"
 APP_BUNDLE="$PROJECT_DIR/GriveHangulGuard.app"
 BIN_FILE="$PROJECT_DIR/bin/nfc_watcher"
 DIST_DIR="$PROJECT_DIR/dist"
-DMG_OUTPUT="$DIST_DIR/GriveHangulGuard.dmg"
+if [[ -n "$DIST_SUFFIX" ]]; then
+    DMG_OUTPUT="$DIST_DIR/GriveHangulGuard-v${APP_VERSION}-${DIST_SUFFIX}.dmg"
+    ZIP_OUTPUT="$DIST_DIR/GriveHangulGuard-v${APP_VERSION}-${DIST_SUFFIX}-notarized.zip"
+    CHECKSUM_OUTPUT="$DIST_DIR/SHA256SUMS-${DIST_SUFFIX}.txt"
+else
+    DMG_OUTPUT="$DIST_DIR/GriveHangulGuard.dmg"
+    ZIP_OUTPUT="$DIST_DIR/GriveHangulGuard-v${APP_VERSION}-notarized.zip"
+    CHECKSUM_OUTPUT="$DIST_DIR/SHA256SUMS.txt"
+fi
 ZIP_FOR_NOTARY="/tmp/GriveHangulGuard-notarize.zip"
 DMG_TEMP_DIR="/tmp/grive_dmg_staging"
 
@@ -38,11 +47,22 @@ echo -e "${BOLD}${CYAN}═══════════════════
 mkdir -p "$DIST_DIR"
 
 # ------------------------------------------------------------------------------
-# 1. Swift 바이너리 및 앱 번들 최신 빌드
+# 1. Swift Universal 바이너리 및 앱 번들 최신 빌드 (arm64 + x86_64, minOS 13.0)
 # ------------------------------------------------------------------------------
-echo -e "\n${BOLD}[1/7] 🔨 Swift 네이티브 바이너리 및 앱 번들 컴파일...${RESET}"
-swiftc -O "$PROJECT_DIR/src/nfc_watcher.swift" -o "$BIN_FILE"
-bash "$PROJECT_DIR/app/build_app.sh"
+echo -e "\n${BOLD}[1/7] 🔨 Swift Universal 바이너리 및 앱 번들 컴파일...${RESET}"
+make -C "$PROJECT_DIR" all
+
+APP_ARCHS=$(lipo -archs "$APP_BUNDLE/Contents/MacOS/GriveHangulGuard")
+HELPER_ARCHS=$(lipo -archs "$APP_BUNDLE/Contents/Helpers/nfc_watcher")
+echo -e "  아키텍처 확인: App=${CYAN}${APP_ARCHS}${RESET} | Helper=${CYAN}${HELPER_ARCHS}${RESET}"
+if [[ "$APP_ARCHS" != *"x86_64"* || "$APP_ARCHS" != *"arm64"* ]]; then
+    echo -e "  ${RED}❌ App 실행 파일이 Universal(x86_64 + arm64)이 아닙니다: $APP_ARCHS${RESET}"
+    exit 1
+fi
+if [[ "$HELPER_ARCHS" != *"x86_64"* || "$HELPER_ARCHS" != *"arm64"* ]]; then
+    echo -e "  ${RED}❌ Helper 바이너리가 Universal(x86_64 + arm64)이 아닙니다: $HELPER_ARCHS${RESET}"
+    exit 1
+fi
 
 # ------------------------------------------------------------------------------
 # 2. Developer ID 서명 (Hardened Runtime + Secure Timestamp)
@@ -152,11 +172,10 @@ echo -e "  ${GREEN}✔${RESET} DMG 파일에도 Apple 공증 티켓 부착 및 G
 # 7. 최종 배포용 ZIP·체크섬 생성 및 보고서
 # ------------------------------------------------------------------------------
 echo -e "\n${BOLD}[7/7] 📋 최종 배포 아티팩트 정리...${RESET}"
-ZIP_OUTPUT="$DIST_DIR/GriveHangulGuard-v${APP_VERSION}-notarized.zip"
 rm -f "$ZIP_OUTPUT" "$ZIP_FOR_NOTARY"
 ditto -c -k --keepParent "$APP_BUNDLE" "$ZIP_OUTPUT"
 
-(cd "$DIST_DIR" && shasum -a 256 "$(basename "$DMG_OUTPUT")" "$(basename "$ZIP_OUTPUT")" > SHA256SUMS.txt)
+(cd "$DIST_DIR" && shasum -a 256 "$(basename "$DMG_OUTPUT")" "$(basename "$ZIP_OUTPUT")" > "$(basename "$CHECKSUM_OUTPUT")")
 
 DMG_SIZE=$(ls -lh "$DMG_OUTPUT" | awk '{print $5}')
 ZIP_SIZE=$(ls -lh "$ZIP_OUTPUT" | awk '{print $5}')
@@ -166,7 +185,7 @@ echo -e "${BOLD}${GREEN}        ✨ 모든 Apple 공식 코드 서명 및 공증
 echo -e "${BOLD}${GREEN}════════════════════════════════════════════════════════════════════════════${RESET}"
 echo -e " 1. ${BOLD}공증된 DMG 설치 파일:${RESET} $DMG_OUTPUT ($DMG_SIZE)"
 echo -e " 2. ${BOLD}공증된 ZIP 아카이브:${RESET} $ZIP_OUTPUT ($ZIP_SIZE)"
-echo -e " 3. ${BOLD}SHA-256 체크섬 파일:${RESET} $DIST_DIR/SHA256SUMS.txt"
+echo -e " 3. ${BOLD}SHA-256 체크섬 파일:${RESET} $CHECKSUM_OUTPUT"
 echo -e " 4. ${BOLD}서명 개발자 ID:${RESET} $SIGNING_IDENTITY"
 echo -e " 5. ${BOLD}Gatekeeper 판정:${RESET} Notarized Developer ID (경고창 0회, 즉시 실행)"
 echo -e "${BOLD}${GREEN}════════════════════════════════════════════════════════════════════════════${RESET}\n"

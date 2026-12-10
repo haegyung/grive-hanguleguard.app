@@ -307,14 +307,15 @@ grive-hanguleguard.app/
   year         = {2026},
   month        = dec,
   url          = {https://github.com/haegyung/grive-hanguleguard.app},
-  license      = {CC-BY-NC-4.0}
+  license      = {CC-BY-NC-SA-4.0}
 }
 ```
 
 ### 라이선스
 
-이 프로젝트는 **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** 라이선스를 따릅니다.
+이 프로젝트는 **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** 라이선스를 따릅니다.
 
 * **비영리 목적 허용**: 출처와 원작자를 명시하는 조건으로 자유롭게 복제, 배포, 전시 및 2차적 저작물 작성이 가능합니다.
 * **저작자 표시**: 원작자(`고경만 AKA 해경 ( Go, Gyungman AKA haegyung )`) 및 저장소 출처를 명시해야 합니다.
+* **동일조건변경허락 (ShareAlike)**: 본 저작물을 수정·변형·기반으로 한 2차적 저작물을 배포할 경우 반드시 동일한 **CC BY-NC-SA 4.0** 라이선스를 유지해야 합니다.
 * **상업적 이용 제한**: 영리 목적의 상업적 이용 및 유상 재판매는 별도 허가 없이 허용되지 않습니다.

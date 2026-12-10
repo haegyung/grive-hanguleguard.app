@@ -20,7 +20,7 @@ arXiv 제출 화면의 **Add Files / Upload Source** 단계에서 아래 `.tar.g
 ## 2. arXiv 단계별 선택 옵션
 
 1. **Agreements & License**:
-   - 소프트웨어·레퍼런스 저장소와 동일하게 비영리 조건을 유지하려면 **`CC BY-NC 4.0`** (*Creative Commons Attribution-NonCommercial 4.0 International*)을 선택합니다(학술 오픈액세스 범용 배포를 원할 경우 `CC BY 4.0` 또는 `arXiv.org perpetual, non-exclusive license` 선택 가능).
+   - 소프트웨어·레퍼런스 저장소와 동일하게 비영리·동일조건변경허락 조건을 유지하려면 **`CC BY-NC-SA 4.0`** (*Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International*)을 선택합니다(학술 오픈액세스 범용 배포를 원할 경우 `CC BY 4.0` 또는 `arXiv.org perpetual, non-exclusive license` 선택 가능).
 2. **Subject Category (분류 추천)**:
    - **Primary Category**: **`cs.CL`** (*Computation and Language*) 또는 **`cs.SE`** (*Software Engineering*)
    - **Cross-List Categories (권장 2–3개 추가)**:

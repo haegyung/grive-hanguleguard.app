@@ -21,6 +21,8 @@
   </p>
 </div>
 
+> **gRive 상위 생태계 하위 프로젝트**: `GriveHangulGuard`는 무자격증명 AI 안전 클라우드 드라이브 [**gRive**](https://grive.vibeworkplace.net/) (로컬 상위 프로젝트 [`../grive`](../grive/README.md) · `grive.vibeworkplace.net`)의 독립 하위 프로젝트로 개발·유지되며, gRive의 macOS 네이티브 앱(`Project/grive-swift`), MCP 컴패니언(`grive-companion`), Python AI 입구 계층과 동일한 UAX #15 Strict NFC 불변식을 공유합니다.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.svg" />
@@ -28,6 +30,17 @@
     <img alt="GriveHangulGuard Empirical Forensics: On-Disk NFD vs NFC and 5-Layer AI Pipeline Cascade" src="docs/assets/readme-hero-light.svg" width="1120" />
   </picture>
 </p>
+
+---
+
+## 왜 AI에게 gRive의 Strict NFC가 중요한가 — 3가지 핵심 이유
+
+1. **에이전트 경로 미스매치 · 중복 파일 생성 · Git/S3 키 충돌 방지**
+   LLM이 생성하는 한국어 경로는 사실상 100% NFC(`계획서.md`)인 반면, macOS(Finder·ZIP 해제·외부 드라이브)에서 들어온 파일명은 NFD(`ㄱㅖㅎㅗㅣㄱㅅㅓ.md`)로 저장된 경우가 흔합니다. `git`, `ripgrep`, Python `os.listdir()` 문자열 비교, MCP JSON 경로 매칭, Linux 서버·S3/RustFS 오브젝트 키는 바이트 단위로 비교하기 때문에, 에이전트가 기존 파일을 못 찾거나(`ENOENT`) 같은 이름의 NFC 파일을 하나 더 만들어 파일이 조용히 이중화됩니다([§2 실측 참고](#2-문제-실측--왜-시각적으로-같은-한글이-ai-파이프라인을-붕괴시키는가)).
+2. **토큰 낭비와 RAG·검색의 조용한 누락(Silent Retrieval Failure) 차단**
+   NFD로 자소가 풀린 한글은 토크나이저에서 정상 NFC 한글 대비 토큰 수가 크게 늘어 컨텍스트와 비용을 소모합니다(`faster-whisper-small` `6.71×`, `mpnet-base-v2` `3.38× / 16 <unk>`, SGLang `93.7%`·vLLM `100%` KV 프리픽스 캐시 미스). 또한 사용자가 NFC로 `"회의록"`을 질의해도 로컬 인덱스(FTS/BM25/임베딩)에 NFD로 들어가 있으면 키워드 매칭이 통째로 빠지거나 임베딩 유사도가 떨어집니다(`mpnet-base-v2` 50% 혼재 시 Finder NFD `5/5` 최하위 `#10`, 정규식 `[가-힣]+` `100%` 우회).
+3. **일반 정규화 스크립트와 다른 Strict NFC Only (NFKC 금지) 불변식**
+   단순 스크립트들이 흔히 쓰는 `NFKC`는 `ㅋㅋㅋ`(`U+314B`→`U+110F`), `ㅎㅏㄴ`, `E=mc²`(`mc2`), `①`(`1`), 코드·수식 기호까지 변형해 원문과 코드를 훼손합니다. gRive의 `GriveHangulGuard`는 UAX #15 Strict NFC만 적용(NFKC 영구 금지)하고, 클라우드 스텁(`SF_DATALESS`)·심볼릭 링크·OS 경계 보호, inode 충돌 시 fail-closed(`renamex_np(RENAME_EXCL)`), `plan_sha256` 검증 및 `0600` Undo 원장까지 갖추어 AI 에이전트 앞단의 안전한 파일시스템 전처리 계층으로 쓸 수 있습니다([§3 해결 아키텍처](#3-해결-아키텍처--커널-격리-실시간-수복과-dual-handle-strict-nfc) 참고).
 
 ---
 

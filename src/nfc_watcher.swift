@@ -766,6 +766,34 @@ func isFileReady(path: String) -> Bool {
 var processingSet = Set<String>()
 let processingLock = NSLock()
 
+var skippedPathCooldown = [String: Date]()
+let skippedPathLock = NSLock()
+let skippedPathCooldownSeconds: TimeInterval = 60
+
+private func isPathInSkipCooldown(_ key: String, now: Date = Date()) -> Bool {
+    skippedPathLock.lock()
+    defer { skippedPathLock.unlock() }
+    if let until = skippedPathCooldown[key] {
+        if until > now {
+            return true
+        }
+        skippedPathCooldown.removeValue(forKey: key)
+    }
+    return false
+}
+
+private func markPathSkipCooldown(_ key: String, now: Date = Date()) {
+    skippedPathLock.lock()
+    if skippedPathCooldown.count > 4096 {
+        skippedPathCooldown = skippedPathCooldown.filter { $0.value > now }
+        if skippedPathCooldown.count > 4096 {
+            skippedPathCooldown.removeAll(keepingCapacity: true)
+        }
+    }
+    skippedPathCooldown[key] = now.addingTimeInterval(skippedPathCooldownSeconds)
+    skippedPathLock.unlock()
+}
+
 enum RenameResult {
     case success(targetName: String, targetPath: String)
     case failed(reason: String)
@@ -787,6 +815,9 @@ func safeRenameToNFCWithResult(
         return .skippedProtectedBoundary
     }
     let lockKey = toStrictNFC(path)
+    if isPathInSkipCooldown(lockKey) {
+        return .skippedBusy
+    }
     processingLock.lock()
     if processingSet.contains(lockKey) {
         processingLock.unlock()
@@ -806,10 +837,12 @@ func safeRenameToNFCWithResult(
         return .skippedNotExists
     }
     if diskEntry.isDataless {
+        markPathSkipCooldown(lockKey)
         log("Skipped cloud-evicted SF_DATALESS placeholder: \(diskEntry.name)")
         return .skippedDataless
     }
     if diskEntry.isSymlink {
+        markPathSkipCooldown(lockKey)
         log("Skipped symlink for safety: \(diskEntry.name)")
         return .skippedSymlink
     }
@@ -2454,6 +2487,40 @@ func autoProcessZip(path: String) {
 
 // MARK: - Subcommand: Daemon (FSEvents Watcher)
 
+let mustScanSweepQueue = DispatchQueue(label: "com.grive.hangulguard.sweep", qos: .background)
+let sweepStateLock = NSLock()
+var activeSweepRoots = Set<String>()
+var lastSweepByRoot = [String: Date]()
+let mustScanSweepCooldownSeconds: TimeInterval = 60
+
+private func scheduleMustScanSweepIfNeeded(for path: String) {
+    let key = stripTrailingSlash(path)
+    let now = Date()
+    sweepStateLock.lock()
+    if activeSweepRoots.contains(key) {
+        sweepStateLock.unlock()
+        return
+    }
+    if let last = lastSweepByRoot[key], now.timeIntervalSince(last) < mustScanSweepCooldownSeconds {
+        sweepStateLock.unlock()
+        return
+    }
+    if lastSweepByRoot.count > 1024 {
+        lastSweepByRoot = lastSweepByRoot.filter { now.timeIntervalSince($0.value) < mustScanSweepCooldownSeconds }
+    }
+    activeSweepRoots.insert(key)
+    sweepStateLock.unlock()
+
+    log("FSEvents buffer overflow flag received, triggering POSIX sweep: \(path)")
+    mustScanSweepQueue.async {
+        _ = sweepDirectory(rootPath: path)
+        sweepStateLock.lock()
+        activeSweepRoots.remove(key)
+        lastSweepByRoot[key] = Date()
+        sweepStateLock.unlock()
+    }
+}
+
 let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, numEvents, eventPaths, eventFlags, eventIds) in
     let paths = unsafeBitCast(eventPaths, to: NSArray.self) as! [String]
     let flags = UnsafeBufferPointer(start: eventFlags, count: numEvents)
@@ -2465,10 +2532,7 @@ let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, num
         let mustScan = (flag & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs)) != 0
         if mustScan {
             if isProtectedOSBoundary(path) { continue }
-            log("FSEvents buffer overflow flag received, triggering POSIX sweep: \(path)")
-            DispatchQueue.global(qos: .utility).async {
-                sweepDirectory(rootPath: path)
-            }
+            scheduleMustScanSweepIfNeeded(for: path)
             continue
         }
 
@@ -2492,30 +2556,22 @@ let eventCallback: FSEventStreamCallback = { (streamRef, clientCallBackInfo, num
 
         if shouldIgnore(path: path) { continue }
 
-        let isInteresting = (flag & FSEventStreamEventFlags(
+        let isCreateOrRename = (flag & FSEventStreamEventFlags(
             kFSEventStreamEventFlagItemCreated |
-            kFSEventStreamEventFlagItemRenamed |
-            kFSEventStreamEventFlagItemModified |
-            kFSEventStreamEventFlagItemInodeMetaMod
+            kFSEventStreamEventFlagItemRenamed
         )) != 0
 
         let name = (path as NSString).lastPathComponent
 
         if isZipSuffix {
-            let isZipCreateOrRename = (flag & FSEventStreamEventFlags(
-                kFSEventStreamEventFlagItemCreated |
-                kFSEventStreamEventFlagItemRenamed
-            )) != 0
-            if isZipCreateOrRename || isDecomposed(name) {
+            if isCreateOrRename || isDecomposed(name) {
                 DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.15) {
                     autoProcessZip(path: path)
                 }
             }
-        } else {
-            if isInteresting || isDecomposed(name) {
-                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.08) {
-                    safeRenameToNFC(path: path)
-                }
+        } else if isCreateOrRename && isDecomposed(name) {
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.08) {
+                safeRenameToNFC(path: path)
             }
         }
     }
@@ -2559,8 +2615,7 @@ func createAndStartStream(
     var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
     let streamFlags = UInt32(
         kFSEventStreamCreateFlagUseCFTypes |
-        kFSEventStreamCreateFlagFileEvents |
-        kFSEventStreamCreateFlagNoDefer
+        kFSEventStreamCreateFlagFileEvents
     )
     guard let stream = FSEventStreamCreate(
         kCFAllocatorDefault,
@@ -2568,7 +2623,7 @@ func createAndStartStream(
         &context,
         paths as CFArray,
         FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-        0.05,
+        0.25,
         streamFlags
     ) else {
         return nil
@@ -2629,9 +2684,8 @@ func inspectTopLevelHomeAndRebindIfNeeded(otherRoots: [String], queue: DispatchQ
 }
 
 func runDaemonCommand() {
-    // Clear launchd PRIO_DARWIN_BG CPU clamp (PRI=4) and disk IOPOL_THROTTLE so real-time FSEvents run immediately
-    _ = setpriority(PRIO_DARWIN_PROCESS, 0, 0)
-    _ = setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_IMPORTANT)
+    // Use utility disk I/O policy so background FSEvents normalization never starves fileproviderd
+    _ = setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_UTILITY)
 
     let pathsToWatch = loadMonitoredPaths()
     guard !pathsToWatch.isEmpty else {

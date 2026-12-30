@@ -731,6 +731,7 @@ def act_12_post_install_permission_and_bootstrap(project_root: Path):
     (cs_mount / cs_nfd).write_text("pre-install cloud", encoding="utf-8")
 
     env_boot = {
+        "SHELL": "/bin/zsh",
         "GRIVE_HANGUL_GUARD_HOME_DIR": str(boot_home),
         "GRIVE_HANGUL_GUARD_CONFIG_DIR": str(boot_cfg),
         "GRIVE_HANGUL_GUARD_STATE_DIR": str(boot_state),

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: ["master", "main"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Build, Sim & AI Audit (macOS 14)
+    runs-on: macos-14
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Tooling versions
+        run: |
+          swift --version
+          python3 --version
+
+      - name: Build Universal nfc_watcher (arm64 + x86_64)
+        run: |
+          make build
+          lipo -info bin/nfc_watcher
+          codesign -dvv bin/nfc_watcher 2>&1 | head -n 12
+
+      - name: Run Hermetic Subcutaneous Simulation (15 Acts / 14 Invariants)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -B -W error::ResourceWarning tests/hermetic_subcutaneous_simulation.py
+
+      - name: Run AI Unicode Hygiene Audit (Strict NFC Only)
+        run: ./bin/nfc_watcher ai-audit --content .
+
+      - name: Upload built nfc_watcher artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nfc_watcher-universal-macos
+          path: bin/nfc_watcher
+          if-no-files-found: error
+          retention-days: 14

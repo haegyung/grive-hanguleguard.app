@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   build-and-verify:
-    name: Build, Sim & AI Audit (macOS 14)
-    runs-on: macos-14
+    name: Build, Sim & AI Audit (macOS)
+    runs-on: macos-latest
     timeout-minutes: 15
 
     steps:
